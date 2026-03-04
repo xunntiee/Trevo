@@ -1,0 +1,11 @@
+{
+  "name": "trevo-root",
+  "private": true,
+  "scripts": {
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "db:studio": "npx drizzle-kit studio --prefix backend",
+    "db:push": "npx drizzle-kit push --prefix backend",
+    "db:generate": "npx drizzle-kit generate --prefix backend"
+  }
+}
