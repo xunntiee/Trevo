@@ -28,21 +28,23 @@ _(Database sẽ chạy ngầm ở cổng \`5433\` với username: \`postgres\`, 
 
 ### 2. Khởi chạy Backend (Server)
 
-Chạy Terminal thứ 2, di chuyển vào thư mục \`backend\`:
-\`\`\`bash
-cd backend
-npm run dev
-\`\`\`
-_(Backend sẽ khởi động và lắng nghe API ở \`http://localhost:4000\`)_
+Chạy Terminal thứ 2 (Vẫn đứng ở thư mục gốc `D:\Trevo`):
+
+```bash
+npm run dev:backend
+```
+
+_(Backend sẽ khởi động và lắng nghe API ở `http://localhost:4000`)_
 
 ### 3. Khởi chạy Frontend (Giao diện)
 
-Chạy Terminal thứ 3, di chuyển vào thư mục \`frontend\`:
-\`\`\`bash
-cd frontend
-npm run dev
-\`\`\`
-_(Giao diện ứng dụng sẽ hiện ra ở \`http://localhost:5173\`)_
+Chạy Terminal thứ 3 (Vẫn đứng ở thư mục gốc `D:\Trevo`):
+
+```bash
+npm run dev:frontend
+```
+
+_(Giao diện ứng dụng sẽ hiện ra ở `http://localhost:5173`)_
 
 ---
 
@@ -52,15 +54,10 @@ _(Giao diện ứng dụng sẽ hiện ra ở \`http://localhost:5173\`)_
 
 **Cách mở Drizzle Studio:**
 
-1. Mở hệ thống Terminal mới.
-2. Trỏ vào thư mục \`backend\`:
-   \`\`\`bash
-   cd backend
-   \`\`\`
-3. Chạy lệnh:
-   \`\`\`bash
-   npx drizzle-kit studio
-   \`\`\`
-4. Khi terminal báo thành công, hãy mở link \`https://local.drizzle.studio\` trên trình duyệt của bạn (hoặc truy cập \`http://localhost:4983\`).
+1. Mở một Terminal mới (Đứng ở thư mục gốc `D:\Trevo`).
+2. Chạy lệnh:
+   ```bash
+   npm run db:studio
+   ```
+3. Khi terminal báo thành công, hãy mở link `https://local.drizzle.studio` trên trình duyệt của bạn (hoặc truy cập `http://localhost:4983`).
 
-Tại giao diện Drizzle Studio, bạn có thể dễ dàng kiểm tra danh sách `user`, `organization` (Cửa hàng) và `session` để xem Dữ liệu hệ thống đang được lưu trữ chính xác như thế nào!
