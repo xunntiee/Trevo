@@ -6,6 +6,10 @@
     "dev:frontend": "npm run dev --prefix frontend",
     "db:studio": "npx drizzle-kit studio --prefix backend",
     "db:push": "npx drizzle-kit push --prefix backend",
-    "db:generate": "npx drizzle-kit generate --prefix backend"
+    "db:generate": "npx drizzle-kit generate --prefix backend",
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
   }
 }

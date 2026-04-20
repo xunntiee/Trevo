@@ -1,58 +1,118 @@
-# Quy chuẩn Lập trình (Code Standards) - Trevo
+# Quy chuẩn Mã nguồn (Code Standards) - Trevo
 
-## 1. Công nghệ (Tech Stack)
+## 1. Công nghệ chuẩn (Stack) cho Trevo
 
-### Runtime & Quản lý Thư viện
+- Backend: Node.js LTS + TypeScript + Express
+- ORM: Drizzle ORM + PostgreSQL
+- Xác thực (Auth): Better Auth (sử dụng organization plugin)
+- Kiểm chứng (Validation): Zod
+- Frontend: React + Vite + React Router + TanStack Query
+- Giao diện (UI): Tailwind CSS + shadcn/ui
 
-- **Runtime:** Node.js (phiên bản LTS).
-- **Package Manager:** npm hoặc pnpm.
+Không duy trì hai framework backend song song. Trevo chốt sử dụng Express để giảm độ phức tạp.
 
-### Backend
+## 2. Quy tắc đặt tên
 
-- **Framework:** Express.js hoặc Hono.
-- **ORM:** Drizzle ORM.
-- **Xác thực:** Better Auth.
-- **Validation:** Zod (Dùng để kiểm tra dữ liệu đầu vào API).
+- Tệp tin/thư mục: `kebab-case` (ví dụ: `order-service.ts`)
+- Component React: `PascalCase` (ví dụ: `OrderList.tsx`)
+- Biến/Hàm: `camelCase` (ví dụ: `createOrder`)
+- Hằng số: `UPPER_SNAKE_CASE` (ví dụ: `MAX_RETRY_COUNT`)
+- Tên bảng SQL: `snake_case` số nhiều (`orders`, `order_items`)
+- Khóa ngoại: `*_id` (`organization_id`, `customer_id`)
 
-### Frontend
+## 3. Cấu trúc Backend bắt buộc
 
-- **Framework:** React.js 18+.
-- **Build Tool:** Vite.
-- **Styling:** Tailwind CSS.
-- **UI Components:** shadcn/ui.
-- **Routing:** React Router v6.
+```text
+backend/src/
+  modules/
+    product/
+      product.route.ts
+      product.controller.ts
+      product.service.ts
+      product.repo.ts
+      product.validator.ts
+  middlewares/
+  db/
+  lib/
+  index.ts
+```
 
-## 2. Quy tắc Đặt tên
+Quy định vai trò:
 
-- **File & Thư mục:** Sử dụng `kebab-case` (ví dụ: `auth-middleware.ts`, `product-list.tsx`).
-- **Component React:** Sử dụng `PascalCase` (ví dụ: `ProductCard.tsx`).
-- **Biến & Hàm:** Sử dụng `camelCase` (ví dụ: `getProductById`, `isLoggedIn`).
-- **Hằng số:** Sử dụng `UPPER_SNAKE_CASE` (ví dụ: `MAX_RETRY_COUNT`).
+- `route`: Khai báo các điểm cuối (endpoint) API
+- `controller`: Phân tích yêu cầu (request) và đóng gói phản hồi (response)
+- `service`: Xử lý nghiệp vụ chính và quản lý giao dịch (transaction)
+- `repo`: Thực hiện các truy vấn cơ sở dữ liệu (DB)
+- `validator`: Định nghĩa lược đồ kiểm chứng với Zod
 
-## 3. Cấu trúc Source Code
+Không để logic nghiệp vụ lớn trong lớp route hoặc controller.
 
-### Backend (src/)
+## 4. Quy ước API
 
-- `routes/`: Định nghĩa các đường dẫn API.
-- `controllers/`: Xử lý logic nghiệp vụ cho từng request.
-- `middlewares/`: Các hàm kiểm tra trung gian (Auth, Validation).
-- `db/`: Cấu hình database và schema.
-- `lib/`: Cấu hình các thư viện bên thứ ba (Better Auth, Mailer).
+- Kiểu nội dung (Content type): JSON
+- Tiền tố phiên bản: `/api/v1/...`
+- Định dạng lỗi thống nhất:
 
-### Frontend (src/)
+```json
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Không đủ quyền truy cập",
+    "requestId": "..."
+  }
+}
+```
 
-- `components/`: Các UI component dùng chung.
-- `pages/`: Các trang giao diện chính.
-- `hooks/`: Các custom hooks xử lý logic UI.
-- `lib/`: Cấu hình API client, utils.
+- Các mã trạng thái HTTP:
+  - `200` Thành công (OK)
+  - `201` Đã tạo (Created)
+  - `400` Lỗi kiểm chứng (Validation Error)
+  - `401` Chưa xác thực (Unauthorized)
+  - `403` Bị từ chối (Forbidden)
+  - `404` Không tìm thấy (Not found)
+  - `409` Xung đột dữ liệu (Conflict)
+  - `500` Lỗi hệ thống (Internal error)
 
-## 4. Giao tiếp API
+## 5. Quy tắc dữ liệu và giao dịch (Data & Transaction)
 
-- Luôn trả về dữ liệu dưới dạng JSON.
-- Sử dụng đúng mã trạng thái HTTP (HTTP Status Codes):
-  - `200 OK`: Thành công.
-  - `201 Created`: Tạo mới thành công.
-  - `400 Bad Request`: Dữ liệu đầu vào không hợp lệ.
-  - `401 Unauthorized`: Chưa đăng nhập.
-  - `403 Forbidden`: Không có quyền truy cập.
-  - `500 Internal Server Error`: Lỗi hệ thống.
+- Tất cả các truy vấn nghiệp vụ phải được lọc theo `organization_id`
+- Số lượng tồn kho chỉ được tính toán từ bảng `stock_transactions` (không cập nhật trực tiếp số tồn)
+- Việc chuyển trạng thái đơn hàng phải được kiểm tra tính hợp lệ của bước chuyển (transition)
+- Các tác động phụ (side-effect) liên quan đến đơn hàng/kho/dòng tiền phải chạy trong cùng một giao dịch DB (transaction)
+- Các luồng đồng bộ dữ liệu phải đảm bảo tính nhất quán (idempotent - khi thực hiện lại không tạo bản ghi trùng lặp)
+
+## 6. Phân quyền RBAC và Quyền sở hữu (Ownership)
+
+Trevo sử dụng hai vai trò (role) mặc định:
+
+- `owner` (Chủ sở hữu): Có đầy đủ quyền hạn trên tất cả các module
+- `member` (Thành viên): Quyền hạn bị giới hạn, ưu tiên các quyền `view:own/update:own` (chỉ xem/sửa dữ liệu chính mình)
+
+Phân quyền chi tiết theo tài nguyên và hành động, ví dụ:
+
+- `order:view:all` (Xem tất cả đơn hàng), `order:view:own` (Chỉ xem đơn hàng của mình)
+- `customer:update:all`, `customer:update:own`
+
+## 7. Ghi nhật ký và Giám sát (Logging & Observability)
+
+- Mỗi yêu cầu API được gán một `requestId` duy nhất
+- Ghi nhật ký tối thiểu các thông tin: phương thức, đường dẫn, trạng thái, độ trễ, orgId, userId
+- Ghi nhật ký lỗi kèm theo vết ngăn xếp hệ thống (stack trace) ở phía máy chủ, phản hồi API không được trả về thông tin này
+
+## 8. Kiểm thử tối thiểu (Testing minimum)
+
+- Kiểm thử đơn vị (Unit test) cho các service có logic nghiệp vụ phức tạp (chuyển trạng thái đơn hàng, tác động kho)
+- Kiểm thử tích hợp (Integration test) cho hai luồng nghiệp vụ chính:
+  - Tạo đơn -> Giao hàng -> Đã thanh toán -> Kiểm tra kho + Khoản thu
+  - Nhập kho thủ công -> Đồng bộ khoản chi
+- Dữ liệu mẫu (Seed data) cho bản demo phải đảm bảo tính tái lập
+
+## 9. Quản trị mã nguồn và Tài liệu (Git & Docs)
+
+- Sử dụng thông điệp commit theo quy chuẩn (Conventional commit) để theo dõi tiến độ (`feat:`, `fix:`, `docs:`)
+- Danh sách kiểm tra khi yêu cầu merge (PR check-list):
+  - Migration DB đã được cập nhật
+  - Validator đã được cập nhật
+  - Các bài kiểm thử đã vượt qua
+  - Các tài liệu liên quan đã được cập nhật bản mới nhất
+

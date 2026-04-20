@@ -1,44 +1,117 @@
-# Cấu trúc Thư mục Dự án - Trevo
+# Sơ đồ Mã nguồn (Codebase Map) - Trevo
 
-Dự án Trevo được tổ chức theo mô hình tách biệt rõ ràng giữa Backend và Frontend để dễ dàng quản lý và triển khai độc lập.
+## 1. Hiện trạng Codebase (Tháng 04/2026)
 
 ```text
-trevo/
-├── backend/                  # Mã nguồn phía Máy chủ (Node.js)
-│   ├── src/
-│   │   ├── routes/           # Định nghĩa Endpoint (vd: product.route.ts)
-│   │   ├── controllers/      # Logic nghiệp vụ (vd: product.controller.ts)
-│   │   ├── middlewares/      # Auth & Validation (vd: auth.middleware.ts)
-│   │   ├── sockets/          # Xử lý Real-time (Socket.io handlers)
-│   │   ├── db/               # Database & Drizzle (schema.ts, index.ts)
-│   │   ├── lib/              # Config (auth.ts, constants.ts)
-│   │   └── index.ts          # File chạy chính của server
-│   ├── package.json
-│   └── .env                  # Biến môi trường Backend
-│
-└── frontend/                 # Mã nguồn phía Giao diện (React + Vite)
-    ├── src/
-    │   ├── components/       # UI Components (Button, Table, Form...)
-    │   ├── pages/            # Các trang (Dashboard.tsx, Login.tsx...)
-    │   ├── hooks/            # Logic UI (useProducts.ts, useAuth.ts)
-    │   ├── lib/              # API Client (axios.ts), Utils
-    │   ├── App.tsx           # File cấu hình Routing chính
-    │   └── main.tsx          # Điểm khởi đầu của ứng dụng React
-    ├── index.html
-    ├── tailwind.config.ts    # Cấu hình giao diện
-    └── package.json
+Trevo/
+  backend/
+    src/
+      controllers/auth.controller.ts
+      db/{index.ts,schema.ts}
+      lib/auth.ts
+      index.ts
+  frontend/
+    src/
+      pages/{Login,Register,Onboarding,Dashboard}.tsx
+      layouts/DashboardLayout.tsx
+      components/ui/*
+  docs/
+    architecture.md
+    code-standard.md
+    codebase.md
+    project-pdr.md
+    roadmap.md
 ```
 
-## Chi tiết các thành phần chính
+Nhận xét nhanh:
 
-### Backend
+- Đã có nền tảng xác thực (auth) và tổ chức (organization)
+- Chưa có các module nghiệp vụ (sản phẩm/kho/đơn hàng/dòng tiền)
+- Giao diện Dashboard hiện tại mới chỉ là các thành phần giữ chỗ (placeholder)
 
-- **db/schema.ts**: Nơi tập hợp tất cả các bảng dữ liệu của hệ thống.
-- **lib/auth.ts**: Cấu hình chiến lược đăng nhập và phân quyền cửa hàng (Better Auth).
-- **routes/**: Nơi bạn sẽ bắt đầu khi muốn thêm một chức năng mới (vd: Quản lý Đơn hàng).
+## 2. Cấu trúc mục tiêu cần đạt
 
-### Frontend
+```text
+Trevo/
+  backend/
+    src/
+      modules/
+        auth/
+        org/
+        product/
+        stock/
+        customer/
+        order/
+        cashflow/
+        dashboard/
+        public-order/
+        external-api/
+      middlewares/
+      db/
+      lib/
+      index.ts
+  frontend/
+    src/
+      app/
+      pages/
+        dashboard/
+          products/
+          stock/
+          customers/
+          orders/
+          cashflow/
+      pages/public-order/
+      components/
+      hooks/
+      lib/
+```
 
-- **pages/**: Quản lý các màn hình người dùng nhìn thấy. Mỗi trang thường tương ứng với một Route.
-- **lib/axios.ts**: Thiết lập Base URL và đính kèm Cookie tự động khi gọi về Backend.
-- **components/ui/**: Chứa các thành phần giao diện từ shadcn/ui để giữ tính nhất quán.
+## 3. Danh sách công việc theo module (Module backlog) theo mức độ ưu tiên
+
+P0 (Bắt buộc để bảo vệ luận văn):
+
+- Sản phẩm + Danh mục (Product + Category)
+- Giao dịch kho (Stock Transaction)
+- Khách hàng (Quản lý CRM cơ bản)
+- Đơn hàng + Chi tiết đơn hàng + Quy trình trạng thái (Order workflow)
+- Thu nhập/Chi phí (Income/Expense) + Tự động đồng bộ
+- Phân quyền RBAC (Chủ sở hữu/Thành viên + Quyền sở hữu/Tất cả)
+
+P1 (Điểm nhấn để tăng tính cạnh tranh/điểm số):
+
+- Trang đơn hàng công khai (Public Order) theo `orgSlug`
+- Mã API cho bên thứ ba (External API key)
+- Dashboard KPI + Biểu đồ xu hướng
+
+P2 (Chỉ thực hiện nếu còn thời gian):
+
+- Hệ thống khách hàng thân thiết (Loyalty)
+- Kiểm soát phiên bán hàng (POS session)
+- Tự động cảnh báo điểm đặt hàng lại (Reorder point automation)
+
+## 4. Các lệnh phát triển (Dev commands) hiện có
+
+Tại thư mục gốc `Trevo/`:
+
+- `npm run dev` : Chạy cả backend và frontend song song
+- `npm run dev:backend`: Chỉ chạy backend
+- `npm run dev:frontend`: Chỉ chạy frontend
+- `npm run db:generate`: Tạo các tệp migration từ schema
+- `npm run db:push`: Đồng bộ schema trực tiếp với DB
+- `npm run db:studio`: Giao diện trực quan để quản lý dữ liệu DB
+
+## 5. Nguyên tắc cập nhật Codebase
+
+- Khi thêm module mới, phải bổ sung đồng bộ: route + controller + service + validator + tài liệu hướng dẫn
+- Mỗi bảng nghiệp vụ mới phải đi kèm với tệp migration và kịch bản dữ liệu mẫu (seed scenario)
+- Mỗi điểm cuối (endpoint) mới phải có bản đồ phân quyền và kiểm tra `organization_id`
+
+## 6. Định nghĩa "Hoàn thành" (Definition of Done) cho một module
+
+1. Có Schema + Migration (Cấu trúc DB)
+2. Có API CRUD + Kiểm chứng dữ liệu (Validation)
+3. Có Kiểm tra quyền hạn (RBAC check)
+4. Có Giao diện danh sách/tạo/sửa (tối thiểu)
+5. Có các bài kiểm thử tích hợp với dữ liệu demo
+6. Có cập nhật tài liệu hướng dẫn liên quan tới module đó
+

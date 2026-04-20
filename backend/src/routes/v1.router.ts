@@ -1,0 +1,28 @@
+import { Router } from "express";
+import { requireOrgContextMiddleware } from "../middlewares/require-org-context.middleware";
+import productRouter from "../modules/product/product.route";
+import categoryRouter from "../modules/category/category.route";
+import stockRouter from "../modules/stock/stock.route";
+import customerRouter from "../modules/customer/customer.route";
+import orderRouter from "../modules/order/order.route";
+import cashflowRouter from "../modules/cashflow/cashflow.route";
+
+const v1Router = Router();
+
+v1Router.get("/", (_req, res) => {
+  res.json({
+    name: "Trevo API",
+    version: "v1",
+    status: "ok",
+  });
+});
+
+v1Router.use(requireOrgContextMiddleware);
+v1Router.use("/products", productRouter);
+v1Router.use("/categories", categoryRouter);
+v1Router.use("/stocks", stockRouter);
+v1Router.use("/customers", customerRouter);
+v1Router.use("/orders", orderRouter);
+v1Router.use("/cashflow", cashflowRouter);
+
+export default v1Router;

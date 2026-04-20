@@ -1,0 +1,134 @@
+import { randomUUID } from "node:crypto";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { db } from "../../db";
+import { expenses, incomes, orders, products, stockTransactions } from "../../db/schema";
+
+export async function getCashflowSummaryService(organizationId: string) {
+  const [incomeAgg, expenseAgg] = await Promise.all([
+    db
+      .select({
+        amount: sql<number>`COALESCE(SUM(${incomes.amount}), 0)`,
+      })
+      .from(incomes)
+      .where(eq(incomes.organizationId, organizationId)),
+    db
+      .select({
+        amount: sql<number>`COALESCE(SUM(${expenses.amount}), 0)`,
+      })
+      .from(expenses)
+      .where(eq(expenses.organizationId, organizationId)),
+  ]);
+
+  const income = Number(incomeAgg[0]?.amount ?? 0);
+  const expense = Number(expenseAgg[0]?.amount ?? 0);
+  const net = income - expense;
+
+  return { income, expense, net };
+}
+
+export async function syncOrdersToIncomesService(organizationId: string, userId?: string) {
+  const paidOrders = await db
+    .select({
+      id: orders.id,
+      orderNumber: orders.orderNumber,
+      total: orders.total,
+      notes: orders.notes,
+      createdAt: orders.createdAt,
+    })
+    .from(orders)
+    .leftJoin(
+      incomes,
+      and(eq(incomes.referenceId, orders.id), eq(incomes.categoryId, "orders"))
+    )
+    .where(
+      and(
+        eq(orders.organizationId, organizationId),
+        eq(orders.paymentStatus, "paid"),
+        isNull(incomes.id)
+      )
+    );
+
+  if (paidOrders.length === 0) {
+    return { syncedCount: 0, message: "No paid orders to sync" };
+  }
+
+  const records = paidOrders.map((order) => {
+    const orderDate = new Date(order.createdAt);
+    return {
+      id: randomUUID(),
+      organizationId,
+      name: order.orderNumber,
+      categoryId: "orders",
+      referenceId: order.id,
+      amount: order.total,
+      expectedDate: orderDate,
+      receivedDate: orderDate,
+      notes: order.notes,
+      createdBy: userId,
+      createdAt: orderDate,
+      updatedAt: orderDate,
+    };
+  });
+
+  await db.insert(incomes).values(records);
+  return { syncedCount: records.length, message: "Synced paid orders to incomes" };
+}
+
+export async function syncStockInToExpensesService(organizationId: string, userId?: string) {
+  const stockInRows = await db
+    .select({
+      id: stockTransactions.id,
+      quantity: stockTransactions.quantity,
+      notes: stockTransactions.notes,
+      createdAt: stockTransactions.createdAt,
+      name: products.name,
+      costPrice: products.costPrice,
+    })
+    .from(stockTransactions)
+    .innerJoin(products, eq(products.id, stockTransactions.productId))
+    .leftJoin(
+      expenses,
+      and(
+        eq(expenses.referenceId, stockTransactions.id),
+        eq(expenses.categoryId, "stock_in")
+      )
+    )
+    .where(
+      and(
+        eq(stockTransactions.organizationId, organizationId),
+        eq(stockTransactions.type, "in"),
+        eq(stockTransactions.referenceType, "manual"),
+        isNull(expenses.id)
+      )
+    );
+
+  const records = stockInRows
+    .map((row) => {
+      const amount = Math.abs(row.quantity) * (row.costPrice ?? 0);
+      if (amount <= 0) {
+        return null;
+      }
+      const date = new Date(row.createdAt);
+      return {
+        id: randomUUID(),
+        organizationId,
+        name: `Nhap kho: ${row.name}`,
+        categoryId: "stock_in",
+        referenceId: row.id,
+        amount,
+        dueDate: date,
+        completedDate: date,
+        notes: row.notes,
+        createdBy: userId,
+        createdAt: date,
+        updatedAt: date,
+      };
+    })
+    .filter((row): row is NonNullable<typeof row> => row !== null);
+
+  if (records.length > 0) {
+    await db.insert(expenses).values(records);
+  }
+
+  return { syncedCount: records.length, message: "Synced stock-in transactions to expenses" };
+}
