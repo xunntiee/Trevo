@@ -1,19 +1,15 @@
 import * as React from "react";
 import {
-  AudioWaveform,
-  BookOpen,
-  Bot,
-  Command,
-  Frame,
+  Boxes,
   GalleryVerticalEnd,
-  Map,
-  PieChart,
-  Settings2,
-  SquareTerminal,
+  LayoutDashboard,
+  PackagePlus,
+  PackageSearch,
+  PlusCircle,
+  ScanLine,
+  Shapes,
 } from "lucide-react";
-
-import { NavMain } from "@/components/nav-main";
-import { NavProjects } from "@/components/nav-projects";
+import { NavMain, type NavHub, type NavLeafItem } from "@/components/nav-main";
 import { TeamSwitcher } from "@/components/team-switcher";
 import {
   Sidebar,
@@ -21,133 +17,42 @@ import {
   SidebarHeader,
   SidebarRail,
 } from "@/components/ui/sidebar";
-
-// This is sample data.
-const data = {
-  teams: [
-    {
-      name: "Acme Inc",
-      logo: GalleryVerticalEnd,
-      plan: "Enterprise",
-    },
-    {
-      name: "Acme Corp.",
-      logo: AudioWaveform,
-      plan: "Startup",
-    },
-    {
-      name: "Evil Corp.",
-      logo: Command,
-      plan: "Free",
-    },
-  ],
-  navMain: [
-    {
-      title: "Playground",
-      url: "#",
-      icon: SquareTerminal,
-      isActive: true,
-      items: [
-        {
-          title: "History",
-          url: "#",
-        },
-        {
-          title: "Starred",
-          url: "#",
-        },
-        {
-          title: "Settings",
-          url: "#",
-        },
-      ],
-    },
-    {
-      title: "Models",
-      url: "#",
-      icon: Bot,
-      items: [
-        {
-          title: "Genesis",
-          url: "#",
-        },
-        {
-          title: "Explorer",
-          url: "#",
-        },
-        {
-          title: "Quantum",
-          url: "#",
-        },
-      ],
-    },
-    {
-      title: "Documentation",
-      url: "#",
-      icon: BookOpen,
-      items: [
-        {
-          title: "Introduction",
-          url: "#",
-        },
-        {
-          title: "Get Started",
-          url: "#",
-        },
-        {
-          title: "Tutorials",
-          url: "#",
-        },
-        {
-          title: "Changelog",
-          url: "#",
-        },
-      ],
-    },
-    {
-      title: "Settings",
-      url: "#",
-      icon: Settings2,
-      items: [
-        {
-          title: "General",
-          url: "#",
-        },
-        {
-          title: "Team",
-          url: "#",
-        },
-        {
-          title: "Billing",
-          url: "#",
-        },
-        {
-          title: "Limits",
-          url: "#",
-        },
-      ],
-    },
-  ],
-  projects: [
-    {
-      name: "Design Engineering",
-      url: "#",
-      icon: Frame,
-    },
-    {
-      name: "Sales & Marketing",
-      url: "#",
-      icon: PieChart,
-    },
-    {
-      name: "Travel",
-      url: "#",
-      icon: Map,
-    },
-  ],
-};
-
 import { authClient } from "@/lib/auth-client";
+
+const hubs: NavHub[] = [
+  {
+    title: "Tổng Quan",
+    icon: LayoutDashboard,
+    url: "/",
+  },
+  {
+    title: "Sản Phẩm & Kho",
+    icon: Boxes,
+    children: [
+      { title: "Sản phẩm", url: "/products", icon: Boxes },
+      { title: "Danh mục", url: "/categories", icon: Shapes },
+      { title: "Kho", url: "/stocks", icon: PackageSearch },
+    ],
+  },
+];
+
+const quickActions: NavLeafItem[] = [
+  {
+    title: "Thêm sản phẩm",
+    url: "/products",
+    icon: PlusCircle,
+  },
+  {
+    title: "Thêm danh mục",
+    url: "/categories",
+    icon: PackagePlus,
+  },
+  {
+    title: "Nhập kho",
+    url: "/stocks",
+    icon: ScanLine,
+  },
+];
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: orgs } = authClient.useListOrganizations();
@@ -156,10 +61,17 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     ? orgs.map((org) => ({
         id: org.id,
         name: org.name,
-        logo: data.teams[0].logo, // Keep the template visual logo
-        plan: "Enterprise",
+        logo: GalleryVerticalEnd,
+        plan: "Workspace",
       }))
-    : data.teams.map((t) => ({ ...t, id: t.name }));
+    : [
+        {
+          id: "trevo",
+          name: "Trevo",
+          logo: GalleryVerticalEnd,
+          plan: "Workspace",
+        },
+      ];
 
   return (
     <Sidebar collapsible="icon" variant="inset" {...props}>
@@ -167,8 +79,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <TeamSwitcher teams={teams} />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={data.navMain} />
-        <NavProjects projects={data.projects} />
+        <NavMain hubs={hubs} quickActions={quickActions} />
       </SidebarContent>
       <SidebarRail />
     </Sidebar>

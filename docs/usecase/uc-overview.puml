@@ -1,0 +1,52 @@
+﻿@startuml
+left to right direction
+skinparam actorStyle stickman
+skinparam packageStyle rectangle
+
+actor "Admin" as Owner
+actor "Nhân viên" as Member
+actor "Khách hàng" as Customer
+
+usecase "Đăng nhập" as L
+usecase "Quản lý workspace/Tổ chức" as UC01
+usecase "Quản lý danh mục và sản phẩm" as UC02
+usecase "Quản lý kho" as UC03
+usecase "Quản lý khách hàng" as UC04
+usecase "Quản lý đơn hàng nội bộ" as UC05
+usecase "Quản lý thu chi" as UC06
+usecase "Xem dashboard KPI" as UC07
+usecase "Quản lý API key" as UC08
+usecase "Đặt hàng công khai theo cửa hàng" as UC09
+usecase "Theo dõi trạng thái thanh toán" as UC10
+
+Owner --> UC01
+Owner --> UC02
+Owner --> UC03
+Owner --> UC04
+Owner --> UC05
+Owner --> UC06
+Owner --> UC07
+Owner --> UC08
+
+Member --> UC01
+Member --> UC02
+Member --> UC03
+Member --> UC04
+Member --> UC05
+Member --> UC06
+Member --> UC07
+
+Customer --> UC09
+
+UC01 ..> L : <<include>>
+UC02 ..> L : <<include>>
+UC03 ..> L : <<include>>
+UC04 ..> L : <<include>>
+UC05 ..> L : <<include>>
+UC06 ..> L : <<include>>
+UC07 ..> L : <<include>>
+UC08 ..> L : <<include>>
+
+UC10 ..> UC09 : <<extend>>
+
+@enduml

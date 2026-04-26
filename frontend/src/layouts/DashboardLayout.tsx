@@ -1,5 +1,6 @@
 import { authClient } from "@/lib/auth-client";
-import { Navigate, Outlet } from "react-router-dom";
+import { useMemo } from "react";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { AppSidebar } from "@/components/app-sidebar";
 import { NavUser } from "@/components/nav-user";
 import { ModeToggle } from "@/components/mode-toggle";
@@ -18,10 +19,28 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 
+const pageTitles: Record<string, string> = {
+  "/": "Tổng Quan",
+  "/categories": "Danh Mục",
+  "/products": "Sản Phẩm",
+  "/stocks": "Kho",
+};
+
 export default function DashboardLayout() {
   const { data: session } = authClient.useSession();
   const { data: orgs, isPending: orgsPending } =
     authClient.useListOrganizations();
+  const location = useLocation();
+
+  const pageTitle = useMemo(() => {
+    const direct = pageTitles[location.pathname];
+    if (direct) {
+      return direct;
+    }
+
+    const firstSegment = `/${location.pathname.split("/").filter(Boolean)[0] ?? ""}`;
+    return pageTitles[firstSegment] ?? "Trevo";
+  }, [location.pathname]);
 
   const user = session?.user
     ? {
@@ -37,7 +56,7 @@ export default function DashboardLayout() {
         <div className="flex flex-col items-center gap-4">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
           <p className="text-sm text-muted-foreground animate-pulse">
-            Loading Workspace Data...
+            Đang tải dữ liệu workspace...
           </p>
         </div>
       </div>
@@ -60,13 +79,11 @@ export default function DashboardLayout() {
             <Breadcrumb>
               <BreadcrumbList>
                 <BreadcrumbItem className="hidden md:block">
-                  <BreadcrumbLink href="#">
-                    Building Your Application
-                  </BreadcrumbLink>
+                  <BreadcrumbLink href="#">Trevo Workspace</BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator className="hidden md:block" />
                 <BreadcrumbItem>
-                  <BreadcrumbPage>Data Fetching</BreadcrumbPage>
+                  <BreadcrumbPage>{pageTitle}</BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>

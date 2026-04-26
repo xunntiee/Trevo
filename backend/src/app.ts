@@ -19,7 +19,13 @@ app.use(
       "http://localhost:5175",
     ],
     credentials: true,
-    allowedHeaders: ["Content-Type", "Authorization", "Accept"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "Accept",
+      "x-organization-id",
+      "x-user-id",
+    ],
   })
 );
 app.use(express.json());

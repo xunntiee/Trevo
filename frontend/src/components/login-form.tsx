@@ -19,7 +19,7 @@ export function LoginForm({
     e.preventDefault();
     setLoading(true);
     try {
-      const { data, error } = await authClient.signIn.email({
+      const { error } = await authClient.signIn.email({
         email,
         password,
       });

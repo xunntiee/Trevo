@@ -1,7 +1,6 @@
 import * as React from "react";
 import { ChevronsUpDown, Plus } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
-
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,7 +29,7 @@ export function TeamSwitcher({
 }) {
   const { isMobile } = useSidebar();
   const { data: activeOrg } = authClient.useActiveOrganization();
-  const activeTeam = teams.find((t) => t.id === activeOrg?.id) || teams[0];
+  const activeTeam = teams.find((team) => team.id === activeOrg?.id) ?? teams[0];
 
   if (!activeTeam) {
     return null;
@@ -49,9 +48,7 @@ export function TeamSwitcher({
                 <activeTeam.logo className="size-4" />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">
-                  {activeTeam.name}
-                </span>
+                <span className="truncate font-semibold">{activeTeam.name}</span>
                 <span className="truncate text-xs">{activeTeam.plan}</span>
               </div>
               <ChevronsUpDown className="ml-auto" />
@@ -68,7 +65,7 @@ export function TeamSwitcher({
             </DropdownMenuLabel>
             {teams.map((team, index) => (
               <DropdownMenuItem
-                key={team.name}
+                key={team.id}
                 onClick={() => {
                   authClient.organization.setActive({
                     organizationId: team.id,
@@ -80,7 +77,7 @@ export function TeamSwitcher({
                   <team.logo className="size-4 shrink-0" />
                 </div>
                 {team.name}
-                <DropdownMenuShortcut>⌘{index + 1}</DropdownMenuShortcut>
+                <DropdownMenuShortcut>Cmd {index + 1}</DropdownMenuShortcut>
               </DropdownMenuItem>
             ))}
             <DropdownMenuSeparator />

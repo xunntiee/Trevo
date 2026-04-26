@@ -1,0 +1,27 @@
+﻿@startuml
+left to right direction
+skinparam actorStyle stickman
+
+actor "Admin" as Owner
+actor "Nhân viên" as Member
+
+usecase "Đăng nhập" as L
+usecase "Quản lý kho" as S0
+usecase "Nhập kho" as S1
+usecase "Xuất kho" as S2
+usecase "Điều chỉnh kho" as S3
+usecase "Xem tồn kho theo sản phẩm" as S4
+usecase "Xem lịch sử giao dịch kho" as S5
+
+Owner --> S0
+Member --> S0
+
+S0 ..> L : <<include>>
+
+S1 ..> S0 : <<extend>>
+S2 ..> S0 : <<extend>>
+S3 ..> S0 : <<extend>>
+S4 ..> S0 : <<extend>>
+S5 ..> S0 : <<extend>>
+
+@enduml

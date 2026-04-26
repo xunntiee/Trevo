@@ -1,0 +1,20 @@
+﻿@startuml
+left to right direction
+skinparam actorStyle stickman
+
+actor "Khách hàng" as Customer
+
+usecase "Đặt hàng công khai theo cửa hàng" as P0
+usecase "Truy cập trang đặt hàng\ncông khai theo cửa hàng" as P1
+usecase "Chọn sản phẩm" as P2
+usecase "Tạo đơn hàng công khai" as P3
+usecase "Theo dõi trạng thái thanh toán" as P4
+
+Customer --> P0
+
+P0 ..> P1 : <<include>>
+P2 ..> P0 : <<extend>>
+P3 ..> P0 : <<extend>>
+P4 ..> P0 : <<extend>>
+P3 ..> P2 : <<include>>
+@enduml

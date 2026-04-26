@@ -1,73 +1,128 @@
-"use client"
-
-import { ChevronRight, type LucideIcon } from "lucide-react"
-
+import { ChevronRight, type LucideIcon } from "lucide-react";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/components/ui/collapsible"
+} from "@/components/ui/collapsible";
 import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
-} from "@/components/ui/sidebar"
+} from "@/components/ui/sidebar";
 
-export function NavMain({
-  items,
-}: {
-  items: {
-    title: string
-    url: string
-    icon?: LucideIcon
-    isActive?: boolean
-    items?: {
-      title: string
-      url: string
-    }[]
-  }[]
-}) {
+export type NavLeafItem = {
+  title: string;
+  url: string;
+  icon: LucideIcon;
+};
+
+export type NavHub = {
+  title: string;
+  icon: LucideIcon;
+  url?: string;
+  children?: NavLeafItem[];
+};
+
+type NavMainProps = {
+  hubs: NavHub[];
+  quickActions: NavLeafItem[];
+};
+
+function isUrlActive(pathname: string, url: string) {
+  if (url === "/") {
+    return pathname === "/";
+  }
+  return pathname === url || pathname.startsWith(`${url}/`);
+}
+
+export function NavMain({ hubs, quickActions }: NavMainProps) {
+  const location = useLocation();
+
   return (
-    <SidebarGroup>
-      <SidebarGroupLabel>Platform</SidebarGroupLabel>
-      <SidebarMenu>
-        {items.map((item) => (
-          <Collapsible
-            key={item.title}
-            asChild
-            defaultOpen={item.isActive}
-            className="group/collapsible"
-          >
-            <SidebarMenuItem>
-              <CollapsibleTrigger asChild>
-                <SidebarMenuButton tooltip={item.title}>
-                  {item.icon && <item.icon />}
-                  <span>{item.title}</span>
-                  <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                </SidebarMenuButton>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <SidebarMenuSub>
-                  {item.items?.map((subItem) => (
-                    <SidebarMenuSubItem key={subItem.title}>
-                      <SidebarMenuSubButton asChild>
-                        <a href={subItem.url}>
-                          <span>{subItem.title}</span>
-                        </a>
-                      </SidebarMenuSubButton>
-                    </SidebarMenuSubItem>
-                  ))}
-                </SidebarMenuSub>
-              </CollapsibleContent>
+    <>
+      <SidebarGroup>
+        <SidebarGroupLabel>Điều Hướng</SidebarGroupLabel>
+        <SidebarMenu>
+          {hubs.map((hub) => {
+            if (hub.url) {
+              const isActive = isUrlActive(location.pathname, hub.url);
+              return (
+                <SidebarMenuItem key={hub.title}>
+                  <SidebarMenuButton asChild isActive={isActive} tooltip={hub.title}>
+                    <NavLink to={hub.url}>
+                      <hub.icon />
+                      <span>{hub.title}</span>
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              );
+            }
+
+            const isHubActive =
+              hub.children?.some((child) => isUrlActive(location.pathname, child.url)) ?? false;
+
+            return (
+              <Collapsible
+                key={`${hub.title}-${location.pathname}`}
+                className="group/collapsible"
+                defaultOpen={isHubActive}
+              >
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton isActive={isHubActive} tooltip={hub.title}>
+                      <hub.icon />
+                      <span>{hub.title}</span>
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuAction className="data-[state=open]:rotate-90">
+                      <ChevronRight />
+                      <span className="sr-only">Toggle</span>
+                    </SidebarMenuAction>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {hub.children?.map((child) => (
+                        <SidebarMenuSubItem key={child.url}>
+                          <SidebarMenuSubButton
+                            asChild
+                            isActive={isUrlActive(location.pathname, child.url)}
+                          >
+                            <NavLink to={child.url}>{child.title}</NavLink>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ))}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+            );
+          })}
+        </SidebarMenu>
+      </SidebarGroup>
+
+      <SidebarGroup>
+        <SidebarGroupLabel>Quick Actions</SidebarGroupLabel>
+        <SidebarMenu>
+          {quickActions.map((action) => (
+            <SidebarMenuItem key={action.url}>
+              <SidebarMenuButton asChild tooltip={action.title}>
+                <NavLink to={action.url}>
+                  <action.icon />
+                  <span>{action.title}</span>
+                </NavLink>
+              </SidebarMenuButton>
             </SidebarMenuItem>
-          </Collapsible>
-        ))}
-      </SidebarMenu>
-    </SidebarGroup>
-  )
+          ))}
+        </SidebarMenu>
+      </SidebarGroup>
+    </>
+  );
 }

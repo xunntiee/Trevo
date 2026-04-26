@@ -1,0 +1,26 @@
+﻿@startuml
+left to right direction
+skinparam actorStyle stickman
+
+actor "Admin" as Owner
+actor "Nhân viên" as Member
+
+usecase "Đăng nhập" as L
+usecase "Quản lý khách hàng" as C0
+usecase "Xem danh sách khách hàng\n(phân trang + own/all)" as C1
+usecase "Xem chi tiết khách hàng" as C2
+usecase "Thêm khách hàng" as C3
+usecase "Cập nhật khách hàng" as C4
+usecase "Xóa khách hàng (soft delete)" as C5
+
+Owner --> C0
+Member --> C0
+
+C0 ..> L : <<include>>
+C1 ..> C0 : <<extend>>
+C2 ..> C0 : <<extend>>
+C3 ..> C0 : <<extend>>
+C4 ..> C0 : <<extend>>
+C5 ..> C0 : <<extend>>
+
+@enduml

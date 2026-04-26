@@ -1,0 +1,22 @@
+﻿@startuml
+left to right direction
+skinparam actorStyle stickman
+
+actor "Admin" as Owner
+actor "Nhân viên" as Member
+
+usecase "Đăng nhập" as L
+usecase "Quản lý thu chi" as F0
+usecase "Xem tổng quan cashflow" as F1
+usecase "Đồng bộ đơn đã paid -> income" as F2
+usecase "Đồng bộ stock-in -> expense" as F3
+
+Owner --> F0
+Member --> F0
+
+F0 ..> L : <<include>>
+F1 ..> F0 : <<extend>>
+F2 ..> F0 : <<extend>>
+F3 ..> F0 : <<extend>>
+
+@enduml

@@ -5,6 +5,9 @@ import RegisterPage from "./pages/Register";
 import OnboardingPage from "./pages/Onboarding";
 import DashboardLayout from "./layouts/DashboardLayout";
 import DashboardPage from "./pages/Dashboard";
+import CategoriesPage from "./pages/Categories";
+import ProductsPage from "./pages/Products";
+import StockPage from "./pages/Stock";
 import { ProtectedRoute } from "./components/protected-route";
 
 function App() {
@@ -25,7 +28,9 @@ function App() {
             {/* Main Dashboard Layout */}
             <Route element={<DashboardLayout />}>
               <Route path="/" element={<DashboardPage />} />
-              {/* Other pages like /students, /classes will go here */}
+              <Route path="/categories" element={<CategoriesPage />} />
+              <Route path="/products" element={<ProductsPage />} />
+              <Route path="/stocks" element={<StockPage />} />
             </Route>
           </Route>
 
