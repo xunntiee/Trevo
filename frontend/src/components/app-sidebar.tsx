@@ -6,6 +6,7 @@ import {
   PackagePlus,
   PackageSearch,
   PlusCircle,
+  ReceiptText,
   ScanLine,
   Shapes,
 } from "lucide-react";
@@ -21,34 +22,35 @@ import { authClient } from "@/lib/auth-client";
 
 const hubs: NavHub[] = [
   {
-    title: "Tổng Quan",
+    title: "Tong Quan",
     icon: LayoutDashboard,
     url: "/",
   },
   {
-    title: "Sản Phẩm & Kho",
+    title: "San Pham & Kho",
     icon: Boxes,
     children: [
-      { title: "Sản phẩm", url: "/products", icon: Boxes },
-      { title: "Danh mục", url: "/categories", icon: Shapes },
+      { title: "San pham", url: "/products", icon: Boxes },
+      { title: "Danh muc", url: "/categories", icon: Shapes },
       { title: "Kho", url: "/stocks", icon: PackageSearch },
+      { title: "Don hang", url: "/orders", icon: ReceiptText },
     ],
   },
 ];
 
 const quickActions: NavLeafItem[] = [
   {
-    title: "Thêm sản phẩm",
+    title: "Them san pham",
     url: "/products",
     icon: PlusCircle,
   },
   {
-    title: "Thêm danh mục",
+    title: "Them danh muc",
     url: "/categories",
     icon: PackagePlus,
   },
   {
-    title: "Nhập kho",
+    title: "Nhap kho",
     url: "/stocks",
     icon: ScanLine,
   },
@@ -85,3 +87,4 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     </Sidebar>
   );
 }
+

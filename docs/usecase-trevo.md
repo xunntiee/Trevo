@@ -45,8 +45,8 @@ Legend:
 | UC13 | Dong bo stock-in -> expense | Owner, Member | Implemented (API) |
 | UC14 | Xem dashboard KPI (cashflow, categories, products, stock units) | Owner, Member | Implemented |
 | UC15 | Quan ly API key (tao/list/revoke) | Owner | Scope-next |
-| UC16 | Dat hang cong khai theo cua hang | Customer | Scope-next |
-| UC17 | Theo doi trang thai thanh toan | Customer | Scope-next |
+| UC16 | Dat hang cong khai theo cua hang | Customer | Implemented (basic flow) |
+| UC17 | Theo doi trang thai thanh toan | Customer | Implemented (polling status) |
 
 ## 4. Include/extend conventions used
 

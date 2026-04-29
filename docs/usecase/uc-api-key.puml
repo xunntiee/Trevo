@@ -8,7 +8,7 @@ usecase "Đăng nhập" as L
 usecase "Quản lý API key" as K0
 usecase "Tạo API key" as K1
 usecase "Danh sách API key" as K2
-usecase "Thu hồi (revoke) API key" as K3
+usecase "Thu hồi API key" as K3
 
 Owner --> K0
 

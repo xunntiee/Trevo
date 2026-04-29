@@ -8,6 +8,8 @@ import DashboardPage from "./pages/Dashboard";
 import CategoriesPage from "./pages/Categories";
 import ProductsPage from "./pages/Products";
 import StockPage from "./pages/Stock";
+import OrdersPage from "./pages/Orders";
+import PublicOrderPage from "./pages/PublicOrder";
 import { ProtectedRoute } from "./components/protected-route";
 
 function App() {
@@ -19,6 +21,8 @@ function App() {
           {/* Public Routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/:orgSlug/order" element={<PublicOrderPage />} />
+          <Route path="/:orgSlug/order/:orderId" element={<PublicOrderPage />} />
 
           {/* Protected Routes */}
           <Route element={<ProtectedRoute />}>
@@ -31,6 +35,7 @@ function App() {
               <Route path="/categories" element={<CategoriesPage />} />
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/stocks" element={<StockPage />} />
+              <Route path="/orders" element={<OrdersPage />} />
             </Route>
           </Route>
 

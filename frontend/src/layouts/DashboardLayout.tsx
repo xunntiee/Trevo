@@ -20,10 +20,11 @@ import {
 } from "@/components/ui/sidebar";
 
 const pageTitles: Record<string, string> = {
-  "/": "Tổng Quan",
-  "/categories": "Danh Mục",
-  "/products": "Sản Phẩm",
+  "/": "Tong Quan",
+  "/categories": "Danh Muc",
+  "/products": "San Pham",
   "/stocks": "Kho",
+  "/orders": "Don Hang",
 };
 
 export default function DashboardLayout() {
@@ -56,14 +57,13 @@ export default function DashboardLayout() {
         <div className="flex flex-col items-center gap-4">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
           <p className="text-sm text-muted-foreground animate-pulse">
-            Đang tải dữ liệu workspace...
+            Dang tai du lieu workspace...
           </p>
         </div>
       </div>
     );
   }
 
-  // If user has no organizations at all, force them to onboarding
   if (!orgs?.length) {
     return <Navigate to="/onboarding" replace />;
   }
@@ -100,3 +100,4 @@ export default function DashboardLayout() {
     </SidebarProvider>
   );
 }
+

@@ -62,8 +62,91 @@ export type CashflowSummary = {
   net: number;
 };
 
+export type PublicStoreProducts = {
+  organization: {
+    id: string;
+    name: string;
+    slug: string | null;
+    logo: string | null;
+  };
+  products: Array<{
+    id: string;
+    name: string;
+    salePrice: number;
+    unit: string | null;
+    sku: string | null;
+    categoryId: string | null;
+    categoryName: string | null;
+  }>;
+};
+
+export type PublicOrderCreated = {
+  id: string;
+  orderNumber: string;
+  total: number;
+  status: string;
+  paymentStatus: string;
+  shippingStatus: string;
+  createdAt: string;
+};
+
+export type PublicOrderStatus = {
+  id: string;
+  orderNumber: string;
+  total: number;
+  status: string;
+  paymentStatus: string;
+  shippingStatus: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 type StockTransactionsResponse = {
   data: StockTransaction[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+};
+
+export type OrderItem = {
+  id: string;
+  orderId: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
+  createdAt: string;
+};
+
+export type OrderRecord = {
+  id: string;
+  organizationId: string;
+  customerId: string | null;
+  orderNumber: string;
+  status: "draft" | "pending" | "confirmed" | "completed" | "cancelled";
+  paymentStatus: "pending" | "paid" | "failed" | "refunded";
+  shippingStatus: "pending" | "shipping" | "completed" | "cancelled" | "returned";
+  paymentMethod: string | null;
+  subtotal: number;
+  discountAmount: number;
+  shippingFee: number;
+  total: number;
+  notes: string | null;
+  isPublicOrder: boolean;
+  deliveryInfo: string | null;
+  createdBy: string | null;
+  assignedTo: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: OrderItem[];
+};
+
+type PaginatedResponse<T> = {
+  data: T[];
   pagination: {
     page: number;
     limit: number;
@@ -76,8 +159,15 @@ type StockQuantitiesResponse = {
   quantities: Record<string, number>;
 };
 
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000";
+
 const api = axios.create({
-  baseURL: `${import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000"}/api/v1`,
+  baseURL: `${apiBaseUrl}/api/v1`,
+  withCredentials: true,
+});
+
+const publicApi = axios.create({
+  baseURL: `${apiBaseUrl}/api/public`,
   withCredentials: true,
 });
 
@@ -261,6 +351,63 @@ export async function getCashflowSummary(context: ApiContext) {
     withContext(context),
   );
   return response.data;
+}
+
+export async function listOrders(context: ApiContext) {
+  const response = await api.get<PaginatedResponse<OrderRecord>>(
+    "/orders",
+    withContext(context),
+  );
+  return response.data;
+}
+
+export async function updateOrderStatus(
+  context: ApiContext,
+  orderId: string,
+  payload: {
+    status?: "draft" | "pending" | "confirmed" | "completed" | "cancelled";
+    paymentStatus?: "pending" | "paid" | "failed" | "refunded";
+    shippingStatus?: "pending" | "shipping" | "completed" | "cancelled" | "returned";
+    notes?: string | null;
+  },
+) {
+  const response = await api.patch<OrderRecord>(
+    `/orders/${orderId}/status`,
+    payload,
+    withContext(context),
+  );
+  return response.data;
+}
+
+export async function listPublicStoreProducts(orgSlug: string) {
+  const response = await publicApi.get<ApiEnvelope<PublicStoreProducts>>(
+    `/${orgSlug}/products`,
+  );
+  return response.data.data;
+}
+
+export async function createPublicOrder(
+  orgSlug: string,
+  payload: {
+    customerName: string;
+    customerPhone: string;
+    customerAddress: string;
+    notes?: string;
+    items: Array<{ productId: string; quantity: number }>;
+  },
+) {
+  const response = await publicApi.post<ApiEnvelope<PublicOrderCreated>>(
+    `/${orgSlug}/orders`,
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function getPublicOrderStatus(orgSlug: string, orderId: string) {
+  const response = await publicApi.get<ApiEnvelope<PublicOrderStatus>>(
+    `/${orgSlug}/orders/${orderId}/status`,
+  );
+  return response.data.data;
 }
 
 export function getApiErrorMessage(error: unknown) {
