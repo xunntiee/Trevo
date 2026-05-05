@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "../../db";
 import { categories, products } from "../../db/schema";
+import { resolveAccess } from "../../lib/access-control";
 import { HttpError } from "../../lib/http-error";
 
 type CreateCategoryInput = {
@@ -14,20 +15,30 @@ type CreateCategoryInput = {
 
 type UpdateCategoryInput = {
   organizationId: string;
+  userId?: string;
   id: string;
   name?: string;
   description?: string | null;
   parentCategoryId?: string | null;
 };
 
-export async function listCategoriesService(organizationId: string) {
+export async function listCategoriesService(
+  organizationId: string,
+  userId: string | undefined
+) {
+  await resolveAccess(organizationId, userId, "category", "view");
   return db.query.categories.findMany({
     where: eq(categories.organizationId, organizationId),
     orderBy: (table, { asc }) => [asc(table.name)],
   });
 }
 
-export async function getCategoryByIdService(organizationId: string, id: string) {
+export async function getCategoryByIdService(
+  organizationId: string,
+  userId: string | undefined,
+  id: string
+) {
+  await resolveAccess(organizationId, userId, "category", "view");
   const category = await db.query.categories.findFirst({
     where: and(eq(categories.id, id), eq(categories.organizationId, organizationId)),
   });
@@ -41,6 +52,7 @@ export async function getCategoryByIdService(organizationId: string, id: string)
 
 export async function createCategoryService(input: CreateCategoryInput) {
   const { organizationId, userId, name, description, parentCategoryId } = input;
+  await resolveAccess(organizationId, userId, "category", "create");
 
   if (parentCategoryId) {
     const parent = await db.query.categories.findFirst({
@@ -72,7 +84,8 @@ export async function createCategoryService(input: CreateCategoryInput) {
 }
 
 export async function updateCategoryService(input: UpdateCategoryInput) {
-  const { organizationId, id, name, description, parentCategoryId } = input;
+  const { organizationId, userId, id, name, description, parentCategoryId } = input;
+  await resolveAccess(organizationId, userId, "category", "update");
 
   const existing = await db.query.categories.findFirst({
     where: and(eq(categories.id, id), eq(categories.organizationId, organizationId)),
@@ -114,7 +127,12 @@ export async function updateCategoryService(input: UpdateCategoryInput) {
   return updated;
 }
 
-export async function deleteCategoryService(organizationId: string, id: string) {
+export async function deleteCategoryService(
+  organizationId: string,
+  userId: string | undefined,
+  id: string
+) {
+  await resolveAccess(organizationId, userId, "category", "delete");
   const existing = await db.query.categories.findFirst({
     where: and(eq(categories.id, id), eq(categories.organizationId, organizationId)),
   });

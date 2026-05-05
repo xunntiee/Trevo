@@ -2,21 +2,25 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Admin" as Owner
-actor "Nhân viên" as Member
+actor "Owner" as Owner
+actor "Member" as Member
 
-usecase "Đăng nhập" as L
-usecase "Quản lý thu chi" as F0
-usecase "Xem tổng quan cashflow" as F1
-usecase "Đồng bộ đơn đã paid -> income" as F2
-usecase "Đồng bộ stock-in -> expense" as F3
+usecase "Dang nhap" as L
+usecase "Quan ly thu chi" as F0
+usecase "Xem summary income/expense/net" as F1
+usecase "Xem danh sach incomes" as F2
+usecase "Xem danh sach expenses" as F3
+usecase "Dong bo don da paid -> income" as F4
+usecase "Dong bo stock-in -> expense" as F5
 
 Owner --> F0
 Member --> F0
 
 F0 ..> L : <<include>>
-F1 ..> F0 : <<extend>>
-F2 ..> F0 : <<extend>>
-F3 ..> F0 : <<extend>>
+F0 ..> F1 : <<include>>
+F0 ..> F2 : <<include>>
+F0 ..> F3 : <<include>>
+F0 ..> F4 : <<include>>
+F0 ..> F5 : <<include>>
 
 @enduml

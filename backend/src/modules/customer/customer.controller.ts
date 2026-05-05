@@ -35,12 +35,14 @@ export const listCustomersController: RequestHandler = async (req, res) => {
     typeof req.query.page === "string" ? Number.parseInt(req.query.page, 10) : 1;
   const limit =
     typeof req.query.limit === "string" ? Number.parseInt(req.query.limit, 10) : 20;
+  const search = typeof req.query.search === "string" ? req.query.search : undefined;
 
   const result = await listCustomersService({
     organizationId: req.organizationId!,
     userId: req.userId,
     page,
     limit,
+    search,
   });
 
   res.json(result);

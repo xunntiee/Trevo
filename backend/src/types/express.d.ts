@@ -6,6 +6,7 @@ declare global {
       requestId?: string;
       organizationId?: string;
       userId?: string;
+      apiKeyId?: string;
     }
   }
 }

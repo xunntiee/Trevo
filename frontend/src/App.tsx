@@ -9,7 +9,12 @@ import CategoriesPage from "./pages/Categories";
 import ProductsPage from "./pages/Products";
 import StockPage from "./pages/Stock";
 import OrdersPage from "./pages/Orders";
+import OrderCreatePosPage from "./pages/OrderCreatePos";
 import PublicOrderPage from "./pages/PublicOrder";
+import CustomersPage from "./pages/Customers";
+import CustomerDetailPage from "./pages/CustomerDetail";
+import CashflowPage from "./pages/Cashflow";
+import ApiKeysPage from "./pages/ApiKeys";
 import { ProtectedRoute } from "./components/protected-route";
 
 function App() {
@@ -36,6 +41,11 @@ function App() {
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/stocks" element={<StockPage />} />
               <Route path="/orders" element={<OrdersPage />} />
+              <Route path="/orders/new" element={<OrderCreatePosPage />} />
+              <Route path="/customers" element={<CustomersPage />} />
+              <Route path="/customers/:customerId" element={<CustomerDetailPage />} />
+              <Route path="/cashflow" element={<CashflowPage />} />
+              <Route path="/settings/api-keys" element={<ApiKeysPage />} />
             </Route>
           </Route>
 

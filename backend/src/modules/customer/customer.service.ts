@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db";
-import { customers } from "../../db/schema";
+import { customers, orders } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { HttpError } from "../../lib/http-error";
 
@@ -10,6 +10,7 @@ type ListCustomersInput = {
   userId?: string;
   page?: number;
   limit?: number;
+  search?: string;
 };
 
 type CreateCustomerInput = {
@@ -34,23 +35,36 @@ type UpdateCustomerInput = {
 };
 
 export async function listCustomersService(input: ListCustomersInput) {
-  const { organizationId, userId, page = 1, limit = 20 } = input;
+  const { organizationId, userId, page = 1, limit = 20, search } = input;
   const access = await resolveAccess(organizationId, userId, "customer", "view");
   const safePage = Number.isFinite(page) && page > 0 ? page : 1;
   const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.min(limit, 100) : 20;
   const offset = (safePage - 1) * safeLimit;
+  const safeSearch = search?.trim();
 
-  const listCondition =
-    access.scope === "all"
-      ? and(eq(customers.organizationId, organizationId), isNull(customers.deletedAt))
-      : and(
-          eq(customers.organizationId, organizationId),
-          isNull(customers.deletedAt),
-          or(
-            eq(customers.createdBy, access.userId),
-            eq(customers.assignedTo, access.memberId)
-          )
-        );
+  const filters = [eq(customers.organizationId, organizationId), isNull(customers.deletedAt)];
+  if (access.scope === "own") {
+    const ownCondition = or(
+      eq(customers.createdBy, access.userId),
+      eq(customers.assignedTo, access.memberId)
+    );
+    if (ownCondition) {
+      filters.push(ownCondition);
+    }
+  }
+  if (safeSearch) {
+    const likeQuery = `%${safeSearch}%`;
+    const searchCondition = or(
+      ilike(customers.name, likeQuery),
+      ilike(customers.phone, likeQuery),
+      ilike(customers.email, likeQuery),
+      ilike(customers.address, likeQuery)
+    );
+    if (searchCondition) {
+      filters.push(searchCondition);
+    }
+  }
+  const listCondition = and(...filters);
 
   const data = await db.query.customers.findMany({
     where: listCondition,
@@ -101,7 +115,25 @@ export async function getCustomerByIdService(
     "customers"
   );
 
-  return customer;
+  const recentOrders = await db.query.orders.findMany({
+    where: and(eq(orders.organizationId, organizationId), eq(orders.customerId, customer.id)),
+    orderBy: [desc(orders.createdAt)],
+    limit: 10,
+    columns: {
+      id: true,
+      orderNumber: true,
+      status: true,
+      paymentStatus: true,
+      shippingStatus: true,
+      total: true,
+      createdAt: true,
+    },
+  });
+
+  return {
+    customer,
+    recentOrders,
+  };
 }
 
 export async function createCustomerService(input: CreateCustomerInput) {

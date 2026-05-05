@@ -1,8 +1,9 @@
-import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { createHmac, randomUUID } from "node:crypto";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../../db";
 import {
   categories,
+  incomes,
   orderItems,
   orders,
   organization,
@@ -24,10 +25,70 @@ type CreatePublicOrderInput = {
   items: PublicOrderItemInput[];
 };
 
+type PaymentCallbackStatus = "paid" | "failed";
+
+type PaymentTokenPayload = {
+  organizationId: string;
+  orderId: string;
+  exp: number;
+};
+
+const PAYMENT_TOKEN_TTL_MS = 15 * 60 * 1000;
+
 function generatePublicOrderNumber() {
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
   const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
   return `PO-${stamp}-${suffix}`;
+}
+
+function getPaymentSecret() {
+  return process.env.PUBLIC_PAYMENT_SECRET ?? "trevo-public-payment-secret";
+}
+
+function toBase64Url(value: string) {
+  return Buffer.from(value, "utf8").toString("base64url");
+}
+
+function fromBase64Url(value: string) {
+  return Buffer.from(value, "base64url").toString("utf8");
+}
+
+function signPayload(payload: string) {
+  return createHmac("sha256", getPaymentSecret()).update(payload).digest("base64url");
+}
+
+function buildPaymentToken(payload: PaymentTokenPayload) {
+  const payloadBase64 = toBase64Url(JSON.stringify(payload));
+  const signature = signPayload(payloadBase64);
+  return `${payloadBase64}.${signature}`;
+}
+
+function verifyPaymentToken(token: string): PaymentTokenPayload {
+  const [payloadBase64, signature] = token.split(".");
+  if (!payloadBase64 || !signature) {
+    throw new HttpError(400, "Invalid payment token");
+  }
+
+  const expectedSignature = signPayload(payloadBase64);
+  if (signature !== expectedSignature) {
+    throw new HttpError(401, "Payment token signature is invalid");
+  }
+
+  let payload: PaymentTokenPayload;
+  try {
+    payload = JSON.parse(fromBase64Url(payloadBase64)) as PaymentTokenPayload;
+  } catch {
+    throw new HttpError(400, "Invalid payment token payload");
+  }
+  if (!payload.organizationId || !payload.orderId || typeof payload.exp !== "number") {
+    throw new HttpError(400, "Invalid payment token payload");
+  }
+
+  if (payload.exp < Date.now()) {
+    throw new HttpError(401, "Payment token has expired");
+  }
+
+  return payload;
 }
 
 async function getOrganizationBySlug(orgSlug: string) {
@@ -46,6 +107,51 @@ async function getOrganizationBySlug(orgSlug: string) {
   }
 
   return org;
+}
+
+async function createIncomeIfMissingForOrder(
+  organizationId: string,
+  orderId: string
+) {
+  const existing = await db.query.incomes.findFirst({
+    where: and(eq(incomes.referenceId, orderId), eq(incomes.categoryId, "orders")),
+    columns: { id: true },
+  });
+
+  if (existing) {
+    return;
+  }
+
+  const order = await db.query.orders.findFirst({
+    where: and(eq(orders.id, orderId), eq(orders.organizationId, organizationId)),
+    columns: {
+      id: true,
+      orderNumber: true,
+      total: true,
+      notes: true,
+      createdAt: true,
+    },
+  });
+
+  if (!order) {
+    return;
+  }
+
+  const orderDate = new Date(order.createdAt);
+  await db.insert(incomes).values({
+    id: randomUUID(),
+    organizationId,
+    name: order.orderNumber,
+    categoryId: "orders",
+    referenceId: order.id,
+    amount: order.total,
+    expectedDate: orderDate,
+    receivedDate: orderDate,
+    notes: order.notes,
+    createdBy: null,
+    createdAt: orderDate,
+    updatedAt: orderDate,
+  });
 }
 
 export async function listPublicProductsService(orgSlug: string) {
@@ -228,3 +334,81 @@ export async function getPublicOrderStatusService(orgSlug: string, orderId: stri
   return order;
 }
 
+export async function initPublicPaymentService(orgSlug: string, orderId: string) {
+  const org = await getOrganizationBySlug(orgSlug);
+  const order = await db.query.orders.findFirst({
+    where: and(
+      eq(orders.id, orderId),
+      eq(orders.organizationId, org.id),
+      eq(orders.isPublicOrder, true)
+    ),
+    columns: {
+      id: true,
+      orderNumber: true,
+      paymentStatus: true,
+      total: true,
+    },
+  });
+
+  if (!order) {
+    throw new HttpError(404, "Public order not found");
+  }
+
+  const paymentToken = buildPaymentToken({
+    organizationId: org.id,
+    orderId: order.id,
+    exp: Date.now() + PAYMENT_TOKEN_TTL_MS,
+  });
+
+  return {
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    total: order.total,
+    paymentStatus: order.paymentStatus,
+    paymentToken,
+    expiresInSeconds: Math.floor(PAYMENT_TOKEN_TTL_MS / 1000),
+  };
+}
+
+export async function confirmPublicPaymentByTokenService(
+  paymentToken: string,
+  status: PaymentCallbackStatus
+) {
+  const payload = verifyPaymentToken(paymentToken);
+  const targetPaymentStatus = status === "paid" ? "paid" : "failed";
+  const now = new Date();
+
+  const [updated] = await db
+    .update(orders)
+    .set({
+      status:
+        status === "paid"
+          ? sql`CASE WHEN ${orders.status} IN ('draft', 'pending') THEN 'confirmed' ELSE ${orders.status} END`
+          : orders.status,
+      paymentStatus: targetPaymentStatus,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(orders.id, payload.orderId),
+        eq(orders.organizationId, payload.organizationId),
+        eq(orders.isPublicOrder, true)
+      )
+    )
+    .returning({
+      id: orders.id,
+      orderNumber: orders.orderNumber,
+      paymentStatus: orders.paymentStatus,
+      updatedAt: orders.updatedAt,
+    });
+
+  if (!updated) {
+    throw new HttpError(404, "Public order not found for payment callback");
+  }
+
+  if (targetPaymentStatus === "paid") {
+    await createIncomeIfMissingForOrder(payload.organizationId, payload.orderId);
+  }
+
+  return updated;
+}

@@ -1,28 +1,37 @@
-﻿@startuml
+@startuml
 left to right direction
 skinparam actorStyle stickman
 
-actor "Admin" as Owner
-actor "Nhân viên" as Member
+actor "Owner" as Owner
+actor "Member" as Member
 
-usecase "Đăng nhập" as L
-usecase "Quản lý đơn hàng nội bộ" as O0
-usecase "Xem danh sách đơn hàng\n(phân trang + own/all)" as O1
-usecase "Tạo đơn hàng + danh sách item" as O2
-usecase "Cập nhật trạng thái đơn" as O3
-usecase "Xác nhận đơn hàng" as O4
-usecase "Hủy đơn hàng" as O5
-usecase "Xác nhận giao hàng/trả hàng" as O6
+usecase "Dang nhap" as L
+usecase "Quan ly don hang noi bo" as O0
+usecase "Xem danh sach va loc don hang" as O1
+usecase "Tao don hang POS" as O2
+usecase "Gan nguoi phu trach" as O3
+usecase "Nhap thong tin giao hang" as O4
+usecase "Cap nhat trang thai don" as O5
+usecase "Bat dau giao hang" as O6
+usecase "Danh dau da giao" as O7
+usecase "Danh dau da thanh toan" as O8
+usecase "Huy don" as O9
+usecase "Tra hang" as O10
 
 Owner --> O0
 Member --> O0
 
 O0 ..> L : <<include>>
-O1 ..> O0 : <<extend>>
-O2 ..> O0 : <<extend>>
-O3 ..> O0 : <<extend>>
-O4 ..> O3 : <<extend>>
-O5 ..> O3 : <<extend>>
-O6 ..> O3 : <<extend>>
+O0 ..> O1 : <<include>>
+O0 ..> O2 : <<include>>
+O2 ..> O3 : <<include>>
+O2 ..> O4 : <<include>>
+O0 ..> O5 : <<include>>
+
+O6 ..> O5 : <<extend>>
+O7 ..> O5 : <<extend>>
+O8 ..> O5 : <<extend>>
+O9 ..> O5 : <<extend>>
+O10 ..> O5 : <<extend>>
 
 @enduml

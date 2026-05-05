@@ -1,14 +1,16 @@
 import * as React from "react";
 import {
   Boxes,
+  ContactRound,
   GalleryVerticalEnd,
+  KeyRound,
   LayoutDashboard,
   PackagePlus,
   PackageSearch,
   PlusCircle,
   ReceiptText,
   ScanLine,
-  Shapes,
+  Wallet,
 } from "lucide-react";
 import { NavMain, type NavHub, type NavLeafItem } from "@/components/nav-main";
 import { TeamSwitcher } from "@/components/team-switcher";
@@ -27,21 +29,37 @@ const hubs: NavHub[] = [
     url: "/",
   },
   {
+    title: "Kinh Doanh",
+    icon: ReceiptText,
+    children: [
+      { title: "Khach hang", url: "/customers", icon: ContactRound },
+      { title: "Don hang", url: "/orders", icon: ReceiptText },
+    ],
+  },
+  {
     title: "San Pham & Kho",
     icon: Boxes,
     children: [
       { title: "San pham", url: "/products", icon: Boxes },
-      { title: "Danh muc", url: "/categories", icon: Shapes },
       { title: "Kho", url: "/stocks", icon: PackageSearch },
-      { title: "Don hang", url: "/orders", icon: ReceiptText },
     ],
+  },
+  {
+    title: "Tai chinh",
+    icon: Wallet,
+    children: [{ title: "Cashflow", url: "/cashflow", icon: Wallet }],
+  },
+  {
+    title: "He thong",
+    icon: KeyRound,
+    children: [{ title: "API Keys", url: "/settings/api-keys", icon: KeyRound }],
   },
 ];
 
 const quickActions: NavLeafItem[] = [
   {
-    title: "Them san pham",
-    url: "/products",
+    title: "Tao don hang",
+    url: "/orders/new",
     icon: PlusCircle,
   },
   {
@@ -87,4 +105,3 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     </Sidebar>
   );
 }
-

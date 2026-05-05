@@ -1,8 +1,10 @@
 import type { RequestHandler } from "express";
 import { HttpError } from "../../lib/http-error";
 import {
+  confirmPublicPaymentByTokenService,
   createPublicOrderService,
   getPublicOrderStatusService,
+  initPublicPaymentService,
   listPublicProductsService,
 } from "./public-order.service";
 
@@ -12,6 +14,11 @@ type CreatePublicOrderBody = {
   customerAddress?: unknown;
   notes?: unknown;
   items?: unknown;
+};
+
+type MockPaymentCallbackBody = {
+  paymentToken?: unknown;
+  status?: unknown;
 };
 
 export const listPublicProductsController: RequestHandler = async (req, res) => {
@@ -77,5 +84,26 @@ export const createPublicOrderController: RequestHandler = async (req, res) => {
 
 export const getPublicOrderStatusController: RequestHandler = async (req, res) => {
   const data = await getPublicOrderStatusService(req.params.orgSlug, req.params.orderId);
+  res.json({ data });
+};
+
+export const initPublicPaymentController: RequestHandler = async (req, res) => {
+  const data = await initPublicPaymentService(req.params.orgSlug, req.params.orderId);
+  res.json({ data });
+};
+
+export const mockPaymentCallbackController: RequestHandler = async (req, res) => {
+  const body = req.body as MockPaymentCallbackBody;
+  if (typeof body.paymentToken !== "string" || body.paymentToken.trim().length < 10) {
+    throw new HttpError(400, "paymentToken is required");
+  }
+  if (body.status !== "paid" && body.status !== "failed") {
+    throw new HttpError(400, "status must be 'paid' or 'failed'");
+  }
+
+  const data = await confirmPublicPaymentByTokenService(
+    body.paymentToken.trim(),
+    body.status
+  );
   res.json({ data });
 };

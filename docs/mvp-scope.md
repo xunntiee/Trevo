@@ -1,44 +1,51 @@
-# Phạm vi MVP - Trevo
+# Trevo MVP Scope
 
-## Trong phạm vi (P0)
+## 1. In scope
 
-- Xác thực (Auth) + Tổ chức (Organization)
-- Phân quyền RBAC (Chủ sở hữu/Thành viên + Quyền sở hữu/Tất cả)
-- Sản phẩm + Danh mục
-- Giao dịch tồn kho (Bất biến - Immutable)
-- Quản lý khách hàng (CRM cơ bản)
-- Đơn hàng + Chi tiết đơn hàng + Quy trình trạng thái (Workflow)
-- Thu chi (Income/Expense) + Tự động đồng bộ
-- Chỉ số Dashboard (KPI)
-- Đơn hàng công khai theo orgSlug
-- API Key cho API ngoại vi
+| Module | Notes | Status |
+|---|---|---|
+| Auth + Organization context | Better Auth + active org context | Done |
+| RBAC | owner/member + own/all | Done |
+| Category | CRUD | Done |
+| Product | CRUD | Done |
+| Stock | immutable transactions + quantity query | Done |
+| Customer | CRUD + own/all + detail | Done |
+| Internal Orders | list/filter/POS create/status lifecycle | Done |
+| Cashflow | summary + incomes/expenses + sync | Done |
+| Dashboard | KPI + trend + top lists | Done |
+| Public Order | public product list + create + status + mock payment | Done |
+| API Key + External API | create/list/revoke + products/orders | Done |
 
-## Ngoài phạm vi (Tạm hoãn)
+## 2. Explicitly out of scope
 
-- Yêu cầu báo giá (RFQ)
-- Hợp đồng
-- Điểm danh
-- Quản lý tài liệu
-- Máy chủ OAuth đầy đủ
-- Quản lý sản xuất nâng cao/Định mức nguyên vật liệu (BOM)
+- RFQ
+- contract management
+- attendance
+- document management
+- full OAuth/SSO provider
+- advanced manufacturing/BOM logic
 
-## Định nghĩa Hoàn thành (Definition of Done)
+## 3. MVP logic guarantees
 
-1. Có Schema + Migration
-2. Có API + Bộ kiểm chứng (Validator)
-3. Có Kiểm tra quyền (Permission check)
-4. Có Giao diện (UI) cơ bản
-5. Có Kiểm thử tích hợp (Integration test) cho luồng chính
-6. Có Tài liệu cập nhật
+1. stock must always come from transaction history
+2. paid order must not create duplicate income records
+3. guest/internal manual order must still identify recipient info
+4. completed order must not bypass shipping/payment rules
 
-## Phương án cắt giảm nếu trễ tiến độ
+## 4. Cut line if schedule shrinks
 
-Ưu tiên giữ lại:
+Keep first:
 
-- Sản phẩm, Kho, Khách hàng, Đơn hàng, Dòng tiền, Dashboard
-- Đơn hàng công khai
+- product/category
+- stock
+- customer
+- internal order
+- cashflow
+- dashboard
+- public order
 
-Có thể trì hoãn:
+Defer first:
 
-- API Key ngoại vi
-- Một phần các báo cáo dashboard phức tạp
+- invoice printing
+- expanded external API
+- optional differentiator feature

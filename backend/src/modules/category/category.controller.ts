@@ -39,12 +39,16 @@ function parseCategoryPayload(payload: CategoryPayload) {
 }
 
 export const listCategoriesController: RequestHandler = async (req, res) => {
-  const data = await listCategoriesService(req.organizationId!);
+  const data = await listCategoriesService(req.organizationId!, req.userId);
   res.json({ data });
 };
 
 export const getCategoryByIdController: RequestHandler = async (req, res) => {
-  const data = await getCategoryByIdService(req.organizationId!, req.params.id);
+  const data = await getCategoryByIdService(
+    req.organizationId!,
+    req.userId,
+    req.params.id
+  );
   res.json({ data });
 };
 
@@ -89,6 +93,7 @@ export const updateCategoryController: RequestHandler = async (req, res) => {
 
   const data = await updateCategoryService({
     organizationId: req.organizationId!,
+    userId: req.userId,
     id: req.params.id,
     ...updates,
   });
@@ -97,6 +102,6 @@ export const updateCategoryController: RequestHandler = async (req, res) => {
 };
 
 export const deleteCategoryController: RequestHandler = async (req, res) => {
-  const data = await deleteCategoryService(req.organizationId!, req.params.id);
+  const data = await deleteCategoryService(req.organizationId!, req.userId, req.params.id);
   res.json(data);
 };

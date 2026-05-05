@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db";
 import {
   customers,
   incomes,
+  member,
   orderItems,
   orders,
   products,
@@ -26,12 +27,17 @@ type CreateOrderInput = {
   organizationId: string;
   userId?: string;
   customerId?: string;
+  assignedMemberId?: string;
   paymentMethod?: string;
   paymentStatus?: PaymentStatus;
   shippingStatus?: ShippingStatus;
   discountAmount?: number;
   shippingFee?: number;
   notes?: string;
+  recipientName?: string;
+  recipientPhone?: string;
+  recipientAddress?: string;
+  expectedDeliveryAt?: string;
   items: CreateOrderItemInput[];
 };
 
@@ -50,6 +56,13 @@ type ListOrdersInput = {
   userId?: string;
   page?: number;
   limit?: number;
+  search?: string;
+  status?: OrderStatus;
+  paymentStatus?: PaymentStatus;
+  shippingStatus?: ShippingStatus;
+  customerId?: string;
+  assignee?: "all" | "me" | "unassigned";
+  assignedMemberId?: string;
 };
 
 const orderStatusTransitions: Record<OrderStatus, OrderStatus[]> = {
@@ -156,8 +169,64 @@ async function createIncomeIfMissing(orderId: string, organizationId: string, us
   });
 }
 
+async function resolveAssignedMemberId(
+  organizationId: string,
+  assignedMemberId: string | undefined,
+  fallbackMemberId: string
+) {
+  if (!assignedMemberId) {
+    return fallbackMemberId;
+  }
+
+  const targetMember = await db.query.member.findFirst({
+    where: and(eq(member.id, assignedMemberId), eq(member.organizationId, organizationId)),
+    columns: { id: true },
+  });
+
+  if (!targetMember) {
+    throw new HttpError(400, "Assigned member does not exist in this organization");
+  }
+
+  return targetMember.id;
+}
+
+function buildInternalDeliveryInfo(input: {
+  recipientName?: string;
+  recipientPhone?: string;
+  recipientAddress?: string;
+  expectedDeliveryAt?: string;
+}) {
+  const recipientName = input.recipientName?.trim();
+  const recipientPhone = input.recipientPhone?.trim();
+  const recipientAddress = input.recipientAddress?.trim();
+  const expectedDeliveryAt = input.expectedDeliveryAt?.trim();
+
+  if (!recipientName && !recipientPhone && !recipientAddress && !expectedDeliveryAt) {
+    return null;
+  }
+
+  return JSON.stringify({
+    source: "internal_pos",
+    recipientName: recipientName || null,
+    recipientPhone: recipientPhone || null,
+    recipientAddress: recipientAddress || null,
+    expectedDeliveryAt: expectedDeliveryAt || null,
+  });
+}
+
 export async function listOrdersService(input: ListOrdersInput) {
-  const { organizationId, page = 1, limit = 20 } = input;
+  const {
+    organizationId,
+    page = 1,
+    limit = 20,
+    search,
+    status,
+    paymentStatus,
+    shippingStatus,
+    customerId,
+    assignee = "all",
+    assignedMemberId,
+  } = input;
   const access = await resolveAccess(
     organizationId,
     input.userId,
@@ -167,14 +236,83 @@ export async function listOrdersService(input: ListOrdersInput) {
   const safePage = Number.isFinite(page) && page > 0 ? page : 1;
   const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.min(limit, 100) : 20;
   const offset = (safePage - 1) * safeLimit;
+  const filters = [eq(orders.organizationId, organizationId)];
 
-  const listCondition =
-    access.scope === "all"
-      ? eq(orders.organizationId, organizationId)
-      : and(
-          eq(orders.organizationId, organizationId),
-          or(eq(orders.createdBy, access.userId), eq(orders.assignedTo, access.memberId))
-        );
+  if (access.scope === "own") {
+    const ownCondition = or(
+      eq(orders.createdBy, access.userId),
+      eq(orders.assignedTo, access.memberId)
+    );
+    if (ownCondition) {
+      filters.push(ownCondition);
+    }
+  }
+
+  if (status) {
+    filters.push(eq(orders.status, status));
+  }
+  if (paymentStatus) {
+    filters.push(eq(orders.paymentStatus, paymentStatus));
+  }
+  if (shippingStatus) {
+    filters.push(eq(orders.shippingStatus, shippingStatus));
+  }
+  if (customerId) {
+    filters.push(eq(orders.customerId, customerId));
+  }
+  if (assignedMemberId) {
+    filters.push(eq(orders.assignedTo, assignedMemberId));
+  }
+
+  if (assignee === "me") {
+    filters.push(eq(orders.assignedTo, access.memberId));
+  } else if (assignee === "unassigned") {
+    filters.push(isNull(orders.assignedTo));
+  }
+
+  const safeSearch = search?.trim();
+  if (safeSearch) {
+    const likeQuery = `%${safeSearch}%`;
+    const customerSearchCondition = or(
+      ilike(customers.name, likeQuery),
+      ilike(customers.phone, likeQuery),
+      ilike(customers.email, likeQuery)
+    );
+    const matchedCustomers = await db.query.customers.findMany({
+      where: customerSearchCondition
+        ? and(
+            eq(customers.organizationId, organizationId),
+            isNull(customers.deletedAt),
+            customerSearchCondition
+          )
+        : and(eq(customers.organizationId, organizationId), isNull(customers.deletedAt)),
+      columns: {
+        id: true,
+      },
+      limit: 200,
+    });
+    const customerIds = matchedCustomers.map((item) => item.id);
+    if (customerIds.length > 0) {
+      const searchCondition = or(
+        ilike(orders.orderNumber, likeQuery),
+        ilike(orders.notes, likeQuery),
+        inArray(orders.customerId, customerIds)
+      );
+      if (searchCondition) {
+        filters.push(searchCondition);
+      }
+    } else {
+      const searchCondition = or(
+        ilike(orders.orderNumber, likeQuery),
+        ilike(orders.notes, likeQuery)
+      );
+      if (searchCondition) {
+        filters.push(searchCondition);
+      }
+    }
+  }
+
+  const listCondition = and(...filters);
 
   const orderRows = await db.query.orders.findMany({
     where: listCondition,
@@ -183,15 +321,52 @@ export async function listOrdersService(input: ListOrdersInput) {
     offset,
   });
 
-  const data = await Promise.all(
-    orderRows.map(async (order) => {
-      const items = await db.query.orderItems.findMany({
-        where: eq(orderItems.orderId, order.id),
-        orderBy: [desc(orderItems.createdAt)],
-      });
-      return { ...order, items };
-    })
-  );
+  const orderIds = orderRows.map((order) => order.id);
+  const customerIds = [
+    ...new Set(
+      orderRows
+        .map((order) => order.customerId)
+        .filter((value): value is string => typeof value === "string" && value.length > 0)
+    ),
+  ];
+
+  const [itemRows, customerRows] = await Promise.all([
+    orderIds.length
+      ? db.query.orderItems.findMany({
+          where: inArray(orderItems.orderId, orderIds),
+          orderBy: [desc(orderItems.createdAt)],
+        })
+      : Promise.resolve([]),
+    customerIds.length
+      ? db.query.customers.findMany({
+          where: and(
+            eq(customers.organizationId, organizationId),
+            isNull(customers.deletedAt),
+            inArray(customers.id, customerIds)
+          ),
+          columns: {
+            id: true,
+            name: true,
+            phone: true,
+            email: true,
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const itemsByOrderId = new Map<string, typeof itemRows>();
+  for (const item of itemRows) {
+    const bucket = itemsByOrderId.get(item.orderId) ?? [];
+    bucket.push(item);
+    itemsByOrderId.set(item.orderId, bucket);
+  }
+
+  const customerById = new Map(customerRows.map((item) => [item.id, item]));
+  const data = orderRows.map((order) => ({
+    ...order,
+    items: itemsByOrderId.get(order.id) ?? [],
+    customer: order.customerId ? (customerById.get(order.customerId) ?? null) : null,
+  }));
 
   const [{ total }] = await db
     .select({ total: sql<number>`count(*)` })
@@ -214,12 +389,17 @@ export async function createOrderService(input: CreateOrderInput) {
     organizationId,
     userId,
     customerId,
+    assignedMemberId,
     paymentMethod,
     paymentStatus,
     shippingStatus,
     discountAmount = 0,
     shippingFee = 0,
     notes,
+    recipientName,
+    recipientPhone,
+    recipientAddress,
+    expectedDeliveryAt,
     items,
   } = input;
   const access = await resolveAccess(organizationId, userId, "order", "create");
@@ -261,6 +441,23 @@ export async function createOrderService(input: CreateOrderInput) {
     }
   }
 
+  if (!customerId && !recipientName?.trim()) {
+    throw new HttpError(400, "recipientName is required for guest/internal manual orders");
+  }
+
+  if (shippingStatus && shippingStatus !== "pending") {
+    throw new HttpError(400, "shippingStatus must be pending when creating a new order");
+  }
+
+  const assignedTo = await resolveAssignedMemberId(
+    organizationId,
+    assignedMemberId,
+    access.memberId
+  );
+  if (access.scope === "own" && assignedTo !== access.memberId) {
+    throw new HttpError(403, "You cannot assign newly created orders to another member");
+  }
+
   const productMap = new Map(productRows.map((product) => [product.id, product]));
   const computedItems = items.map((item) => {
     const product = productMap.get(item.productId);
@@ -287,6 +484,12 @@ export async function createOrderService(input: CreateOrderInput) {
   const now = new Date();
   const orderId = randomUUID();
   const orderNumber = generateOrderNumber();
+  const deliveryInfo = buildInternalDeliveryInfo({
+    recipientName,
+    recipientPhone,
+    recipientAddress,
+    expectedDeliveryAt,
+  });
 
   await db.transaction(async (tx) => {
     await tx.insert(orders).values({
@@ -303,8 +506,9 @@ export async function createOrderService(input: CreateOrderInput) {
       shippingFee,
       total,
       notes,
+      deliveryInfo,
       createdBy: access.userId,
-      assignedTo: access.memberId,
+      assignedTo,
       createdAt: now,
       updatedAt: now,
     });
@@ -387,6 +591,18 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
     );
   }
 
+  const nextStatus = status ?? (existing.status as OrderStatus);
+  const nextPaymentStatus = paymentStatus ?? (existing.paymentStatus as PaymentStatus);
+  const nextShippingStatus = shippingStatus ?? (existing.shippingStatus as ShippingStatus);
+
+  if (nextStatus === "completed" && nextShippingStatus !== "completed") {
+    throw new HttpError(400, "Order can only be completed after shipping is completed");
+  }
+
+  if (nextStatus === "completed" && nextPaymentStatus !== "paid") {
+    throw new HttpError(400, "Order can only be completed after payment is marked as paid");
+  }
+
   const now = new Date();
   await db.transaction(async (tx) => {
     if (
@@ -448,9 +664,9 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
     await tx
       .update(orders)
       .set({
-        status: status ?? existing.status,
-        paymentStatus: paymentStatus ?? existing.paymentStatus,
-        shippingStatus: shippingStatus ?? existing.shippingStatus,
+        status: nextStatus,
+        paymentStatus: nextPaymentStatus,
+        shippingStatus: nextShippingStatus,
         notes: notes ?? existing.notes,
         updatedAt: now,
       })

@@ -92,7 +92,7 @@ function stockStatus(quantity: number) {
   }
 
   return {
-    text: "An toàn",
+    text: "Còn hàng",
     className: "border-emerald-500/40 text-emerald-600 bg-emerald-500/5",
   };
 }

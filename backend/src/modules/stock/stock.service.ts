@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../../db";
 import { products, stockTransactions } from "../../db/schema";
+import { resolveAccess } from "../../lib/access-control";
 import { HttpError } from "../../lib/http-error";
 
 type StockTransactionType = "in" | "out" | "adjustment";
@@ -19,6 +20,7 @@ type CreateStockTransactionInput = {
 
 type ListStockTransactionsInput = {
   organizationId: string;
+  userId?: string;
   productId?: string;
   page?: number;
   limit?: number;
@@ -42,8 +44,10 @@ function normalizeQuantity(type: StockTransactionType, quantity: number) {
 
 export async function getStockQuantitiesService(
   organizationId: string,
+  userId: string | undefined,
   productIds?: string[]
 ) {
+  await resolveAccess(organizationId, userId, "stock", "view");
   const activeProducts = await db.query.products.findMany({
     where: and(eq(products.organizationId, organizationId), isNull(products.deletedAt)),
     columns: { id: true },
@@ -97,6 +101,7 @@ export async function createStockTransactionService(
     referenceId,
     notes,
   } = input;
+  await resolveAccess(organizationId, userId, "stock", "create");
 
   const product = await db.query.products.findFirst({
     where: and(
@@ -131,7 +136,8 @@ export async function createStockTransactionService(
 }
 
 export async function listStockTransactionsService(input: ListStockTransactionsInput) {
-  const { organizationId, productId, page = 1, limit = 20 } = input;
+  const { organizationId, userId, productId, page = 1, limit = 20 } = input;
+  await resolveAccess(organizationId, userId, "stock", "view");
   const safePage = Number.isFinite(page) && page > 0 ? page : 1;
   const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.min(limit, 100) : 20;
   const offset = (safePage - 1) * safeLimit;

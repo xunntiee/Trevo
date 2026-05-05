@@ -19,7 +19,9 @@ import {
   createPublicOrder,
   getApiErrorMessage,
   getPublicOrderStatus,
+  initPublicPayment,
   listPublicStoreProducts,
+  mockPublicPaymentCallback,
 } from "@/lib/api-client";
 
 function formatCurrency(value: number) {
@@ -70,9 +72,29 @@ export default function PublicOrderPage() {
       return createPublicOrder(orgSlug, payload);
     },
     onSuccess: (created) => {
-      toast.success("Order created successfully");
+      toast.success("Dat hang thanh cong");
       setTrackingOrderId(created.id);
       navigate(`/${orgSlug}/order/${created.id}`, { replace: true });
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+    },
+  });
+
+  const mockPayMutation = useMutation({
+    mutationFn: async () => {
+      if (!orgSlug || !trackingOrderId) {
+        throw new Error("Missing payment context");
+      }
+      const init = await initPublicPayment(orgSlug, trackingOrderId);
+      return mockPublicPaymentCallback({
+        paymentToken: init.paymentToken,
+        status: "paid",
+      });
+    },
+    onSuccess: async () => {
+      toast.success("Da mo phong thanh toan thanh cong");
+      await orderStatusQuery.refetch();
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error));
@@ -154,7 +176,7 @@ export default function PublicOrderPage() {
   if (!orgSlug) {
     return (
       <div className="mx-auto max-w-5xl p-6">
-        <p className="text-sm text-destructive">Invalid order link.</p>
+        <p className="text-sm text-destructive">Lien ket dat hang khong hop le.</p>
       </div>
     );
   }
@@ -163,12 +185,12 @@ export default function PublicOrderPage() {
     <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-6">
       <Card>
         <CardHeader>
-          <CardTitle>Public Order - {productsQuery.data?.organization.name ?? orgSlug}</CardTitle>
+          <CardTitle>Dat hang cong khai - {productsQuery.data?.organization.name ?? orgSlug}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <form className="grid gap-3 md:grid-cols-2" onSubmit={onSubmit}>
             <div className="space-y-2">
-              <Label htmlFor="customer-name">Customer Name</Label>
+              <Label htmlFor="customer-name">Ten khach hang</Label>
               <Input
                 id="customer-name"
                 value={customerName}
@@ -177,7 +199,7 @@ export default function PublicOrderPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="customer-phone">Phone</Label>
+              <Label htmlFor="customer-phone">So dien thoai</Label>
               <Input
                 id="customer-phone"
                 value={customerPhone}
@@ -186,7 +208,7 @@ export default function PublicOrderPage() {
               />
             </div>
             <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="customer-address">Address</Label>
+              <Label htmlFor="customer-address">Dia chi</Label>
               <Input
                 id="customer-address"
                 value={customerAddress}
@@ -195,7 +217,7 @@ export default function PublicOrderPage() {
               />
             </div>
             <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="customer-notes">Notes (optional)</Label>
+              <Label htmlFor="customer-notes">Ghi chu (khong bat buoc)</Label>
               <Input
                 id="customer-notes"
                 value={notes}
@@ -205,16 +227,16 @@ export default function PublicOrderPage() {
 
             <div className="md:col-span-2">
               {productsQuery.isLoading ? (
-                <p className="text-sm text-muted-foreground">Loading products...</p>
+                <p className="text-sm text-muted-foreground">Dang tai san pham...</p>
               ) : productsQuery.isError ? (
                 <p className="text-sm text-destructive">{getApiErrorMessage(productsQuery.error)}</p>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Product</TableHead>
-                      <TableHead>Price</TableHead>
-                      <TableHead className="text-right">Quantity</TableHead>
+                      <TableHead>San pham</TableHead>
+                      <TableHead>Gia</TableHead>
+                      <TableHead className="text-right">So luong</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -223,7 +245,7 @@ export default function PublicOrderPage() {
                         <TableCell>
                           <div className="font-medium">{product.name}</div>
                           <div className="text-xs text-muted-foreground">
-                            {product.categoryName ?? "Uncategorized"}
+                            {product.categoryName ?? "Chua phan loai"}
                           </div>
                         </TableCell>
                         <TableCell>{formatCurrency(product.salePrice)}</TableCell>
@@ -251,14 +273,15 @@ export default function PublicOrderPage() {
 
             <div className="md:col-span-2 flex items-center justify-between rounded-md border border-border p-3">
               <div className="text-sm text-muted-foreground">
-                Items: <span className="font-medium text-foreground">{selectedItems.length}</span>
+                So mat hang:{" "}
+                <span className="font-medium text-foreground">{selectedItems.length}</span>
               </div>
               <div className="text-base font-semibold">{formatCurrency(total)}</div>
             </div>
 
             <div className="md:col-span-2">
               <Button type="submit" disabled={createOrderMutation.isPending}>
-                {createOrderMutation.isPending ? "Creating order..." : "Place Order"}
+                {createOrderMutation.isPending ? "Dang tao don..." : "Dat hang"}
               </Button>
             </div>
           </form>
@@ -266,35 +289,44 @@ export default function PublicOrderPage() {
       </Card>
 
       {trackingOrderId ? (
-        <Card>
+          <Card>
           <CardHeader>
-            <CardTitle>Order Tracking</CardTitle>
+            <CardTitle>Theo doi don hang</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {orderStatusQuery.isLoading ? (
-              <p className="text-sm text-muted-foreground">Loading order status...</p>
+              <p className="text-sm text-muted-foreground">Dang tai trang thai don...</p>
             ) : orderStatusQuery.isError ? (
               <p className="text-sm text-destructive">{getApiErrorMessage(orderStatusQuery.error)}</p>
             ) : (
               <>
                 <p className="text-sm">
-                  Order: <span className="font-medium">{orderStatusQuery.data?.orderNumber}</span>
+                  Ma don: <span className="font-medium">{orderStatusQuery.data?.orderNumber}</span>
                 </p>
                 <div className="flex flex-wrap gap-2 text-sm">
-                  <Badge variant="outline">Status: {orderStatusQuery.data?.status}</Badge>
+                  <Badge variant="outline">Don: {orderStatusQuery.data?.status}</Badge>
                   <Badge variant="outline">
-                    Payment: {orderStatusQuery.data?.paymentStatus}
+                    Thanh toan: {orderStatusQuery.data?.paymentStatus}
                   </Badge>
                   <Badge variant="outline">
-                    Shipping: {orderStatusQuery.data?.shippingStatus}
+                    Giao hang: {orderStatusQuery.data?.shippingStatus}
                   </Badge>
                 </div>
                 <p className="text-sm">
-                  Total:{" "}
+                  Tong tien:{" "}
                   <span className="font-medium">
                     {formatCurrency(orderStatusQuery.data?.total ?? 0)}
                   </span>
                 </p>
+                {orderStatusQuery.data?.paymentStatus !== "paid" ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => mockPayMutation.mutate()}
+                    disabled={mockPayMutation.isPending}
+                  >
+                    {mockPayMutation.isPending ? "Dang xu ly..." : "Mo phong thanh toan"}
+                  </Button>
+                ) : null}
               </>
             )}
           </CardContent>

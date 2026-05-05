@@ -1,10 +1,13 @@
 import cors from "cors";
 import express from "express";
 import { authHandler } from "./controllers/auth.controller";
+import { externalApiAuthMiddleware } from "./middlewares/external-api-auth.middleware";
+import { externalRateLimitMiddleware } from "./middlewares/external-rate-limit.middleware";
 import { errorMiddleware } from "./middlewares/error.middleware";
 import { notFoundMiddleware } from "./middlewares/not-found.middleware";
 import { requestIdMiddleware } from "./middlewares/request-id.middleware";
 import { requestLoggerMiddleware } from "./middlewares/request-logger.middleware";
+import externalRouter from "./modules/external/external.route";
 import publicOrderRouter from "./modules/public-order/public-order.route";
 import v1Router from "./routes/v1.router";
 
@@ -26,6 +29,7 @@ app.use(
       "Accept",
       "x-organization-id",
       "x-user-id",
+      "x-api-key",
     ],
   })
 );
@@ -33,6 +37,7 @@ app.use(express.json());
 
 app.all("/api/auth/*", (req, res) => authHandler(req, res));
 app.use("/api/public", publicOrderRouter);
+app.use("/api/external", externalApiAuthMiddleware, externalRateLimitMiddleware, externalRouter);
 app.use("/api/v1", v1Router);
 
 app.get("/ping", (_req, res) => {

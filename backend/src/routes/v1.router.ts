@@ -6,6 +6,8 @@ import stockRouter from "../modules/stock/stock.route";
 import customerRouter from "../modules/customer/customer.route";
 import orderRouter from "../modules/order/order.route";
 import cashflowRouter from "../modules/cashflow/cashflow.route";
+import apiKeyRouter from "../modules/api-key/api-key.route";
+import workspaceRouter from "../modules/workspace/workspace.route";
 
 const v1Router = Router();
 
@@ -24,5 +26,7 @@ v1Router.use("/stocks", stockRouter);
 v1Router.use("/customers", customerRouter);
 v1Router.use("/orders", orderRouter);
 v1Router.use("/cashflow", cashflowRouter);
+v1Router.use("/api-keys", apiKeyRouter);
+v1Router.use("/workspace", workspaceRouter);
 
 export default v1Router;

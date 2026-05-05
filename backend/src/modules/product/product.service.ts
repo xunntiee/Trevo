@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 import { and, eq, ilike, isNull } from "drizzle-orm";
 import { db } from "../../db";
 import { categories, products } from "../../db/schema";
+import { resolveAccess } from "../../lib/access-control";
 import { HttpError } from "../../lib/http-error";
 
 type ListProductsInput = {
   organizationId: string;
+  userId?: string;
   search?: string;
   categoryId?: string;
   includeInactive?: boolean;
@@ -26,6 +28,7 @@ type CreateProductInput = {
 
 type UpdateProductInput = {
   organizationId: string;
+  userId?: string;
   id: string;
   categoryId?: string | null;
   name?: string;
@@ -51,7 +54,8 @@ async function ensureCategoryBelongsOrg(categoryId: string, organizationId: stri
 }
 
 export async function listProductsService(input: ListProductsInput) {
-  const { organizationId, search, categoryId, includeInactive } = input;
+  const { organizationId, userId, search, categoryId, includeInactive } = input;
+  await resolveAccess(organizationId, userId, "product", "view");
   const conditions = [eq(products.organizationId, organizationId)];
 
   if (!includeInactive) {
@@ -73,7 +77,12 @@ export async function listProductsService(input: ListProductsInput) {
   });
 }
 
-export async function getProductByIdService(organizationId: string, id: string) {
+export async function getProductByIdService(
+  organizationId: string,
+  userId: string | undefined,
+  id: string
+) {
+  await resolveAccess(organizationId, userId, "product", "view");
   const product = await db.query.products.findFirst({
     where: and(
       eq(products.id, id),
@@ -102,6 +111,7 @@ export async function createProductService(input: CreateProductInput) {
     unit,
     isActive,
   } = input;
+  await resolveAccess(organizationId, userId, "product", "create");
 
   if (categoryId) {
     await ensureCategoryBelongsOrg(categoryId, organizationId);
@@ -129,7 +139,8 @@ export async function createProductService(input: CreateProductInput) {
 }
 
 export async function updateProductService(input: UpdateProductInput) {
-  const { organizationId, id, categoryId } = input;
+  const { organizationId, userId, id, categoryId } = input;
+  await resolveAccess(organizationId, userId, "product", "update");
 
   const existing = await db.query.products.findFirst({
     where: and(
@@ -166,7 +177,12 @@ export async function updateProductService(input: UpdateProductInput) {
   return updated;
 }
 
-export async function deleteProductService(organizationId: string, id: string) {
+export async function deleteProductService(
+  organizationId: string,
+  userId: string | undefined,
+  id: string
+) {
+  await resolveAccess(organizationId, userId, "product", "delete");
   const [deleted] = await db
     .update(products)
     .set({

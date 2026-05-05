@@ -2,26 +2,25 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Admin" as Owner
-actor "Nhân viên" as Member
+actor "Owner" as Owner
+actor "Member" as Member
 
-usecase "Đăng nhập" as L
-usecase "Quản lý kho" as S0
-usecase "Nhập kho" as S1
-usecase "Xuất kho" as S2
-usecase "Điều chỉnh kho" as S3
-usecase "Xem tồn kho theo sản phẩm" as S4
-usecase "Xem lịch sử giao dịch kho" as S5
+usecase "Dang nhap" as L
+usecase "Quan ly kho" as S0
+usecase "Nhap kho" as S1
+usecase "Xuat kho" as S2
+usecase "Dieu chinh kho" as S3
+usecase "Xem ton kho theo san pham" as S4
+usecase "Xem lich su giao dich kho" as S5
 
 Owner --> S0
 Member --> S0
 
 S0 ..> L : <<include>>
-
-S1 ..> S0 : <<extend>>
-S2 ..> S0 : <<extend>>
-S3 ..> S0 : <<extend>>
-S4 ..> S0 : <<extend>>
-S5 ..> S0 : <<extend>>
+S0 ..> S1 : <<include>>
+S0 ..> S2 : <<include>>
+S0 ..> S3 : <<include>>
+S0 ..> S4 : <<include>>
+S0 ..> S5 : <<include>>
 
 @enduml

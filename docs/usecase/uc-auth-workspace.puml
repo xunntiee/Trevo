@@ -2,21 +2,23 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Admin" as Owner
+actor "Owner" as Owner
+actor "Member" as Member
 
-usecase "Đăng ký tài khoản" as U1
-usecase "Đăng nhập" as U2
-usecase "Quản lý workspace/Tổ chức" as U0
-usecase "Tạo workspace" as U3
-usecase "Đặt active organization" as U4
-usecase "Quản lý thành viên tổ chức" as U5
+usecase "Dang ky tai khoan" as U1
+usecase "Dang nhap" as U2
+usecase "Quan ly workspace/to chuc" as U0
+usecase "Tao workspace" as U3
+usecase "Dat active organization" as U4
+usecase "Quan ly thanh vien" as U5
 
 Owner --> U1
 Owner --> U0
+Member --> U2
 
 U0 ..> U2 : <<include>>
-U3 ..> U0 : <<extend>>
-U4 ..> U0 : <<extend>>
-U5 ..> U0 : <<extend>>
+U0 ..> U3 : <<include>>
+U0 ..> U4 : <<include>>
+U0 ..> U5 : <<include>>
 
 @enduml

@@ -1,137 +1,96 @@
-# Báo cáo Định nghĩa Dự án (Project PDR) - Luận văn tốt nghiệp Trevo
+# Trevo Project PDR
 
-## 1. Mục tiêu đề tài
-Trevo là một hệ thống mini-ERP dành cho bán lẻ, được xây dựng như một phiên bản tinh gọn của Ritel nhưng vẫn giữ đầy đủ các luồng nghiệp vụ cốt lõi để phục vụ việc bảo vệ luận văn:
+## 1. Thesis framing
 
-- Quản lý bán hàng
-- Quản lý tồn kho
-- Quản lý khách hàng
-- Quản lý dòng tiền (Thu chi)
-- Báo cáo tổng hợp
+Trevo is the simplified thesis version of Ritel. The objective is not to clone the whole ERP, but to preserve the most defensible operational logic:
 
-## 2. Phân tích hiện trạng: Trevo vs Ritel
+- product and inventory
+- customers and orders
+- cashflow
+- dashboard
+- public ordering
+- external integration baseline
 
-### Trevo hiện tại
-- Backend mới chỉ có tính năng xác thực (auth) và kiểm tra trạng thái (ping)
-- Cơ sở dữ liệu (DB) mới có các bảng: auth/organization/member/invitation
-- Giao diện Dashboard chưa có dữ liệu nghiệp vụ thực tế
+## 2. Current comparison: Ritel vs Trevo
 
-### Ritel hiện tại (Để đối chiếu)
-- Khoảng 178 điểm cuối (router) API
-- Khoảng 29 lược đồ (schema) DB
-- Khoảng 78 đường dẫn (route) web
-- Đã có đầy đủ các module của một mini-ERP: sản phẩm, kho, đơn hàng, khách hàng, tài chính, dashboard, trang đơn hàng công khai, mã API ngoại vi
+### Ritel
 
-## 3. Tính năng cần đưa từ Ritel vào Trevo
+- broader mini-ERP surface
+- more mature web workflow coverage
+- deeper business modules and operational detail
 
-### Nhóm bắt buộc (MVP)
+### Trevo
 
-1. Phân quyền RBAC + Quyền sở hữu (Ownership)
-- Vai trò `owner/member` (Chủ sở hữu/Thành viên)
-- Cấp quyền `:all` (tất cả) và `:own` (cá nhân) cho khách hàng và đơn hàng
+- smaller, thesis-focused scope
+- already supports end-to-end internal/public/external flows
+- intentionally defers non-core domains such as RFQ, contracts, attendance, documents
 
-2. Mô hình giao dịch kho bất biến (Immutable stock transaction)
-- Các loại giao dịch: `in/out/adjustment` (nhập/xuất/điều chỉnh)
-- Số lượng tồn kho được tính toán từ tổng các giao dịch, không chỉnh sửa trực tiếp con số tồn
+## 3. High-value Ritel ideas already kept in Trevo
 
-3. Vòng đời đơn hàng kèm tác động phụ (Side-effect)
-- Trạng thái `Shipping` (Giao hàng) -> tự động trừ kho
-- Trạng thái `Cancel/Return` (Hủy/Trả hàng) từ shipping -> tự động cộng lại kho
-- Trạng thái thanh toán `paid` (Đã thanh toán) -> tự động tạo khoản thu (income)
+1. RBAC owner/member + own/all access
+2. immutable stock transaction model
+3. order lifecycle with stock side-effects
+4. order paid -> income sync
+5. public order by org slug
+6. API key security controls
+7. dashboard summary for defense/demo
 
-4. Đồng bộ dòng tiền nhất quán (Idempotent cashflow sync)
-- Đồng bộ đơn hàng đã thanh toán sang khoản thu
-- Đồng bộ nhập kho sang khoản chi
-- Có điểm cuối (endpoint) phục hồi dữ liệu khi webhook hoặc side-effect gặp lỗi
+## 4. Logic improvements added in this revision
 
-5. Trang đơn hàng công khai (Public order) theo `orgSlug`
-- Khách hàng ngoài hệ thống tự tạo đơn hàng
-- Tự động kiểm tra trạng thái thanh toán (Polling)
-- Hỗ trợ SePay hoặc cổng thanh toán giả lập (mock gateway)
+1. internal POS order now stores delivery info consistently
+2. guest/internal orders must identify a recipient
+3. order completion now requires real shipping/payment progress
+4. workspace member list is available for assignee-driven flows
+5. dashboard/customer reporting uses real names more reliably
+6. order list performance improved by avoiding naive per-row lookups
 
-6. Mã API cho tích hợp ngoại vi (External API key)
-- Các chức năng: Giao diện tạo/thu hồi/liệt kê mã key
-- Lưu trữ mã key dưới dạng băm (hash)
-- Giới hạn tần suất xử lý (Rate limit) theo từng key
-- Kiểm tra bảo mật theo IP/Origin
+## 5. Recommended additions that are reasonable for Trevo
 
-7. Dashboard chỉ số (KPI)
-- Doanh thu, lợi nhuận, xu hướng đơn hàng
-- Bộ lọc theo ngày/tuần/tháng
-- Đảm bảo số liệu khớp với các truy vấn DB trực tiếp
+These are practical and still aligned with the simplified scope:
 
-### Nhóm nên có nếu còn thời gian
+1. workspace/member management UI
+2. order detail page with full delivery/payment timeline
+3. invoice printing/export
+4. external API expansion:
+   - order detail
+   - order status
+   - customer sync
+5. one optional differentiator:
+   - reorder point automation, or
+   - POS shift open/close
 
-- Danh mục sản phẩm phân cấp + Cơ chế giá bán linh hoạt
-- Phân công người phụ trách (Assigned owner) cho khách hàng/đơn hàng
-- Nhật ký thay đổi (Audit log) tối thiểu về người tạo và thời gian thực hiện
+## 6. Scope boundaries
 
-## 4. Gợi ý thêm từ các hệ thống tương tự (ERPNext/Odoo)
+### In scope
 
-1. Tự động hóa điểm đặt hàng lại (Reorder point automation)
-- Tự động đề xuất nhập hàng khi tồn kho xuống dưới ngưỡng an toàn
-- Giá trị học thuật cao vì giải quyết được bài toán đứt gãy nguồn hàng
+- auth/org context
+- RBAC
+- category/product
+- stock transactions
+- customer management
+- internal orders
+- cashflow sync
+- dashboard
+- public order
+- API key + external API minimum
 
-2. Quản lý phiên POS (POS opening/closing session)
-- Kiểm soát tiền mặt đầu ca và cuối ca làm việc
-- Tăng tính chính xác cho báo cáo dòng tiền
+### Out of scope
 
-3. Bán hàng ngoại tuyến (Offline-first POS sync - Mức độ khó)
-- Cho phép bán hàng tạm thời khi mất kết nối mạng
-- Tự động đồng bộ lại dữ liệu khi có internet
+- RFQ
+- contracts
+- attendance
+- documents
+- full OAuth/SSO server
+- full production-grade accounting/reporting suite
 
-4. Kết nối phần cứng + Barcode
-- Tích hợp máy quét mã vạch / cân điện tử / ngăn kéo đựng tiền
-- Tăng tính thực tế khi trình diễn demo
+## 7. Defense acceptance criteria
 
-Để đảm bảo tiến độ, chỉ nên chọn tối đa 1 trong 4 gợi ý trên làm tính năng tạo sự khác biệt.
+1. internal flow works end-to-end
+2. public flow works end-to-end
+3. external API flow works by API key
+4. build/test pass
+5. docs match codebase behavior
 
-## 5. Phạm vi chốt cho luận văn (Scope)
+## 8. Final recommendation
 
-Trong phạm vi thực hiện (In scope):
-- Xác thực + Tổ chức (Auth + Organization)
-- Phân quyền RBAC (Chủ sở hữu/Thành viên + Cá nhân/Tất cả)
-- Sản phẩm/Danh mục
-- Giao dịch kho (Stock Transactions)
-- Quản lý khách hàng cơ bản (CRM)
-- Đơn hàng + Quy trình trạng thái (Order workflow)
-- Thu chi + Tự động đồng bộ
-- Phân tích Dashboard
-- Trang đơn hàng công khai (Public Order)
-- Mã API ngoại vi (External API Key)
-
-Ngoài phạm vi (Out scope):
-- Yêu cầu báo giá (RFQ)
-- Quản lý hợp đồng
-- Quản lý điểm danh
-- Quản lý tài liệu
-- Máy chủ OAuth đầy đủ
-
-## 6. Tiêu chí nghiệm thu luận văn
-
-1. Quy trình đầy đủ số 1:
-- Tạo sản phẩm -> Nhập kho -> Tạo đơn hàng -> Giao hàng -> Thanh toán
-- Kết quả: Tồn kho giảm đúng thực tế và khoản thu được tự động tạo
-
-2. Quy trình đầy đủ số 2:
-- Khách hàng ngoại vi đặt hàng qua địa chỉ `/:orgSlug/order`
-- Theo dõi trạng thái thanh toán cho đến khi hoàn tất
-
-3. Quy trình đầy đủ số 3:
-- Tạo API key, sử dụng script bên ngoài để lấy danh sách sản phẩm hoặc tạo đơn hàng
-- Kiểm tra tính năng giới hạn tần suất và thu hồi key hoạt động chính xác
-
-4. Kiểm chứng Dashboard:
-- Các chỉ số KPI phải trùng khớp với kết quả kiểm tra bằng truy vấn SQL thủ công
-
-## 7. Rủi ro và cách giảm thiểu
-
-- Rủi ro 1: Phạm vi quá rộng dẫn đến trễ tiến độ
-  - Giải pháp: Chốt cứng phạm vi MVP ngay tuần đầu tiên, có phương án cắt giảm rõ ràng
-
-- Rủi ro 2: Lỗi sai lệch dữ liệu khi xử lý tự động (side-effect)
-  - Giải pháp: Tất cả luồng xử lý kho/đơn hàng/thu chi phải chạy trong giao dịch (transaction) và có kiểm thử tích hợp
-
-- Rủi ro 3: Thanh toán thật khó duy trì ổn định cho demo
-  - Giải pháp: Xây dựng cổng thanh toán giả lập (mock gateway) để đảm bảo buổi demo diễn ra suôn sẻ trong mọi tình huống
-
+Trevo is no longer missing its MVP core. The right next move is not adding many new modules. The right move is hardening the current flows, improving presentation quality, and adding one carefully chosen differentiator only if time remains.

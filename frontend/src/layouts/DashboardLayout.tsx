@@ -25,6 +25,10 @@ const pageTitles: Record<string, string> = {
   "/products": "San Pham",
   "/stocks": "Kho",
   "/orders": "Don Hang",
+  "/orders/new": "Tao Don Hang",
+  "/customers": "Khach Hang",
+  "/cashflow": "Cashflow",
+  "/settings": "He Thong",
 };
 
 export default function DashboardLayout() {
@@ -100,4 +104,3 @@ export default function DashboardLayout() {
     </SidebarProvider>
   );
 }
-

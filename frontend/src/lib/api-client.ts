@@ -62,6 +62,94 @@ export type CashflowSummary = {
   net: number;
 };
 
+export type Customer = {
+  id: string;
+  organizationId: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  notes: string | null;
+  createdBy: string | null;
+  assignedTo: string | null;
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CustomerDetail = {
+  customer: Customer;
+  recentOrders: Array<{
+    id: string;
+    orderNumber: string;
+    status: "draft" | "pending" | "confirmed" | "completed" | "cancelled";
+    paymentStatus: "pending" | "paid" | "failed" | "refunded";
+    shippingStatus: "pending" | "shipping" | "completed" | "cancelled" | "returned";
+    total: number;
+    createdAt: string;
+  }>;
+};
+
+export type IncomeRecord = {
+  id: string;
+  organizationId: string;
+  name: string;
+  categoryId: string;
+  referenceId: string | null;
+  amount: number;
+  expectedDate: string;
+  receivedDate: string | null;
+  notes: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ExpenseRecord = {
+  id: string;
+  organizationId: string;
+  name: string;
+  categoryId: string;
+  referenceId: string | null;
+  amount: number;
+  dueDate: string;
+  completedDate: string | null;
+  notes: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ApiKeyRecord = {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  allowedIps: string | null;
+  allowedOrigins: string | null;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+};
+
+export type ApiKeyCreated = {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  expiresAt: string | null;
+  createdAt: string;
+  allowedIps: string | null;
+  allowedOrigins: string | null;
+  rawKey: string;
+};
+
+export type WorkspaceMember = {
+  memberId: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+};
+
 export type PublicStoreProducts = {
   organization: {
     id: string;
@@ -99,6 +187,15 @@ export type PublicOrderStatus = {
   shippingStatus: string;
   createdAt: string;
   updatedAt: string;
+};
+
+export type PublicPaymentInit = {
+  orderId: string;
+  orderNumber: string;
+  total: number;
+  paymentStatus: string;
+  paymentToken: string;
+  expiresInSeconds: number;
 };
 
 type StockTransactionsResponse = {
@@ -143,6 +240,12 @@ export type OrderRecord = {
   createdAt: string;
   updatedAt: string;
   items: OrderItem[];
+  customer?: {
+    id: string;
+    name: string;
+    phone: string | null;
+    email: string | null;
+  } | null;
 };
 
 type PaginatedResponse<T> = {
@@ -353,12 +456,203 @@ export async function getCashflowSummary(context: ApiContext) {
   return response.data;
 }
 
-export async function listOrders(context: ApiContext) {
-  const response = await api.get<PaginatedResponse<OrderRecord>>(
-    "/orders",
+export async function getCashflowSummaryWithRange(
+  context: ApiContext,
+  params?: { from?: string; to?: string },
+) {
+  const response = await api.get<CashflowSummary>("/cashflow/summary", {
+    ...withContext(context),
+    params: {
+      from: params?.from,
+      to: params?.to,
+    },
+  });
+  return response.data;
+}
+
+export async function listIncomes(context: ApiContext) {
+  const response = await api.get<PaginatedResponse<IncomeRecord>>(
+    "/cashflow/incomes",
     withContext(context),
   );
   return response.data;
+}
+
+export async function listExpenses(context: ApiContext) {
+  const response = await api.get<PaginatedResponse<ExpenseRecord>>(
+    "/cashflow/expenses",
+    withContext(context),
+  );
+  return response.data;
+}
+
+export async function syncOrdersToIncomes(context: ApiContext) {
+  const response = await api.post<{ syncedCount: number; message: string }>(
+    "/cashflow/sync/orders-to-incomes",
+    {},
+    withContext(context),
+  );
+  return response.data;
+}
+
+export async function syncStockInToExpenses(context: ApiContext) {
+  const response = await api.post<{ syncedCount: number; message: string }>(
+    "/cashflow/sync/stock-in-to-expenses",
+    {},
+    withContext(context),
+  );
+  return response.data;
+}
+
+export async function listCustomers(
+  context: ApiContext,
+  params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+  },
+) {
+  const response = await api.get<PaginatedResponse<Customer>>(
+    "/customers",
+    {
+      ...withContext(context),
+      params: {
+        page: params?.page,
+        limit: params?.limit,
+        search: params?.search || undefined,
+      },
+    },
+  );
+  return response.data;
+}
+
+export async function getCustomerDetail(context: ApiContext, customerId: string) {
+  const response = await api.get<ApiEnvelope<CustomerDetail>>(
+    `/customers/${customerId}`,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function createCustomer(
+  context: ApiContext,
+  payload: {
+    name: string;
+    phone?: string;
+    email?: string;
+    address?: string;
+    notes?: string;
+  },
+) {
+  const response = await api.post<ApiEnvelope<Customer>>(
+    "/customers",
+    payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function updateCustomer(
+  context: ApiContext,
+  customerId: string,
+  payload: {
+    name?: string;
+    phone?: string | null;
+    email?: string | null;
+    address?: string | null;
+    notes?: string | null;
+  },
+) {
+  const response = await api.patch<ApiEnvelope<Customer>>(
+    `/customers/${customerId}`,
+    payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function deleteCustomer(context: ApiContext, customerId: string) {
+  const response = await api.delete<{ success: boolean }>(
+    `/customers/${customerId}`,
+    withContext(context),
+  );
+  return response.data;
+}
+
+export async function listOrders(
+  context: ApiContext,
+  params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: "draft" | "pending" | "confirmed" | "completed" | "cancelled" | "all";
+    paymentStatus?: "pending" | "paid" | "failed" | "refunded" | "all";
+    shippingStatus?:
+      | "pending"
+      | "shipping"
+      | "completed"
+      | "cancelled"
+      | "returned"
+      | "all";
+    assignee?: "all" | "me" | "unassigned";
+    assignedMemberId?: string;
+    customerId?: string;
+  },
+) {
+  const response = await api.get<PaginatedResponse<OrderRecord>>(
+    "/orders",
+    {
+      ...withContext(context),
+      params: {
+        page: params?.page,
+        limit: params?.limit,
+        search: params?.search || undefined,
+        status: params?.status && params.status !== "all" ? params.status : undefined,
+        paymentStatus:
+          params?.paymentStatus && params.paymentStatus !== "all"
+            ? params.paymentStatus
+            : undefined,
+        shippingStatus:
+          params?.shippingStatus && params.shippingStatus !== "all"
+            ? params.shippingStatus
+            : undefined,
+        assignee: params?.assignee && params.assignee !== "all" ? params.assignee : undefined,
+        assignedMemberId: params?.assignedMemberId || undefined,
+        customerId: params?.customerId || undefined,
+      },
+    },
+  );
+  return response.data;
+}
+
+export async function createOrder(
+  context: ApiContext,
+  payload: {
+    customerId?: string;
+    assignedMemberId?: string;
+    paymentMethod?: string;
+    paymentStatus?: "pending" | "paid" | "failed" | "refunded";
+    shippingStatus?: "pending" | "shipping" | "completed" | "cancelled" | "returned";
+    discountAmount?: number;
+    shippingFee?: number;
+    notes?: string;
+    recipientName?: string;
+    recipientPhone?: string;
+    recipientAddress?: string;
+    expectedDeliveryAt?: string;
+    items: Array<{ productId: string; quantity: number; unitPrice?: number }>;
+  },
+) {
+  const response = await api.post<OrderRecord>("/orders", payload, withContext(context));
+  return response.data;
+}
+
+export async function listWorkspaceMembers(context: ApiContext) {
+  const response = await api.get<ApiEnvelope<WorkspaceMember[]>>(
+    "/workspace/members",
+    withContext(context),
+  );
+  return response.data.data;
 }
 
 export async function updateOrderStatus(
@@ -408,6 +702,59 @@ export async function getPublicOrderStatus(orgSlug: string, orderId: string) {
     `/${orgSlug}/orders/${orderId}/status`,
   );
   return response.data.data;
+}
+
+export async function initPublicPayment(orgSlug: string, orderId: string) {
+  const response = await publicApi.post<ApiEnvelope<PublicPaymentInit>>(
+    `/${orgSlug}/orders/${orderId}/payment/init`,
+    {},
+  );
+  return response.data.data;
+}
+
+export async function mockPublicPaymentCallback(payload: {
+  paymentToken: string;
+  status: "paid" | "failed";
+}) {
+  const response = await publicApi.post<ApiEnvelope<PublicOrderStatus>>(
+    "/payments/mock-callback",
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function listApiKeys(context: ApiContext) {
+  const response = await api.get<ApiEnvelope<ApiKeyRecord[]>>(
+    "/api-keys",
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function createApiKey(
+  context: ApiContext,
+  payload: {
+    name: string;
+    allowedIps?: string[];
+    allowedOrigins?: string[];
+    expiresAt?: string;
+  },
+) {
+  const response = await api.post<ApiEnvelope<ApiKeyCreated>>(
+    "/api-keys",
+    payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function revokeApiKey(context: ApiContext, apiKeyId: string) {
+  const response = await api.post<{ success: boolean }>(
+    `/api-keys/${apiKeyId}/revoke`,
+    {},
+    withContext(context),
+  );
+  return response.data;
 }
 
 export function getApiErrorMessage(error: unknown) {

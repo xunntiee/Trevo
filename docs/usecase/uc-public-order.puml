@@ -2,19 +2,23 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Khách hàng" as Customer
+actor "Customer" as Customer
 
-usecase "Đặt hàng công khai theo cửa hàng" as P0
-usecase "Truy cập trang đặt hàng\ncông khai theo cửa hàng" as P1
-usecase "Chọn sản phẩm" as P2
-usecase "Tạo đơn hàng công khai" as P3
-usecase "Theo dõi trạng thái thanh toán" as P4
+usecase "Dat hang cong khai theo cua hang" as P0
+usecase "Truy cap trang dat hang cong khai" as P1
+usecase "Xem/chon san pham" as P2
+usecase "Nhap thong tin nhan hang" as P3
+usecase "Tao don hang cong khai" as P4
+usecase "Khoi tao thanh toan" as P5
+usecase "Theo doi trang thai thanh toan" as P6
 
 Customer --> P0
 
 P0 ..> P1 : <<include>>
-P2 ..> P0 : <<extend>>
-P3 ..> P0 : <<extend>>
-P4 ..> P0 : <<extend>>
-P3 ..> P2 : <<include>>
+P0 ..> P2 : <<include>>
+P0 ..> P3 : <<include>>
+P0 ..> P4 : <<include>>
+P5 ..> P0 : <<extend>>
+P6 ..> P0 : <<extend>>
+
 @enduml

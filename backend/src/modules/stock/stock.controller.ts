@@ -33,7 +33,11 @@ export const getStockQuantitiesController: RequestHandler = async (req, res) => 
       .filter(Boolean);
   }
 
-  const result = await getStockQuantitiesService(req.organizationId!, productIds);
+  const result = await getStockQuantitiesService(
+    req.organizationId!,
+    req.userId,
+    productIds
+  );
   res.json(result);
 };
 
@@ -97,6 +101,7 @@ export const listStockTransactionsController: RequestHandler = async (req, res) 
 
   const result = await listStockTransactionsService({
     organizationId: req.organizationId!,
+    userId: req.userId,
     page,
     limit,
     productId,

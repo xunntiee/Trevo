@@ -36,14 +36,11 @@ async function main() {
       "x-organization-id": ownerMembership.organizationId,
       "x-user-id": memberUserId,
     };
-    const orgHeaders = {
-      "x-organization-id": ownerMembership.organizationId,
-    };
 
     const unique = Date.now().toString();
 
     const category = await request(baseUrl, "POST", "/api/v1/categories", {
-      headers: orgHeaders,
+      headers: ownerHeaders,
       body: {
         name: `IT-CAT-${unique}`,
         description: "integration category",
@@ -52,7 +49,7 @@ async function main() {
     const categoryId = category.data.id as string;
 
     const product = await request(baseUrl, "POST", "/api/v1/products", {
-      headers: orgHeaders,
+      headers: ownerHeaders,
       body: {
         name: `IT-PROD-${unique}`,
         categoryId,
@@ -65,7 +62,7 @@ async function main() {
     const productId = product.data.id as string;
 
     await request(baseUrl, "POST", "/api/v1/stocks/transactions", {
-      headers: orgHeaders,
+      headers: ownerHeaders,
       body: {
         productId,
         type: "in",
@@ -78,7 +75,7 @@ async function main() {
       baseUrl,
       "GET",
       `/api/v1/stocks/quantities?productIds=${productId}`,
-      { headers: orgHeaders }
+      { headers: ownerHeaders }
     );
     assert.equal(qtyAfterIn.quantities[productId], 30);
 
@@ -108,9 +105,15 @@ async function main() {
     assert(memberCustomerList.data.length >= 1);
     assert(ownerCustomerList.data.length >= memberCustomerList.data.length);
 
+    const workspaceMembers = await request(baseUrl, "GET", "/api/v1/workspace/members", {
+      headers: ownerHeaders,
+    });
+    assert(workspaceMembers.data.length >= 2);
+
     const memberOrder = await request(baseUrl, "POST", "/api/v1/orders", {
       headers: memberHeaders,
       body: {
+        customerId: customerMember.data.id,
         items: [{ productId, quantity: 3 }],
         paymentMethod: "cash",
         notes: "integration member order",
@@ -118,6 +121,19 @@ async function main() {
     });
     const memberOrderId = memberOrder.id as string;
     assert(memberOrderId);
+
+    const invalidCompleteResponse = await requestRaw(
+      baseUrl,
+      "PATCH",
+      `/api/v1/orders/${memberOrderId}/status`,
+      {
+        headers: memberHeaders,
+        body: {
+          status: "completed",
+        },
+      }
+    );
+    assert.equal(invalidCompleteResponse.status, 400);
 
     await request(baseUrl, "PATCH", `/api/v1/orders/${memberOrderId}/status`, {
       headers: memberHeaders,
@@ -130,7 +146,7 @@ async function main() {
       baseUrl,
       "GET",
       `/api/v1/stocks/quantities?productIds=${productId}`,
-      { headers: orgHeaders }
+      { headers: ownerHeaders }
     );
     assert.equal(qtyAfterShip.quantities[productId], 27);
 
@@ -153,6 +169,7 @@ async function main() {
     const ownerOrder = await request(baseUrl, "POST", "/api/v1/orders", {
       headers: ownerHeaders,
       body: {
+        customerId: customerOwner.data.id,
         items: [{ productId, quantity: 1 }],
         paymentMethod: "cash",
         notes: "integration owner order",
@@ -186,7 +203,7 @@ async function main() {
       "POST",
       "/api/v1/cashflow/sync/orders-to-incomes",
       {
-        headers: orgHeaders,
+        headers: ownerHeaders,
       }
     );
     const syncIncome2 = await request(
@@ -194,7 +211,7 @@ async function main() {
       "POST",
       "/api/v1/cashflow/sync/orders-to-incomes",
       {
-        headers: orgHeaders,
+        headers: ownerHeaders,
       }
     );
     assert.equal(typeof syncIncome1.syncedCount, "number");
@@ -205,7 +222,7 @@ async function main() {
       "POST",
       "/api/v1/cashflow/sync/stock-in-to-expenses",
       {
-        headers: orgHeaders,
+        headers: ownerHeaders,
       }
     );
     const syncExpense2 = await request(
@@ -213,14 +230,14 @@ async function main() {
       "POST",
       "/api/v1/cashflow/sync/stock-in-to-expenses",
       {
-        headers: orgHeaders,
+        headers: ownerHeaders,
       }
     );
     assert.equal(typeof syncExpense1.syncedCount, "number");
     assert.equal(syncExpense2.syncedCount, 0);
 
     const summary = await request(baseUrl, "GET", "/api/v1/cashflow/summary", {
-      headers: orgHeaders,
+      headers: ownerHeaders,
     });
     assert.equal(typeof summary.income, "number");
     assert.equal(typeof summary.expense, "number");

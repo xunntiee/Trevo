@@ -1,117 +1,150 @@
-# Sơ đồ Mã nguồn (Codebase Map) - Trevo
+# Trevo Codebase Map
 
-## 1. Hiện trạng Codebase (Tháng 04/2026)
+## 1. Top-level structure
 
 ```text
 Trevo/
   backend/
     src/
-      controllers/auth.controller.ts
-      db/{index.ts,schema.ts}
-      lib/auth.ts
+      app.ts
       index.ts
-  frontend/
-    src/
-      pages/{Login,Register,Onboarding,Dashboard}.tsx
-      layouts/DashboardLayout.tsx
-      components/ui/*
-  docs/
-    architecture.md
-    code-standard.md
-    codebase.md
-    project-pdr.md
-    roadmap.md
-```
-
-Nhận xét nhanh:
-
-- Đã có nền tảng xác thực (auth) và tổ chức (organization)
-- Chưa có các module nghiệp vụ (sản phẩm/kho/đơn hàng/dòng tiền)
-- Giao diện Dashboard hiện tại mới chỉ là các thành phần giữ chỗ (placeholder)
-
-## 2. Cấu trúc mục tiêu cần đạt
-
-```text
-Trevo/
-  backend/
-    src/
-      modules/
-        auth/
-        org/
-        product/
-        stock/
-        customer/
-        order/
-        cashflow/
-        dashboard/
-        public-order/
-        external-api/
-      middlewares/
+      controllers/
       db/
       lib/
-      index.ts
+      middlewares/
+      modules/
+      routes/
+      tests/
+      types/
   frontend/
     src/
-      app/
-      pages/
-        dashboard/
-          products/
-          stock/
-          customers/
-          orders/
-          cashflow/
-      pages/public-order/
+      App.tsx
       components/
       hooks/
+      layouts/
       lib/
+      pages/
+  docs/
 ```
 
-## 3. Danh sách công việc theo module (Module backlog) theo mức độ ưu tiên
+## 2. Backend module map
 
-P0 (Bắt buộc để bảo vệ luận văn):
+### Core platform
 
-- Sản phẩm + Danh mục (Product + Category)
-- Giao dịch kho (Stock Transaction)
-- Khách hàng (Quản lý CRM cơ bản)
-- Đơn hàng + Chi tiết đơn hàng + Quy trình trạng thái (Order workflow)
-- Thu nhập/Chi phí (Income/Expense) + Tự động đồng bộ
-- Phân quyền RBAC (Chủ sở hữu/Thành viên + Quyền sở hữu/Tất cả)
+- `controllers/auth.controller.ts`
+- `lib/access-control.ts`
+- `middlewares/require-org-context.middleware.ts`
+- `middlewares/external-api-auth.middleware.ts`
+- `middlewares/external-rate-limit.middleware.ts`
 
-P1 (Điểm nhấn để tăng tính cạnh tranh/điểm số):
+### Domain modules
 
-- Trang đơn hàng công khai (Public Order) theo `orgSlug`
-- Mã API cho bên thứ ba (External API key)
-- Dashboard KPI + Biểu đồ xu hướng
+- `modules/category/*`
+- `modules/product/*`
+- `modules/stock/*`
+- `modules/customer/*`
+- `modules/order/*`
+- `modules/cashflow/*`
+- `modules/public-order/*`
+- `modules/api-key/*`
+- `modules/external/*`
+- `modules/workspace/*`
 
-P2 (Chỉ thực hiện nếu còn thời gian):
+### Routing
 
-- Hệ thống khách hàng thân thiết (Loyalty)
-- Kiểm soát phiên bán hàng (POS session)
-- Tự động cảnh báo điểm đặt hàng lại (Reorder point automation)
+- `routes/v1.router.ts`
+- internal route group mounted in `app.ts`
 
-## 4. Các lệnh phát triển (Dev commands) hiện có
+## 3. Frontend page map
 
-Tại thư mục gốc `Trevo/`:
+### Auth/workspace
 
-- `npm run dev` : Chạy cả backend và frontend song song
-- `npm run dev:backend`: Chỉ chạy backend
-- `npm run dev:frontend`: Chỉ chạy frontend
-- `npm run db:generate`: Tạo các tệp migration từ schema
-- `npm run db:push`: Đồng bộ schema trực tiếp với DB
-- `npm run db:studio`: Giao diện trực quan để quản lý dữ liệu DB
+- `Login.tsx`
+- `Register.tsx`
+- `Onboarding.tsx`
 
-## 5. Nguyên tắc cập nhật Codebase
+### Internal dashboard
 
-- Khi thêm module mới, phải bổ sung đồng bộ: route + controller + service + validator + tài liệu hướng dẫn
-- Mỗi bảng nghiệp vụ mới phải đi kèm với tệp migration và kịch bản dữ liệu mẫu (seed scenario)
-- Mỗi điểm cuối (endpoint) mới phải có bản đồ phân quyền và kiểm tra `organization_id`
+- `Dashboard.tsx`
+- `Categories.tsx`
+- `Products.tsx`
+- `Stock.tsx`
+- `Customers.tsx`
+- `CustomerDetail.tsx`
+- `Orders.tsx`
+- `OrderCreatePos.tsx`
+- `Cashflow.tsx`
+- `ApiKeys.tsx`
 
-## 6. Định nghĩa "Hoàn thành" (Definition of Done) cho một module
+### Public flow
 
-1. Có Schema + Migration (Cấu trúc DB)
-2. Có API CRUD + Kiểm chứng dữ liệu (Validation)
-3. Có Kiểm tra quyền hạn (RBAC check)
-4. Có Giao diện danh sách/tạo/sửa (tối thiểu)
-5. Có các bài kiểm thử tích hợp với dữ liệu demo
-6. Có cập nhật tài liệu hướng dẫn liên quan tới module đó
+- `PublicOrder.tsx`
 
+## 4. Important API surfaces
+
+### Internal
+
+- `GET/POST/PATCH/DELETE /api/v1/categories`
+- `GET/POST/PATCH/DELETE /api/v1/products`
+- `GET /api/v1/stocks/quantities`
+- `GET/POST /api/v1/stocks/transactions`
+- `GET/POST/PATCH/DELETE /api/v1/customers`
+- `GET /api/v1/customers/:id`
+- `GET/POST /api/v1/orders`
+- `PATCH /api/v1/orders/:id/status`
+- `GET /api/v1/cashflow/summary`
+- `GET /api/v1/cashflow/incomes`
+- `GET /api/v1/cashflow/expenses`
+- `POST /api/v1/cashflow/sync/*`
+- `GET/POST /api/v1/api-keys`
+- `POST /api/v1/api-keys/:id/revoke`
+- `GET /api/v1/workspace/members`
+
+### Public
+
+- `GET /api/public/:orgSlug/products`
+- `POST /api/public/:orgSlug/orders`
+- `GET /api/public/:orgSlug/orders/:orderId/status`
+- `POST /api/public/:orgSlug/orders/:orderId/payment/init`
+- `POST /api/public/payments/mock-callback`
+
+### External
+
+- `GET /api/external/products`
+- `POST /api/external/orders`
+
+## 5. Test coverage snapshot
+
+Current integration test covers:
+
+- category create
+- product create
+- stock-in + quantity check
+- customer own/all visibility
+- order create
+- invalid order completion before shipping/payment
+- shipping stock side-effect
+- paid -> income side-effect
+- own-scope access denial
+- cashflow sync idempotency
+- workspace member list endpoint
+
+Main test file:
+
+- `backend/src/tests/integration.test.ts`
+
+## 6. Known high-value refactor areas
+
+1. order detail page instead of status-only modal
+2. workspace/member management UI
+3. invoice print/export
+4. route-level code splitting for frontend
+5. broader integration coverage for public/external flows
+
+## 7. Definition of done for future module changes
+
+1. business rule is enforced in backend service layer
+2. API contract is typed in `frontend/src/lib/api-client.ts`
+3. frontend flow is added or updated
+4. integration test is added or updated when the change is high-risk
+5. docs are synced in `docs/`

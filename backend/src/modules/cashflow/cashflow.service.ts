@@ -1,22 +1,58 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { db } from "../../db";
 import { expenses, incomes, orders, products, stockTransactions } from "../../db/schema";
+import { resolveAccess } from "../../lib/access-control";
 
-export async function getCashflowSummaryService(organizationId: string) {
+type CashflowSummaryInput = {
+  organizationId: string;
+  userId?: string;
+  from?: Date;
+  to?: Date;
+};
+
+type ListCashflowInput = {
+  organizationId: string;
+  userId?: string;
+  page?: number;
+  limit?: number;
+};
+
+function applyDateRange(conditions: any[], column: any, from?: Date, to?: Date) {
+  if (from && to) {
+    conditions.push(and(gte(column, from), lte(column, to)));
+    return;
+  }
+  if (from) {
+    conditions.push(gte(column, from));
+  }
+  if (to) {
+    conditions.push(lte(column, to));
+  }
+}
+
+export async function getCashflowSummaryService(input: CashflowSummaryInput) {
+  const { organizationId, userId, from, to } = input;
+  await resolveAccess(organizationId, userId, "cashflow", "view");
+
+  const incomeConditions = [eq(incomes.organizationId, organizationId)];
+  const expenseConditions = [eq(expenses.organizationId, organizationId)];
+  applyDateRange(incomeConditions, incomes.createdAt, from, to);
+  applyDateRange(expenseConditions, expenses.createdAt, from, to);
+
   const [incomeAgg, expenseAgg] = await Promise.all([
     db
       .select({
         amount: sql<number>`COALESCE(SUM(${incomes.amount}), 0)`,
       })
       .from(incomes)
-      .where(eq(incomes.organizationId, organizationId)),
+      .where(and(...incomeConditions)),
     db
       .select({
         amount: sql<number>`COALESCE(SUM(${expenses.amount}), 0)`,
       })
       .from(expenses)
-      .where(eq(expenses.organizationId, organizationId)),
+      .where(and(...expenseConditions)),
   ]);
 
   const income = Number(incomeAgg[0]?.amount ?? 0);
@@ -27,6 +63,7 @@ export async function getCashflowSummaryService(organizationId: string) {
 }
 
 export async function syncOrdersToIncomesService(organizationId: string, userId?: string) {
+  await resolveAccess(organizationId, userId, "cashflow", "update");
   const paidOrders = await db
     .select({
       id: orders.id,
@@ -75,6 +112,7 @@ export async function syncOrdersToIncomesService(organizationId: string, userId?
 }
 
 export async function syncStockInToExpensesService(organizationId: string, userId?: string) {
+  await resolveAccess(organizationId, userId, "cashflow", "update");
   const stockInRows = await db
     .select({
       id: stockTransactions.id,
@@ -131,4 +169,64 @@ export async function syncStockInToExpensesService(organizationId: string, userI
   }
 
   return { syncedCount: records.length, message: "Synced stock-in transactions to expenses" };
+}
+
+export async function listIncomesService(input: ListCashflowInput) {
+  const { organizationId, userId, page = 1, limit = 20 } = input;
+  await resolveAccess(organizationId, userId, "cashflow", "view");
+  const safePage = Number.isFinite(page) && page > 0 ? page : 1;
+  const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.min(limit, 100) : 20;
+  const offset = (safePage - 1) * safeLimit;
+
+  const data = await db.query.incomes.findMany({
+    where: eq(incomes.organizationId, organizationId),
+    orderBy: [desc(incomes.createdAt)],
+    limit: safeLimit,
+    offset,
+  });
+
+  const [{ total }] = await db
+    .select({ total: sql<number>`count(*)` })
+    .from(incomes)
+    .where(eq(incomes.organizationId, organizationId));
+
+  return {
+    data,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total: Number(total),
+      totalPages: Math.ceil(Number(total) / safeLimit),
+    },
+  };
+}
+
+export async function listExpensesService(input: ListCashflowInput) {
+  const { organizationId, userId, page = 1, limit = 20 } = input;
+  await resolveAccess(organizationId, userId, "cashflow", "view");
+  const safePage = Number.isFinite(page) && page > 0 ? page : 1;
+  const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.min(limit, 100) : 20;
+  const offset = (safePage - 1) * safeLimit;
+
+  const data = await db.query.expenses.findMany({
+    where: eq(expenses.organizationId, organizationId),
+    orderBy: [desc(expenses.createdAt)],
+    limit: safeLimit,
+    offset,
+  });
+
+  const [{ total }] = await db
+    .select({ total: sql<number>`count(*)` })
+    .from(expenses)
+    .where(eq(expenses.organizationId, organizationId));
+
+  return {
+    data,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total: Number(total),
+      totalPages: Math.ceil(Number(total) / safeLimit),
+    },
+  };
 }

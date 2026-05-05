@@ -3,7 +3,14 @@ import { db } from "../db";
 import { member } from "../db/schema";
 import { HttpError } from "./http-error";
 
-type Resource = "order" | "customer";
+type Resource =
+  | "order"
+  | "customer"
+  | "product"
+  | "category"
+  | "stock"
+  | "cashflow"
+  | "apiKey";
 type Action = "view" | "create" | "update" | "delete";
 export type AccessScope = "all" | "own";
 
@@ -17,6 +24,36 @@ const ownerPermissions: PermissionMap = {
     delete: "all",
   },
   customer: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
+  product: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
+  category: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
+  stock: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
+  cashflow: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
+  apiKey: {
     view: "all",
     create: "all",
     update: "all",
@@ -36,6 +73,36 @@ const memberPermissions: PermissionMap = {
     create: "own",
     update: "own",
     delete: "own",
+  },
+  product: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
+  category: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
+  stock: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
+  cashflow: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
+  apiKey: {
+    view: null,
+    create: null,
+    update: null,
+    delete: null,
   },
 };
 
@@ -59,17 +126,7 @@ export async function resolveAccess(
     throw new HttpError(401, "Missing user context. Pass header x-user-id.");
   }
 
-  const membership = await db.query.member.findFirst({
-    where: and(
-      eq(member.organizationId, organizationId),
-      eq(member.userId, userId)
-    ),
-    columns: {
-      id: true,
-      role: true,
-      userId: true,
-    },
-  });
+  const membership = await resolveMembership(organizationId, userId);
 
   if (!membership) {
     throw new HttpError(403, "User is not a member of this organization");
@@ -91,6 +148,33 @@ export async function resolveAccess(
     role: membership.role,
     scope,
   };
+}
+
+export async function resolveMembership(
+  organizationId: string,
+  userId: string | undefined
+) {
+  if (!userId) {
+    throw new HttpError(401, "Missing user context. Pass header x-user-id.");
+  }
+
+  const membership = await db.query.member.findFirst({
+    where: and(
+      eq(member.organizationId, organizationId),
+      eq(member.userId, userId)
+    ),
+    columns: {
+      id: true,
+      role: true,
+      userId: true,
+    },
+  });
+
+  if (!membership) {
+    throw new HttpError(403, "User is not a member of this organization");
+  }
+
+  return membership;
 }
 
 export function assertOwnScope(

@@ -2,23 +2,25 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Admin" as Owner
-actor "Nhân viên" as Member
+actor "Owner" as Owner
+actor "Member" as Member
 
-usecase "Đăng nhập" as L
+usecase "Dang nhap" as L
 usecase "Xem dashboard KPI" as D0
-usecase "Xem KPI Income/Expense/Net" as D1
-usecase "Xem tổng danh mục" as D2
-usecase "Xem tổng sản phẩm" as D3
-usecase "Xem tổng đơn vị tồn kho" as D4
+usecase "Xem KPI income/expense/net" as D1
+usecase "Xem trend doanh thu" as D2
+usecase "Xem top san pham" as D3
+usecase "Xem top khach hang" as D4
+usecase "Loc theo khoang thoi gian" as D5
 
 Owner --> D0
 Member --> D0
 
 D0 ..> L : <<include>>
-D1 ..> D0 : <<extend>>
-D2 ..> D0 : <<extend>>
-D3 ..> D0 : <<extend>>
-D4 ..> D0 : <<extend>>
+D0 ..> D1 : <<include>>
+D0 ..> D2 : <<include>>
+D0 ..> D3 : <<include>>
+D0 ..> D4 : <<include>>
+D0 ..> D5 : <<include>>
 
 @enduml

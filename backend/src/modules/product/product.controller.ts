@@ -62,6 +62,7 @@ export const listProductsController: RequestHandler = async (req, res) => {
 
   const data = await listProductsService({
     organizationId: req.organizationId!,
+    userId: req.userId,
     search,
     categoryId,
     includeInactive,
@@ -70,7 +71,11 @@ export const listProductsController: RequestHandler = async (req, res) => {
 };
 
 export const getProductByIdController: RequestHandler = async (req, res) => {
-  const data = await getProductByIdService(req.organizationId!, req.params.id);
+  const data = await getProductByIdService(
+    req.organizationId!,
+    req.userId,
+    req.params.id
+  );
   res.json({ data });
 };
 
@@ -142,6 +147,7 @@ export const updateProductController: RequestHandler = async (req, res) => {
 
   const data = await updateProductService({
     organizationId: req.organizationId!,
+    userId: req.userId,
     id: req.params.id,
     ...updates,
   });
@@ -150,6 +156,6 @@ export const updateProductController: RequestHandler = async (req, res) => {
 };
 
 export const deleteProductController: RequestHandler = async (req, res) => {
-  const data = await deleteProductService(req.organizationId!, req.params.id);
+  const data = await deleteProductService(req.organizationId!, req.userId, req.params.id);
   res.json(data);
 };
