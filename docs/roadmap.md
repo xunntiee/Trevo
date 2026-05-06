@@ -1,129 +1,60 @@
-# Trevo Roadmap
+# Roadmap
 
-## 1. Current status
+## Serious-demo status
 
-| Phase | Scope | Status |
-|---|---|---|
-| 0 | Scope + architecture freeze | Done |
-| 1 | Backend foundation + migration flow | Done |
-| 2 | Auth + org context + RBAC | Done |
-| 3 | Product + inventory core | Done |
-| 4 | CRM + internal order flow | Done |
-| 5 | Cashflow automation | Done |
-| 6 | Dashboard MVP | Done |
-| 7 | Public order + payment mock flow | Done |
-| 8 | API key + external API minimum | Done |
-| 9 | Thesis hardening + defense package | In progress |
+Trevo now has the minimum credible surface area for a serious retail operations demo:
+- stable setup path
+- deterministic demo seed/reset workflow
+- catalog, stock, customer, order, cashflow, public order, and external API flows
+- order detail and invoice print surfaces
+- owner/member visibility and role separation
 
-## 2. What is finished in code
+## Completed hardening work
 
-### Core flows
+### UX and surface completion
+- product page refactor
+- major form validation with Zod
+- order detail page
+- print-friendly invoice page
+- workspace member visibility page
+- route-level code splitting for large frontend pages
 
-- internal order lifecycle
-- stock deduction and return logic
-- customer own/all scope
-- POS-style internal order creation
-- public customer ordering
-- API-key external ordering
-
-### Support flows
-
-- dashboard KPI
-- cashflow sync
-- workspace member listing
-- customer detail with recent orders
-- order search/filter/paging
-- refactored product module with optimistic UX
-- denormalized `products.currentStock`
-- API success/error envelope across internal business modules
+### Backend and data integrity
+- stock denormalization via `products.currentStock`
+- transactional stock updates
+- API response envelope
 - route-level authorization middleware
-- Zod request validation on core modules
-- audit logging on critical mutations
-- external API rate-limit headers + API key last-used tracking
+- audit logging for critical mutations
+- external API rate limiting and API key `lastUsedAt`
 
-### Quality gates
+### Demo operations
+- `.env.example` files
+- Docker Compose stack
+- deterministic demo seed and reset scripts
+- startup and demo guide
 
-- backend build: pass
-- frontend build: pass
-- backend integration test: pass
+## Recommended next steps
 
-## 3. Immediate next sprint
+These are the next pragmatic improvements after the serious-demo baseline.
 
-### Sprint A - thesis hardening
+### High-value next steps
+1. Split the remaining large frontend vendor chunk
+2. Add workspace member CRUD for owners
+3. Add export/download variants beyond browser print
+4. Add light dashboard drilldowns by customer or date range
 
-1. add seed/demo dataset
-2. write defense demo scripts
-3. finalize ERD + sequence diagrams
-4. freeze docs to match code exactly
-5. apply route-level code splitting if bundle size becomes a demo concern
-6. document RBAC, audit log, and external API lifecycle in thesis report
+### Production-oriented next steps
+1. Replace in-memory rate limiting with Redis-backed state
+2. Add CI for builds and backend integration tests
+3. Add deployment monitoring and health dashboards
+4. Add automated backup and restore workflow
 
-### Sprint B - product polish
+## Non-goals for the next cycle
 
-1. order detail page
-2. invoice print/export
-3. better error states for public/payment flows
-4. more integration tests for public/external APIs
-5. frontend Zod validation for customer/order/API key forms
-
-### Sprint C - reasonable feature additions
-
-Choose only one or two:
-
-1. reorder point automation
-2. POS shift open/close
-3. external API expansion for order status/customer sync
-
-## 4. Recommended cut line
-
-If schedule tightens, keep:
-
-- category/product
-- stock
-- customer
-- internal orders
-- cashflow
-- dashboard
-- public order
-
-Defer first:
-
-- invoice printing
-- expanded external API
-- optional differentiator features
-
-## 5. Risks and mitigation
-
-### Risk
-
-business logic drifts away from docs
-
-### Mitigation
-
-update docs only after code changes settle and verify with build/test
-
-### Risk
-
-demo data unstable or inconsistent
-
-### Mitigation
-
-use one-click seed/reset dataset
-
-### Risk
-
-public payment integration unreliable in defense environment
-
-### Mitigation
-
-keep mock callback flow for controlled demo
-
-## 6. Suggested additions after MVP
-
-1. member management UI for owner
-2. invoice/receipt export
-3. route-level frontend code splitting
-4. more advanced analytics:
-   - fulfillment rate
-   - margin trend
-   - customer repeat ratio
+Do not prioritize these before the items above:
+- RFQ
+- Contracts
+- Attendance
+- Document management
+- heavy analytics infrastructure
+- microservice decomposition

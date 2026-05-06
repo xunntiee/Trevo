@@ -2,13 +2,16 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db";
 import {
+  auditLogs,
   customers,
   incomes,
   member,
+  organization,
   orderItems,
   orders,
   products,
   stockTransactions,
+  user,
 } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { createAuditLogTx } from "../../lib/audit-log";
@@ -526,6 +529,105 @@ export async function createOrderService(input: CreateOrderInput) {
   });
 
   return { ...created, items: createdItems };
+}
+
+export async function getOrderByIdService(
+  organizationId: string,
+  userId: string | undefined,
+  orderId: string
+) {
+  const access = await resolveAccess(organizationId, userId, "order", "view");
+
+  const order = await db.query.orders.findFirst({
+    where: and(eq(orders.id, orderId), eq(orders.organizationId, organizationId)),
+  });
+
+  if (!order) {
+    throw new HttpError(404, "Order not found");
+  }
+
+  assertOwnScope(
+    access.scope,
+    { createdBy: order.createdBy, assignedTo: order.assignedTo },
+    { userId: access.userId, memberId: access.memberId },
+    "orders"
+  );
+
+  const [items, customer, assignedMember, workspace, timelineRows] = await Promise.all([
+    db.query.orderItems.findMany({
+      where: eq(orderItems.orderId, order.id),
+      orderBy: [desc(orderItems.createdAt)],
+    }),
+    order.customerId
+      ? db.query.customers.findFirst({
+          where: and(
+            eq(customers.id, order.customerId),
+            eq(customers.organizationId, organizationId),
+            isNull(customers.deletedAt)
+          ),
+          columns: {
+            id: true,
+            name: true,
+            phone: true,
+            email: true,
+            address: true,
+            notes: true,
+          },
+        })
+      : Promise.resolve(null),
+    order.assignedTo
+      ? db
+          .select({
+            memberId: member.id,
+            userId: user.id,
+            name: user.name,
+            email: user.email,
+            role: member.role,
+          })
+          .from(member)
+          .innerJoin(user, eq(member.userId, user.id))
+          .where(and(eq(member.id, order.assignedTo), eq(member.organizationId, organizationId)))
+          .then((rows) => rows[0] ?? null)
+      : Promise.resolve(null),
+    db.query.organization.findFirst({
+      where: eq(organization.id, organizationId),
+      columns: {
+        id: true,
+        name: true,
+        slug: true,
+        logo: true,
+      },
+    }),
+    db
+      .select({
+        id: auditLogs.id,
+        action: auditLogs.action,
+        beforeData: auditLogs.beforeData,
+        afterData: auditLogs.afterData,
+        createdAt: auditLogs.createdAt,
+        actorUserId: auditLogs.actorUserId,
+        actorName: user.name,
+      })
+      .from(auditLogs)
+      .leftJoin(user, eq(auditLogs.actorUserId, user.id))
+      .where(
+        and(
+          eq(auditLogs.organizationId, organizationId),
+          eq(auditLogs.entityType, "order"),
+          eq(auditLogs.entityId, order.id)
+        )
+      )
+      .orderBy(desc(auditLogs.createdAt)),
+  ]);
+
+  return {
+    ...order,
+    items,
+    customer,
+    assignedMember,
+    organization: workspace,
+    timeline: timelineRows,
+  };
 }
 
 export async function updateOrderStatusService(input: UpdateOrderStatusInput) {

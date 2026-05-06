@@ -1,0 +1,60 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import dotenv from "dotenv";
+import { z } from "zod";
+
+const envCandidates = [
+  path.resolve(process.cwd(), ".env"),
+  path.resolve(process.cwd(), "backend/.env"),
+  path.resolve(__dirname, "../../.env"),
+  path.resolve(__dirname, "../../../.env"),
+];
+
+for (const candidate of envCandidates) {
+  if (existsSync(candidate)) {
+    dotenv.config({ path: candidate, override: false, quiet: true });
+  }
+}
+
+function splitCsv(value: string) {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
+const envSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .optional()
+    .default("development"),
+  PORT: z.coerce.number().int().positive().default(4000),
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  APP_BASE_URL: z.string().url().default("http://localhost:4000"),
+  CORS_ORIGINS: z
+    .string()
+    .default("http://localhost:5173,http://localhost:5174,http://localhost:5175"),
+  TRUSTED_ORIGINS: z
+    .string()
+    .default(
+      "http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176"
+    ),
+  PUBLIC_PAYMENT_SECRET: z.string().default("trevo-public-payment-secret"),
+  EXTERNAL_API_RATE_LIMIT: z.coerce.number().int().positive().default(120),
+});
+
+const parsedEnv = envSchema.safeParse(process.env);
+
+if (!parsedEnv.success) {
+  throw new Error(
+    `Invalid environment configuration: ${JSON.stringify(parsedEnv.error.flatten().fieldErrors)}`
+  );
+}
+
+const rawEnv = parsedEnv.data;
+
+export const env = {
+  ...rawEnv,
+  corsOrigins: splitCsv(rawEnv.CORS_ORIGINS),
+  trustedOrigins: splitCsv(rawEnv.TRUSTED_ORIGINS),
+};

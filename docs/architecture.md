@@ -1,219 +1,93 @@
-# Trevo Architecture
+# Architecture
 
-## 1. Architectural goal
+## Overview
 
-Trevo is a simplified mini-ERP based on the logic of Ritel, but limited to the thesis scope:
+Trevo is a modular monolith built for a serious demo of retail operations. It uses a React frontend, an Express backend, and PostgreSQL through Drizzle ORM.
 
-- business operations
-- product/inventory
-- customers/orders
-- cashflow
-- lightweight external integration
+## Runtime topology
 
-The architecture favors:
+### Frontend
+- React + Vite SPA
+- authenticates through Better Auth client
+- sends internal API calls to `/api/v1`
+- sends public store calls to `/api/public`
 
-- clear business modules
-- reproducible multi-tenant behavior
-- explicit side-effects for stock and cashflow
-- stable demo behavior for thesis defense
+### Backend
+- Express API server
+- Better Auth session + organization plugin
+- route-level authorization with `authorize(resource, action)`
+- Zod validation at request boundaries
+- audit logging for critical mutations
 
-## 2. System layers
+### Database
+- PostgreSQL
+- Better Auth tables + Trevo domain tables in the same database
+- Drizzle schema is the source of truth
+- SQL migration files live under `backend/drizzle/`
 
-```text
-Frontend (React + Vite + TanStack Query)
-  -> REST JSON API
-Backend (Express + Better Auth + Domain Services)
-  -> Drizzle ORM
-PostgreSQL
-```
+## Main application boundaries
 
-## 3. Backend route groups
+### Auth and organization
+- Better Auth handles user/session/account records
+- organization and member tables define tenant membership
+- `x-organization-id` and `x-user-id` are used by internal API requests
 
-- `/api/auth/*`
-  - Better Auth handler
-- `/api/v1/*`
-  - internal authenticated business APIs
-- `/api/public/*`
-  - public customer ordering flow
-- `/api/external/*`
-  - third-party integration via API key
+### Product and inventory
+- categories and products are organization-scoped
+- product stock is denormalized into `products.currentStock`
+- stock transaction history remains immutable in `stock_transactions`
+- stock writes update both `stock_transactions` and `products.currentStock` in the same transaction
 
-## 4. Active backend modules
-
-- `category`
-- `product`
-- `stock`
-- `customer`
-- `order`
-- `cashflow`
-- `public-order`
-- `api-key`
-- `external`
-- `workspace`
-
-## 5. Core data model
-
-Main thesis tables:
-
-- `categories`
-- `products`
-- `stock_transactions`
-- `customers`
-- `orders`
-- `order_items`
-- `incomes`
-- `expenses`
-- `api_keys`
-- Better Auth org tables: `organization`, `member`, `invitation`, `user`, `session`, `account`
-
-## 6. Key business rules
-
-### Inventory
-
-- `stock_transactions` remains the immutable stock movement ledger
-- `products.currentStock` is the denormalized current counter for fast reads
-- every stock change must update both:
-  - `stock_transactions`
-  - `products.currentStock`
-  inside the same database transaction
-- list/dashboard/product pages should prefer `products.currentStock` for fast reads
-
-### Orders
-
-- internal orders are created in `pending`
-- shipping cannot start with invalid initial state
-- shipping transition creates stock-out
-- return/cancel after shipping creates stock-in
-- order payment-income side-effects are now placed inside explicit transaction boundaries where they belong
-- order completion is only valid when:
-  - shipping is completed
-  - payment is paid
-
-### Customer and delivery identity
-
-- internal orders may link to a real customer record
-- guest/internal manual orders must still identify a recipient
-- recipient/delivery info is stored in `orders.deliveryInfo`
-- public orders also use `deliveryInfo` for contact details
+### Customers and orders
+- customers are scoped to an organization and can be assigned to members
+- internal orders are created from the POS flow
+- public orders are created without internal auth, based on organization slug
+- order detail reads customer, assignment, items, organization, and audit timeline together
 
 ### Cashflow
-
-- paid order -> income
-- stock-in sync -> expense
-- sync endpoints are idempotent recovery tools, not only one-shot hooks
-
-## 7. Security model
-
-### Internal API
-
-- `x-organization-id`
-- `x-user-id`
-- route access gate via `authorize(resource, action)`
-- request parsing/validation via `validateRequest(...)` + Zod schemas
-- internal business endpoints use a success envelope:
-  - `success`
-  - `data`
-  - optional `meta`
-- internal/public/external errors use:
-  - `success: false`
-  - `error.code`
-  - `error.message`
-  - optional `error.details`
-  - optional `error.requestId`
-
-### Roles
-
-- `owner`
-- `member`
-
-### Access scope
-
-- `all`
-- `own`
+- incomes and expenses are separate records
+- paid orders map to incomes
+- manual stock-in can map to expenses
+- sync endpoints recover missing records idempotently
 
 ### External API
+- API keys are stored hashed
+- external requests use `x-api-key`
+- rate limiting is applied per API key in memory
+- `lastUsedAt` is updated after successful use
 
-- API key hash storage
-- revoke support
-- expiry support
-- optional IP/origin allow-list
-- per-key rate limiting
-- `lastUsedAt` touch on successful authentication path
-- tenant isolation comes from API key -> `organizationId`
+## Configuration model
 
-## 8. Authorization and validation flow
+Trevo is now environment-driven.
 
-```text
-Route
-  -> require org context
-  -> authorize(resource, action)
-  -> validateRequest(zod schemas)
-  -> controller
-  -> service/domain logic
-  -> db transaction(s) when side-effects are coupled
-```
+### Backend env
+- `DATABASE_URL`
+- `PORT`
+- `APP_BASE_URL`
+- `CORS_ORIGINS`
+- `TRUSTED_ORIGINS`
+- `PUBLIC_PAYMENT_SECRET`
+- `EXTERNAL_API_RATE_LIMIT`
 
-Notes:
+### Frontend env
+- `VITE_API_BASE_URL`
 
-- middleware blocks unauthorized access early
-- service layer still keeps record-level ownership checks for `own` scope
-- service layer also keeps business validation that depends on database state:
-  - SKU uniqueness per organization
-  - category belongs to organization
-  - assignee/customer references belong to organization
-  - order state transition correctness
+The backend env loader resolves `.env` both from the repository root and from `backend/.env`, so scripts can be run from either location.
 
-## 9. Audit logging coverage
+## Demo-oriented architecture decisions
 
-Audit logs are intentionally lightweight, not event sourcing.
+These choices are deliberate for demo quality:
+- modular monolith instead of microservices
+- print-friendly invoice page instead of heavy PDF infrastructure
+- in-memory rate limiting instead of Redis
+- deterministic seed/reset scripts instead of random fixture generation
+- route-level code splitting for major frontend pages
 
-Current tracked actions:
+## Remaining production-level work
 
-- `product.price_changed`
-- `product.activation_changed`
-- `stock.manual_adjustment`
-- `order.status_changed`
-- `api_key.revoked`
-
-## 10. Frontend architecture
-
-Protected internal pages:
-
-- dashboard
-- categories
-- products
-- stocks
-- customers
-- customer detail
-- orders
-- internal POS order create
-- cashflow
-- API keys
-
-The product page is now feature-sliced under:
-
-- `frontend/src/features/products/components/*`
-- `frontend/src/features/products/hooks/useProductLogic.ts`
-- `frontend/src/features/products/schema.ts`
-- `frontend/src/features/products/utils.ts`
-
-Public pages:
-
-- `/:orgSlug/order`
-- `/:orgSlug/order/:orderId`
-
-## 11. Current architectural strengths
-
-- module boundaries are now clear enough for thesis documentation
-- business side-effects are explicit and testable
-- internal/public/external API surfaces are separated cleanly
-- the system already supports end-to-end demo scenarios
-- route-level authorization is explicit and reviewable
-- validation is centralized instead of ad-hoc controller parsing
-
-## 12. Current architectural limitations
-
-- no dedicated workspace/member management UI yet
-- no advanced reporting warehouse/materialized analytics layer
-- no invoice/print/export subsystem
-- frontend bundle is still large and should later be route-split
+Not yet implemented:
+- shared distributed cache / rate limiter
+- background jobs
+- deployment monitoring and alerting
+- file storage abstraction
+- stronger performance budgets for the frontend vendor bundle

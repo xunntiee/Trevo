@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { env } from "../config/env";
 import { db } from "../db";
 import { organization } from "better-auth/plugins/organization";
 
@@ -7,13 +8,8 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: "pg",
   }),
-  baseURL: "http://localhost:4000",
-  trustedOrigins: [
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "http://localhost:5175",
-    "http://localhost:5176",
-  ],
+  baseURL: env.APP_BASE_URL,
+  trustedOrigins: env.trustedOrigins,
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 6,

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, KeyRound, Trash2 } from "lucide-react";
+import { Copy, KeyRound, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useApiContext } from "@/hooks/use-api-context";
 import {
@@ -9,6 +9,7 @@ import {
   listApiKeys,
   revokeApiKey,
 } from "@/lib/api-client";
+import { apiKeyFormSchema } from "@/lib/form-schemas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -21,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -30,6 +32,26 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
+  const nextErrors: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = issue.path[0];
+    if (typeof key === "string" && !nextErrors[key]) {
+      nextErrors[key] = issue.message;
+    }
+  }
+  return nextErrors;
+}
+
+function ApiKeysSkeleton() {
+  return (
+    <div className="space-y-4 py-4">
+      <Skeleton className="h-32 rounded-2xl" />
+      <Skeleton className="h-72 rounded-2xl" />
+    </div>
+  );
+}
+
 export default function ApiKeysPage() {
   const queryClient = useQueryClient();
   const { context, isPending } = useApiContext();
@@ -38,6 +60,7 @@ export default function ApiKeysPage() {
   const [allowedIps, setAllowedIps] = useState("");
   const [allowedOrigins, setAllowedOrigins] = useState("");
   const [rawKey, setRawKey] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const keysQuery = useQuery({
     queryKey: ["api-keys", context?.organizationId],
@@ -77,6 +100,7 @@ export default function ApiKeysPage() {
       setName("");
       setAllowedIps("");
       setAllowedOrigins("");
+      setFieldErrors({});
       await queryClient.invalidateQueries({ queryKey: ["api-keys", context?.organizationId] });
     },
     onError: (error) => {
@@ -102,10 +126,19 @@ export default function ApiKeysPage() {
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (name.trim().length < 3) {
-      toast.error("Name must be at least 3 characters");
+
+    const parsed = apiKeyFormSchema.safeParse({
+      name,
+      allowedIps,
+      allowedOrigins,
+    });
+
+    if (!parsed.success) {
+      setFieldErrors(getFieldErrors(parsed.error));
       return;
     }
+
+    setFieldErrors({});
     createMutation.mutate();
   };
 
@@ -117,8 +150,8 @@ export default function ApiKeysPage() {
     toast.success("API key copied");
   };
 
-  if (isPending) {
-    return <p className="text-sm text-muted-foreground">Loading workspace context...</p>;
+  if (isPending || keysQuery.isLoading) {
+    return <ApiKeysSkeleton />;
   }
 
   if (!context) {
@@ -135,66 +168,91 @@ export default function ApiKeysPage() {
     <div className="space-y-4 py-4">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-base">API Keys</CardTitle>
+          <div>
+            <CardTitle className="text-base">API Keys</CardTitle>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Manage third-party access for the external demo flow. Keys are shown once and can be revoked safely.
+            </p>
+          </div>
           <Button onClick={() => setIsDialogOpen(true)}>
             <KeyRound className="mr-1 size-4" />
             Create key
           </Button>
         </CardHeader>
         <CardContent>
-          {keysQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading API keys...</p>
-          ) : keysQuery.isError ? (
-            <p className="text-sm text-destructive">{getApiErrorMessage(keysQuery.error)}</p>
+          {keysQuery.isError ? (
+            <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+              {getApiErrorMessage(keysQuery.error)}
+            </div>
+          ) : (keysQuery.data ?? []).length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border/70 bg-muted/20 p-8 text-center">
+              <ShieldAlert className="mx-auto size-9 text-muted-foreground" />
+              <h3 className="mt-3 text-base font-medium">No API keys yet</h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Create one key so the external API flow can be demonstrated with a real integration credential.
+              </p>
+              <Button className="mt-4" onClick={() => setIsDialogOpen(true)}>
+                <KeyRound className="mr-2 size-4" />
+                Create API key
+              </Button>
+            </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Prefix</TableHead>
+                  <TableHead>Restrictions</TableHead>
                   <TableHead>Last used</TableHead>
                   <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(keysQuery.data ?? []).length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="h-20 text-center text-muted-foreground">
-                      No API keys.
+                {(keysQuery.data ?? []).map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="font-medium">{item.name}</TableCell>
+                    <TableCell>{item.keyPrefix}...</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {item.allowedIps || item.allowedOrigins
+                        ? [item.allowedIps ? `IPs: ${item.allowedIps}` : null, item.allowedOrigins ? `Origins: ${item.allowedOrigins}` : null]
+                            .filter(Boolean)
+                            .join(" | ")
+                        : "No IP/origin restrictions"}
+                    </TableCell>
+                    <TableCell>{item.lastUsedAt ? new Date(item.lastUsedAt).toLocaleString() : "-"}</TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => revokeMutation.mutate(item.id)}
+                        disabled={revokeMutation.isPending}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
                     </TableCell>
                   </TableRow>
-                ) : (
-                  (keysQuery.data ?? []).map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium">{item.name}</TableCell>
-                      <TableCell>{item.keyPrefix}...</TableCell>
-                      <TableCell>{item.lastUsedAt ? new Date(item.lastUsedAt).toLocaleString() : "-"}</TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => revokeMutation.mutate(item.id)}
-                          disabled={revokeMutation.isPending}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
+                ))}
               </TableBody>
             </Table>
           )}
         </CardContent>
       </Card>
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog
+        open={isDialogOpen}
+        onOpenChange={(open) => {
+          setIsDialogOpen(open);
+          if (!open) {
+            setFieldErrors({});
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Create API key</DialogTitle>
             <DialogDescription>
-              Raw key is shown once after creation. Save it immediately.
+              Raw key is shown once after creation. Restrict by IP and origin if you want a more realistic integration demo.
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-3" onSubmit={onSubmit}>
@@ -206,6 +264,7 @@ export default function ApiKeysPage() {
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Partner integration key"
               />
+              {fieldErrors.name ? <p className="text-xs text-destructive">{fieldErrors.name}</p> : null}
             </div>
             <div className="space-y-2">
               <Label htmlFor="api-key-ips">Allowed IPs (comma separated)</Label>
@@ -215,6 +274,7 @@ export default function ApiKeysPage() {
                 onChange={(event) => setAllowedIps(event.target.value)}
                 placeholder="127.0.0.1, 10.0.0.5"
               />
+              {fieldErrors.allowedIps ? <p className="text-xs text-destructive">{fieldErrors.allowedIps}</p> : null}
             </div>
             <div className="space-y-2">
               <Label htmlFor="api-key-origins">Allowed origins (comma separated)</Label>
@@ -224,9 +284,13 @@ export default function ApiKeysPage() {
                 onChange={(event) => setAllowedOrigins(event.target.value)}
                 placeholder="https://shop.example.com"
               />
+              {fieldErrors.allowedOrigins ? <p className="text-xs text-destructive">{fieldErrors.allowedOrigins}</p> : null}
             </div>
 
             <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+                Cancel
+              </Button>
               <Button type="submit" disabled={createMutation.isPending}>
                 {createMutation.isPending ? "Creating..." : "Create"}
               </Button>

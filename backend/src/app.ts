@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import { env } from "./config/env";
 import { authHandler } from "./controllers/auth.controller";
 import { externalApiAuthMiddleware } from "./middlewares/external-api-auth.middleware";
 import { externalRateLimitMiddleware } from "./middlewares/external-rate-limit.middleware";
@@ -17,11 +18,7 @@ app.use(requestIdMiddleware);
 app.use(requestLoggerMiddleware);
 app.use(
   cors({
-    origin: [
-      "http://localhost:5173",
-      "http://localhost:5174",
-      "http://localhost:5175",
-    ],
+    origin: env.corsOrigins,
     credentials: true,
     allowedHeaders: [
       "Content-Type",

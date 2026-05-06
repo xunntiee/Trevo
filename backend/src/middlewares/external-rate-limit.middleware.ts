@@ -1,8 +1,9 @@
 import type { RequestHandler } from "express";
+import { env } from "../config/env";
 import { HttpError } from "../lib/http-error";
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT_MAX = Number.parseInt(process.env.EXTERNAL_API_RATE_LIMIT ?? "120", 10);
+const RATE_LIMIT_MAX = env.EXTERNAL_API_RATE_LIMIT;
 
 type WindowCounter = {
   windowStart: number;

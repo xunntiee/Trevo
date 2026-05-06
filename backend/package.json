@@ -6,8 +6,14 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
+    "db:generate": "drizzle-kit generate",
+    "db:push": "drizzle-kit push",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
+    "demo:seed": "npm run build && node dist/scripts/seed-demo.js",
+    "demo:reset": "npm run build && node dist/scripts/reset-demo.js",
     "test": "npm run test:integration",
-    "test:integration": "tsx src/tests/integration.test.ts"
+    "test:integration": "npm run build && node dist/tests/integration.test.js"
   },
   "keywords": [],
   "author": "",

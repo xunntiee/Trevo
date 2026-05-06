@@ -1,17 +1,60 @@
-version: "3.8"
-
 services:
   postgres:
     image: postgres:15-alpine
     container_name: trevo-db
     environment:
       POSTGRES_USER: trevo
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
       POSTGRES_DB: trevo_db
     ports:
       - "5433:5432"
     volumes:
       - trevo-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trevo -d trevo_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+    container_name: trevo-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://trevo:${DB_PASSWORD:-postgres}@postgres:5432/trevo_db
+      PORT: 4000
+      APP_BASE_URL: http://localhost:4000
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      TRUSTED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      PUBLIC_PAYMENT_SECRET: trevo-public-payment-secret
+      EXTERNAL_API_RATE_LIMIT: 120
+    ports:
+      - "4000:4000"
+    command: sh -c "npm run db:migrate && npm run start"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/ping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:4000
+    container_name: trevo-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5173:5173"
     restart: unless-stopped
 
 volumes:

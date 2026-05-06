@@ -23,11 +23,7 @@ async function main() {
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
   try {
-    const ownerMembership = await db.query.member.findFirst({
-      where: eq(member.role, "owner"),
-      columns: { id: true, organizationId: true, userId: true },
-    });
-    assert(ownerMembership, "No owner membership found in database");
+    const ownerMembership = await ensureOwnerMembership();
 
     const org = await db.query.organization.findFirst({
       where: eq(organization.id, ownerMembership.organizationId),
@@ -352,6 +348,55 @@ async function main() {
     server.close();
     await closeDb();
   }
+}
+
+async function ensureOwnerMembership() {
+  const existing = await db.query.member.findFirst({
+    where: eq(member.role, "owner"),
+    columns: { id: true, organizationId: true, userId: true },
+  });
+
+  if (existing) {
+    return existing;
+  }
+
+  const userId = `it-owner-${randomUUID()}`;
+  const organizationId = `it-org-${randomUUID()}`;
+  const memberId = `it-owner-row-${randomUUID()}`;
+  const now = new Date();
+
+  await db.insert(user).values({
+    id: userId,
+    name: "Integration Owner",
+    email: `${userId}@example.com`,
+    emailVerified: true,
+    image: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  await db.insert(organization).values({
+    id: organizationId,
+    name: "Integration Test Org",
+    slug: null,
+    logo: null,
+    createdAt: now,
+    metadata: null,
+  });
+
+  await db.insert(member).values({
+    id: memberId,
+    organizationId,
+    userId,
+    role: "owner",
+    createdAt: now,
+  });
+
+  return {
+    id: memberId,
+    organizationId,
+    userId,
+  };
 }
 
 async function ensureMemberUser(organizationId: string) {

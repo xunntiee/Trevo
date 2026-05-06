@@ -1,6 +1,6 @@
-﻿import { useDeferredValue, useEffect, useState, type FormEvent } from "react";
+import { useDeferredValue, useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Edit3, Eye, Plus, Search, Trash2 } from "lucide-react";
+import { ContactRound, Edit3, Eye, Plus, Search, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useApiContext } from "@/hooks/use-api-context";
@@ -12,6 +12,7 @@ import {
   type Customer,
   updateCustomer,
 } from "@/lib/api-client";
+import { customerFormSchema } from "@/lib/form-schemas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -31,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -40,6 +42,26 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+function CustomersSkeleton() {
+  return (
+    <div className="space-y-4 py-4">
+      <Skeleton className="h-40 rounded-2xl" />
+      <Skeleton className="h-72 rounded-2xl" />
+    </div>
+  );
+}
+
+function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
+  const nextErrors: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = issue.path[0];
+    if (typeof key === "string" && !nextErrors[key]) {
+      nextErrors[key] = issue.message;
+    }
+  }
+  return nextErrors;
+}
+
 export default function CustomersPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -48,6 +70,7 @@ export default function CustomersPage() {
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [deletingCustomer, setDeletingCustomer] = useState<Customer | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -95,6 +118,7 @@ export default function CustomersPage() {
     onSuccess: async () => {
       toast.success("Customer created");
       setIsDialogOpen(false);
+      setFieldErrors({});
       await queryClient.invalidateQueries({ queryKey: ["customers", context?.organizationId] });
     },
     onError: (error) => {
@@ -118,6 +142,7 @@ export default function CustomersPage() {
     onSuccess: async () => {
       toast.success("Customer updated");
       setIsDialogOpen(false);
+      setFieldErrors({});
       await queryClient.invalidateQueries({ queryKey: ["customers", context?.organizationId] });
     },
     onError: (error) => {
@@ -148,6 +173,7 @@ export default function CustomersPage() {
     setEmail("");
     setAddress("");
     setNotes("");
+    setFieldErrors({});
   };
 
   const openCreateDialog = () => {
@@ -163,16 +189,27 @@ export default function CustomersPage() {
     setEmail(customer.email ?? "");
     setAddress(customer.address ?? "");
     setNotes(customer.notes ?? "");
+    setFieldErrors({});
     setIsDialogOpen(true);
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (name.trim().length < 2) {
-      toast.error("Name must be at least 2 characters");
+    const parsed = customerFormSchema.safeParse({
+      name,
+      phone,
+      email,
+      address,
+      notes,
+    });
+
+    if (!parsed.success) {
+      setFieldErrors(getFieldErrors(parsed.error));
       return;
     }
+
+    setFieldErrors({});
 
     if (editingCustomer) {
       updateMutation.mutate();
@@ -182,8 +219,8 @@ export default function CustomersPage() {
     createMutation.mutate();
   };
 
-  if (isPending) {
-    return <p className="text-sm text-muted-foreground">Loading workspace context...</p>;
+  if (isPending || customersQuery.isLoading) {
+    return <CustomersSkeleton />;
   }
 
   if (!context) {
@@ -203,7 +240,7 @@ export default function CustomersPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <CardTitle className="text-base">Khach hang</CardTitle>
-              <p className="text-sm text-muted-foreground">Quan ly va theo doi thong tin khach</p>
+              <p className="text-sm text-muted-foreground">Quan ly va theo doi thong tin khach, sau do dieu huong sang chi tiet don hang khi can.</p>
             </div>
             <Button onClick={openCreateDialog}>
               <Plus className="mr-1 size-4" />
@@ -223,10 +260,22 @@ export default function CustomersPage() {
         </CardHeader>
 
         <CardContent className="space-y-3">
-          {customersQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading customers...</p>
-          ) : customersQuery.isError ? (
-            <p className="text-sm text-destructive">{getApiErrorMessage(customersQuery.error)}</p>
+          {customersQuery.isError ? (
+            <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+              {getApiErrorMessage(customersQuery.error)}
+            </div>
+          ) : (customersQuery.data?.data ?? []).length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border/70 bg-muted/20 p-8 text-center">
+              <ContactRound className="mx-auto size-9 text-muted-foreground" />
+              <h3 className="mt-3 text-base font-medium">No customers yet</h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Create the first customer so order ownership and CRM history look complete in the demo.
+              </p>
+              <Button className="mt-4" onClick={openCreateDialog}>
+                <Plus className="mr-2 size-4" />
+                Create customer
+              </Button>
+            </div>
           ) : (
             <>
               <Table>
@@ -240,51 +289,43 @@ export default function CustomersPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(customersQuery.data?.data ?? []).length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={5} className="h-20 text-center text-muted-foreground">
-                        No customers yet.
+                  {(customersQuery.data?.data ?? []).map((customer) => (
+                    <TableRow key={customer.id}>
+                      <TableCell className="font-medium">{customer.name}</TableCell>
+                      <TableCell>{customer.phone ?? "-"}</TableCell>
+                      <TableCell>{customer.email ?? "-"}</TableCell>
+                      <TableCell>{customer.address ?? "-"}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Chi tiet"
+                            onClick={() => navigate(`/customers/${customer.id}`)}
+                          >
+                            <Eye className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Sua"
+                            onClick={() => openEditDialog(customer)}
+                          >
+                            <Edit3 className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:text-destructive"
+                            title="Xoa"
+                            onClick={() => setDeletingCustomer(customer)}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
-                  ) : (
-                    (customersQuery.data?.data ?? []).map((customer) => (
-                      <TableRow key={customer.id}>
-                        <TableCell className="font-medium">{customer.name}</TableCell>
-                        <TableCell>{customer.phone ?? "-"}</TableCell>
-                        <TableCell>{customer.email ?? "-"}</TableCell>
-                        <TableCell>{customer.address ?? "-"}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title="Chi tiet"
-                              onClick={() => navigate(`/customers/${customer.id}`)}
-                            >
-                              <Eye className="size-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title="Sua"
-                              onClick={() => openEditDialog(customer)}
-                            >
-                              <Edit3 className="size-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="text-destructive hover:text-destructive"
-                              title="Xoa"
-                              onClick={() => setDeletingCustomer(customer)}
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
+                  ))}
                 </TableBody>
               </Table>
 
@@ -342,12 +383,20 @@ export default function CustomersPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <Dialog
+        open={isDialogOpen}
+        onOpenChange={(open) => {
+          setIsDialogOpen(open);
+          if (!open) {
+            setFieldErrors({});
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{editingCustomer ? "Edit customer" : "Create customer"}</DialogTitle>
             <DialogDescription>
-              Fill in customer contact info for order and CRM management.
+              Keep contact information clean so order history, ownership, and public-facing delivery data stay reliable.
             </DialogDescription>
           </DialogHeader>
 
@@ -360,6 +409,7 @@ export default function CustomersPage() {
                 onChange={(event) => setName(event.target.value)}
                 required
               />
+              {fieldErrors.name ? <p className="text-xs text-destructive">{fieldErrors.name}</p> : null}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
@@ -369,6 +419,7 @@ export default function CustomersPage() {
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                 />
+                {fieldErrors.phone ? <p className="text-xs text-destructive">{fieldErrors.phone}</p> : null}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="customer-email">Email</Label>
@@ -377,6 +428,7 @@ export default function CustomersPage() {
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                 />
+                {fieldErrors.email ? <p className="text-xs text-destructive">{fieldErrors.email}</p> : null}
               </div>
             </div>
             <div className="space-y-2">
@@ -397,6 +449,9 @@ export default function CustomersPage() {
             </div>
 
             <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
+                Cancel
+              </Button>
               <Button
                 type="submit"
                 disabled={createMutation.isPending || updateMutation.isPending}
@@ -413,7 +468,7 @@ export default function CustomersPage() {
           <DialogHeader>
             <DialogTitle>Delete customer</DialogTitle>
             <DialogDescription>
-              Confirm delete customer "{deletingCustomer?.name}".
+              Confirm delete customer "{deletingCustomer?.name}". This preserves past order records but removes the customer from active CRM lists.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

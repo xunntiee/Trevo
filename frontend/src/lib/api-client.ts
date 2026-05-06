@@ -151,6 +151,8 @@ export type WorkspaceMember = {
   name: string;
   email: string;
   role: string;
+  assignedOrderCount?: number;
+  assignedCustomerCount?: number;
 };
 
 export type PublicStoreProducts = {
@@ -249,6 +251,39 @@ export type OrderRecord = {
     phone: string | null;
     email: string | null;
   } | null;
+};
+
+export type OrderDetail = OrderRecord & {
+  customer?: {
+    id: string;
+    name: string;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    notes: string | null;
+  } | null;
+  assignedMember?: {
+    memberId: string;
+    userId: string;
+    name: string;
+    email: string;
+    role: string;
+  } | null;
+  organization?: {
+    id: string;
+    name: string;
+    slug: string | null;
+    logo: string | null;
+  } | null;
+  timeline: Array<{
+    id: string;
+    action: string;
+    beforeData: string | null;
+    afterData: string | null;
+    createdAt: string;
+    actorUserId: string | null;
+    actorName: string | null;
+  }>;
 };
 
 type PaginatedResponse<T> = {
@@ -700,6 +735,14 @@ export async function createOrder(
     "/orders",
     payload,
     withContext(context)
+  );
+  return response.data.data;
+}
+
+export async function getOrderDetail(context: ApiContext, orderId: string) {
+  const response = await api.get<ApiEnvelope<OrderDetail>>(
+    `/orders/${orderId}`,
+    withContext(context),
   );
   return response.data.data;
 }

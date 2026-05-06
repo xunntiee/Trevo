@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Minus, Plus, Search } from "lucide-react";
+import { Minus, PackageSearch, Plus, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useApiContext } from "@/hooks/use-api-context";
@@ -12,6 +12,8 @@ import {
   listWorkspaceMembers,
   type Product,
 } from "@/lib/api-client";
+import { posOrderFormSchema } from "@/lib/form-schemas";
+import { formatCurrency } from "@/lib/order-ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -32,20 +35,35 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 type PosLine = {
   productId: string;
   productName: string;
   unitPrice: number;
   quantity: number;
 };
+
+function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
+  const nextErrors: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = issue.path[0];
+    if (typeof key === "string" && !nextErrors[key]) {
+      nextErrors[key] = issue.message;
+    }
+  }
+  return nextErrors;
+}
+
+function PosSkeleton() {
+  return (
+    <div className="space-y-4 py-4">
+      <Skeleton className="h-20 rounded-2xl" />
+      <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
+        <Skeleton className="h-[640px] rounded-2xl" />
+        <Skeleton className="h-[640px] rounded-2xl" />
+      </div>
+    </div>
+  );
+}
 
 export default function OrderCreatePosPage() {
   const navigate = useNavigate();
@@ -65,6 +83,7 @@ export default function OrderCreatePosPage() {
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState("");
   const [expectedDeliveryTime, setExpectedDeliveryTime] = useState("");
   const [lines, setLines] = useState<PosLine[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const productsQuery = useQuery({
     queryKey: ["pos-products", context?.organizationId, search],
@@ -115,15 +134,6 @@ export default function OrderCreatePosPage() {
       if (!context) {
         throw new Error("Missing workspace context");
       }
-      if (lines.length === 0) {
-        throw new Error("Order needs at least one product");
-      }
-      if (customerId === "guest" && recipientName.trim().length < 2) {
-        throw new Error("Guest order needs recipient name");
-      }
-      if (customerId === "guest" && recipientPhone.trim().length < 5) {
-        throw new Error("Guest order needs recipient phone");
-      }
 
       const expectedDeliveryAt =
         expectedDeliveryDate && expectedDeliveryTime
@@ -149,9 +159,9 @@ export default function OrderCreatePosPage() {
         })),
       });
     },
-    onSuccess: () => {
-      toast.success("Tao don hang thanh cong");
-      navigate("/orders");
+    onSuccess: (created) => {
+      toast.success(`Created ${created.orderNumber}`);
+      navigate(`/orders/${created.id}`);
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error));
@@ -200,8 +210,34 @@ export default function OrderCreatePosPage() {
     );
   };
 
-  if (isPending) {
-    return <p className="text-sm text-muted-foreground">Loading workspace context...</p>;
+  const submitOrder = () => {
+    const parsed = posOrderFormSchema.safeParse({
+      customerId,
+      assignedMemberId,
+      paymentMethod,
+      paymentStatus,
+      discountAmount,
+      shippingFee,
+      notes,
+      recipientName,
+      recipientPhone,
+      recipientAddress,
+      expectedDeliveryDate,
+      expectedDeliveryTime,
+      items: lines,
+    });
+
+    if (!parsed.success) {
+      setFieldErrors(getFieldErrors(parsed.error));
+      return;
+    }
+
+    setFieldErrors({});
+    createMutation.mutate();
+  };
+
+  if (isPending || productsQuery.isLoading || customersQuery.isLoading || membersQuery.isLoading) {
+    return <PosSkeleton />;
   }
 
   if (!context) {
@@ -220,7 +256,7 @@ export default function OrderCreatePosPage() {
         <div>
           <h2 className="text-xl font-semibold">Tao don hang moi</h2>
           <p className="text-sm text-muted-foreground">
-            POS order flow cho khach hang va giao nhan noi bo
+            POS order flow cho khach hang va giao nhan noi bo, san sang cho demo thao tac thuc te.
           </p>
         </div>
         <div className="flex gap-2">
@@ -229,12 +265,18 @@ export default function OrderCreatePosPage() {
           </Button>
           <Button
             disabled={createMutation.isPending || lines.length === 0}
-            onClick={() => createMutation.mutate()}
+            onClick={submitOrder}
           >
             {createMutation.isPending ? "Dang tao..." : "Hoan tat don hang"}
           </Button>
         </div>
       </div>
+
+      {fieldErrors.items ? (
+        <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+          {fieldErrors.items}
+        </div>
+      ) : null}
 
       <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
         <Card>
@@ -251,12 +293,18 @@ export default function OrderCreatePosPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
-            {productsQuery.isLoading ? (
-              <p className="text-sm text-muted-foreground">Loading products...</p>
-            ) : productsQuery.isError ? (
-              <p className="text-sm text-destructive">
+            {productsQuery.isError ? (
+              <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
                 {getApiErrorMessage(productsQuery.error)}
-              </p>
+              </div>
+            ) : (productsQuery.data ?? []).length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border/70 bg-muted/20 p-8 text-center">
+                <PackageSearch className="mx-auto size-9 text-muted-foreground" />
+                <h3 className="mt-3 text-base font-medium">No products matched</h3>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Adjust the search term or create more products before running the POS demo.
+                </p>
+              </div>
             ) : (
               <div className="grid gap-2 md:grid-cols-2">
                 {(productsQuery.data ?? []).map((product) => (
@@ -266,9 +314,16 @@ export default function OrderCreatePosPage() {
                     onClick={() => addProduct(product)}
                     className="rounded-lg border border-border p-3 text-left transition hover:border-primary/40"
                   >
-                    <p className="font-medium">{product.name}</p>
-                    <p className="text-sm text-muted-foreground">{product.sku || "No SKU"}</p>
-                    <p className="mt-2 text-sm">{formatCurrency(product.salePrice)}</p>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-medium">{product.name}</p>
+                        <p className="text-sm text-muted-foreground">{product.sku || "No SKU"}</p>
+                      </div>
+                      <span className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
+                        Ton {product.currentStock}
+                      </span>
+                    </div>
+                    <p className="mt-3 text-sm font-medium">{formatCurrency(product.salePrice)}</p>
                   </button>
                 ))}
               </div>
@@ -287,16 +342,14 @@ export default function OrderCreatePosPage() {
                 {lines.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={4} className="h-20 text-center text-muted-foreground">
-                      Chua co san pham nao
+                      Chua co san pham nao trong don hang.
                     </TableCell>
                   </TableRow>
                 ) : (
                   lines.map((line) => (
                     <TableRow key={line.productId}>
                       <TableCell className="font-medium">{line.productName}</TableCell>
-                      <TableCell className="text-right">
-                        {formatCurrency(line.unitPrice)}
-                      </TableCell>
+                      <TableCell className="text-right">{formatCurrency(line.unitPrice)}</TableCell>
                       <TableCell>
                         <div className="flex items-center justify-center gap-1">
                           <Button
@@ -377,6 +430,7 @@ export default function OrderCreatePosPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                {fieldErrors.assignedMemberId ? <p className="text-xs text-destructive">{fieldErrors.assignedMemberId}</p> : null}
               </div>
             </CardContent>
           </Card>
@@ -394,6 +448,7 @@ export default function OrderCreatePosPage() {
                   onChange={(event) => setRecipientName(event.target.value)}
                   placeholder="Nhap ten nguoi nhan"
                 />
+                {fieldErrors.recipientName ? <p className="text-xs text-destructive">{fieldErrors.recipientName}</p> : null}
               </div>
 
               <div className="space-y-2">
@@ -404,6 +459,7 @@ export default function OrderCreatePosPage() {
                   onChange={(event) => setRecipientPhone(event.target.value)}
                   placeholder="Nhap so dien thoai"
                 />
+                {fieldErrors.recipientPhone ? <p className="text-xs text-destructive">{fieldErrors.recipientPhone}</p> : null}
               </div>
 
               <div className="space-y-2">
@@ -436,6 +492,7 @@ export default function OrderCreatePosPage() {
                   />
                 </div>
               </div>
+              {fieldErrors.expectedDeliveryDate ? <p className="text-xs text-destructive">{fieldErrors.expectedDeliveryDate}</p> : null}
             </CardContent>
           </Card>
 

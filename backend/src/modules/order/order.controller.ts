@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { sendSuccess } from "../../lib/api-response";
 import {
   createOrderService,
+  getOrderByIdService,
   listOrdersService,
   updateOrderStatusService,
 } from "./order.service";
@@ -57,6 +58,15 @@ export const createOrderController: RequestHandler = async (req, res) => {
   });
 
   sendSuccess(res, result, { statusCode: 201 });
+};
+
+export const getOrderByIdController: RequestHandler = async (req, res) => {
+  const data = await getOrderByIdService(
+    req.organizationId!,
+    req.userId,
+    req.params.id
+  );
+  sendSuccess(res, data);
 };
 
 export const updateOrderStatusController: RequestHandler = async (req, res) => {

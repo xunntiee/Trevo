@@ -9,6 +9,7 @@ import {
   organization,
   products,
 } from "../../db/schema";
+import { env } from "../../config/env";
 import { HttpError } from "../../lib/http-error";
 
 type PublicOrderItemInput = {
@@ -42,7 +43,7 @@ function generatePublicOrderNumber() {
 }
 
 function getPaymentSecret() {
-  return process.env.PUBLIC_PAYMENT_SECRET ?? "trevo-public-payment-secret";
+  return env.PUBLIC_PAYMENT_SECRET;
 }
 
 function toBase64Url(value: string) {

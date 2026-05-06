@@ -1,10 +1,11 @@
 import { createAuthClient } from "better-auth/react";
 import { organizationClient } from "better-auth/client/plugins";
 
+const authBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000";
+
 export const authClient = createAuthClient({
-  baseURL: "http://localhost:4000", // Backend URL
+  baseURL: authBaseUrl,
   fetchOptions: {
-    // Ensure cookies are sent on cross-origin requests
     credentials: "include",
   },
   plugins: [organizationClient()],

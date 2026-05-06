@@ -26,9 +26,11 @@ const pageTitles: Record<string, string> = {
   "/stocks": "Kho",
   "/orders": "Don Hang",
   "/orders/new": "Tao Don Hang",
+  "/orders/:orderId": "Chi Tiet Don Hang",
   "/customers": "Khach Hang",
   "/cashflow": "Cashflow",
   "/settings": "He Thong",
+  "/settings/workspace": "Workspace Members",
 };
 
 export default function DashboardLayout() {

@@ -4,9 +4,12 @@
   "scripts": {
     "dev:backend": "npm run dev --prefix backend",
     "dev:frontend": "npm run dev --prefix frontend",
-    "db:studio": "npx drizzle-kit studio --prefix backend",
-    "db:push": "npx drizzle-kit push --prefix backend",
-    "db:generate": "npx drizzle-kit generate --prefix backend",
+    "db:studio": "npm run db:studio --prefix backend",
+    "db:push": "npm run db:push --prefix backend",
+    "db:generate": "npm run db:generate --prefix backend",
+    "db:migrate": "npm run db:migrate --prefix backend",
+    "demo:seed": "npm run demo:seed --prefix backend",
+    "demo:reset": "npm run demo:reset --prefix backend",
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\""
   },
   "devDependencies": {

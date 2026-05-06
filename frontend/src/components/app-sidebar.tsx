@@ -10,6 +10,7 @@ import {
   PlusCircle,
   ReceiptText,
   ScanLine,
+  ShieldCheck,
   Wallet,
 } from "lucide-react";
 import { NavMain, type NavHub, type NavLeafItem } from "@/components/nav-main";
@@ -52,7 +53,10 @@ const hubs: NavHub[] = [
   {
     title: "He thong",
     icon: KeyRound,
-    children: [{ title: "API Keys", url: "/settings/api-keys", icon: KeyRound }],
+    children: [
+      { title: "Workspace", url: "/settings/workspace", icon: ShieldCheck },
+      { title: "API Keys", url: "/settings/api-keys", icon: KeyRound },
+    ],
   },
 ];
 

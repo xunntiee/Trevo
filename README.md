@@ -1,63 +1,166 @@
-# Trevo - Hệ thống Mini ERP Bán Lẻ
+# Trevo
 
-**Trevo** là một giải pháp quản lý bán lẻ, kho hàng và dòng tiền (Mini ERP) được xây dựng theo kiến trúc hiện đại, dành riêng cho các cửa hàng nhỏ và chuỗi bán lẻ tại Việt Nam.
+Trevo is a serious-demo mini ERP built with React, Express, Drizzle ORM, and PostgreSQL. The project is inspired by Ritel, but intentionally scoped down to the flows that matter most for a credible retail operations demo.
 
-Hệ thống được thiết kế theo mô hình **Đa cửa hàng (Multi-tenancy)**: Mỗi tài khoản người dùng có thể tạo và quản lý nhiều cửa hàng (Workspace/Organization) khác nhau với dữ liệu được cách ly hoàn toàn.
+## Current Scope
 
-## 🚀 Công Nghệ Cốt Lõi (Tech Stack)
+Trevo currently covers:
+- Auth and organization context
+- Owner/member RBAC with own/all scope
+- Categories and products
+- Stock transactions with denormalized `products.currentStock`
+- Customers and assignments
+- Internal orders and POS order creation
+- Cashflow summary, incomes, and expenses
+- Public order flow by organization slug
+- API key management and external API access
+- Audit logging for critical mutations
+- Serious-demo utilities: seed/reset scripts, order detail page, print invoice view, workspace member visibility
 
-- **Frontend:** React + Vite, \`shadcn/ui\` (Tailwind CSS), React Router v6, TanStack Query.
-- **Backend:** Node.js + Express, TypeScript.
-- **Xác thực mạng (Auth):** Better Auth (tích hợp chuẩn session và plugin Organization).
-- **Database:** PostgreSQL (Docker).
-- **ORM:** Drizzle ORM.
+## Tech Stack
 
----
+### Frontend
+- React 19
+- Vite
+- TypeScript
+- TanStack Query
+- React Router
+- shadcn/ui + Radix UI
+- Tailwind CSS v4
+- Zod
+- Sonner
+- Recharts
 
-## 💻 Hướng Dẫn Khởi Chạy (Local Development)
+### Backend
+- Node.js
+- Express
+- TypeScript
+- Drizzle ORM
+- PostgreSQL
+- Better Auth
+- Zod
 
-Dự án bao gồm 3 thành phần chính: Cơ sở dữ liệu, Backend (API) và Frontend (UI). Bạn cần mở 3 Terminal riêng biệt để chạy chúng.
+## Quick Start
 
-### 1. Khởi động Cơ sở dữ liệu (PostgreSQL)
+### Option A: Local development
 
-Đảm bảo bạn đã cài đặt Docker trên máy tính. Trong thư mục gốc của dự án (\`D:\\Trevo\`), chạy lệnh sau để bật Database:
-\`\`\`bash
-docker-compose up -d
-\`\`\`
-_(Database sẽ chạy ngầm ở cổng \`5433\` với username: \`postgres\`, password: \`postgres\`)_
-
-### 2. Khởi chạy Backend (Server)
-
-Chạy Terminal thứ 2 (Vẫn đứng ở thư mục gốc `D:\Trevo`):
+1. Install dependencies:
 
 ```bash
+npm install
+npm install --prefix backend
+npm install --prefix frontend
+```
+
+2. Copy environment files:
+
+```bash
+copy .env.example .env
+copy backend\.env.example backend\.env
+copy frontend\.env.example frontend\.env
+```
+
+3. Start PostgreSQL:
+
+```bash
+docker compose up -d postgres
+```
+
+4. Apply migrations and seed demo data:
+
+```bash
+npm run db:migrate
+npm run demo:seed
+```
+
+5. Start backend and frontend:
+
+```bash
+npm run dev
+```
+
+### Option B: Full Docker demo stack
+
+```bash
+docker compose up --build -d
+```
+
+Then seed the demo data:
+
+```bash
+docker compose exec backend npm run demo:seed
+```
+
+If you are re-running after compose changes, do a clean restart first:
+
+```bash
+docker compose down
+docker compose up --build -d
+```
+
+## Demo Access
+
+- Frontend: `http://localhost:5173`
+- Backend API: `http://localhost:4000`
+- Public order page: `http://localhost:5173/trevo-demo/order`
+
+Accounts:
+- Owner: `owner.demo@trevo.local` / `TrevoDemo123!`
+- Member: `staff.demo@trevo.local` / `TrevoDemo123!`
+
+External API key:
+- `trv_demo_landing_primary_2026`
+
+## Useful Scripts
+
+From the repository root:
+
+```bash
+npm run dev
 npm run dev:backend
-```
-
-_(Backend sẽ khởi động và lắng nghe API ở `http://localhost:4000`)_
-
-### 3. Khởi chạy Frontend (Giao diện)
-
-Chạy Terminal thứ 3 (Vẫn đứng ở thư mục gốc `D:\Trevo`):
-
-```bash
 npm run dev:frontend
+npm run db:migrate
+npm run db:generate
+npm run db:push
+npm run db:studio
+npm run demo:seed
+npm run demo:reset
 ```
 
-_(Giao diện ứng dụng sẽ hiện ra ở `http://localhost:5173`)_
+## Recommended Demo Flows
 
----
+1. Owner flow
+- Log in as owner
+- Review categories, products, and stock
+- Open workspace member view
+- Review dashboard and cashflow
 
-## 🗄️ Drizzle Studio (Trình Quản Lý Database)
+2. Staff flow
+- Log in as member
+- Create an internal order from the POS page
+- Open the order detail page
+- Update payment/shipping status
+- Print invoice
 
-**Drizzle Studio** là một công cụ cực kỳ xịn (giống như phpMyAdmin hay DBeaver nhưng có giao diện đẹp hơn và nhẹ hơn) chạy ngay trên trình duyệt để bạn thoải mái xem, thêm, sửa, xóa dữ liệu trong PostgreSQL một cách trực quan.
+3. Public order flow
+- Open `/trevo-demo/order`
+- Place a public order
+- Initialize mock payment and track status
 
-**Cách mở Drizzle Studio:**
+4. External API flow
+- Call `GET /api/external/products`
+- Call `POST /api/external/orders` with the seeded API key
 
-1. Mở một Terminal mới (Đứng ở thư mục gốc `D:\Trevo`).
-2. Chạy lệnh:
-   ```bash
-   npm run db:studio
-   ```
-3. Khi terminal báo thành công, hãy mở link `https://local.drizzle.studio` trên trình duyệt của bạn (hoặc truy cập `http://localhost:4983`).
+## Documentation
 
+Project documentation lives in `docs/`:
+- `docs/current-state.md`
+- `docs/architecture.md`
+- `docs/codebase.md`
+- `docs/demo-setup.md`
+- `docs/roadmap.md`
+
+## Notes
+
+- Trevo is optimized for serious demo readiness, not heavy production infrastructure.
+- The remaining technical debt is documented in `docs/roadmap.md`.

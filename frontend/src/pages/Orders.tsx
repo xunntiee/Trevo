@@ -1,6 +1,6 @@
 ﻿import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Edit3, MoreHorizontal, Plus, Search } from "lucide-react";
+import { Copy, MoreHorizontal, Plus, Search } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useApiContext } from "@/hooks/use-api-context";
@@ -11,6 +11,12 @@ import {
   type OrderRecord,
   updateOrderStatus,
 } from "@/lib/api-client";
+import {
+  formatCurrency,
+  formatDateTime,
+  parseDeliveryInfo,
+  statusBadgeClass,
+} from "@/lib/order-ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,77 +52,26 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
-}
-
-function statusBadgeClass(status: string) {
-  if (status === "paid" || status === "completed" || status === "confirmed") {
-    return "border-emerald-500/40 text-emerald-600 bg-emerald-500/5";
-  }
-  if (status === "cancelled" || status === "failed" || status === "returned") {
-    return "border-red-500/40 text-red-600 bg-red-500/5";
-  }
-  if (status === "shipping") {
-    return "border-blue-500/40 text-blue-600 bg-blue-500/5";
-  }
-  return "border-amber-500/40 text-amber-600 bg-amber-500/5";
-}
-
 const statusOptions = ["all", "draft", "pending", "confirmed", "completed", "cancelled"] as const;
 const paymentOptions = ["all", "pending", "paid", "failed", "refunded"] as const;
 const shippingOptions = ["all", "pending", "shipping", "completed", "cancelled", "returned"] as const;
-
-function parseDeliveryInfo(order: OrderRecord) {
-  if (!order.deliveryInfo) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(order.deliveryInfo) as {
-      recipientName?: string | null;
-      recipientPhone?: string | null;
-      recipientAddress?: string | null;
-      expectedDeliveryAt?: string | null;
-      customerName?: string | null;
-      customerPhone?: string | null;
-      customerAddress?: string | null;
-    };
-  } catch {
-    return null;
-  }
-}
 
 function getOrderCustomerLabel(order: OrderRecord) {
   if (order.customer?.name) {
     return order.customer.name;
   }
 
-  const deliveryInfo = parseDeliveryInfo(order);
+  const deliveryInfo = parseDeliveryInfo(order.deliveryInfo);
   return deliveryInfo?.customerName || deliveryInfo?.recipientName || "Khach le";
 }
 
 function getExpectedDeliveryLabel(order: OrderRecord) {
-  const expectedDeliveryAt = parseDeliveryInfo(order)?.expectedDeliveryAt;
+  const expectedDeliveryAt = parseDeliveryInfo(order.deliveryInfo)?.expectedDeliveryAt;
   if (!expectedDeliveryAt) {
     return "-";
   }
 
-  return formatDate(expectedDeliveryAt);
+  return formatDateTime(expectedDeliveryAt);
 }
 
 export default function OrdersPage() {
@@ -409,7 +364,7 @@ export default function OrdersPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-right">{formatCurrency(order.total)}</TableCell>
-                        <TableCell>{formatDate(order.createdAt)}</TableCell>
+                        <TableCell>{formatDateTime(order.createdAt)}</TableCell>
                         <TableCell>{getExpectedDeliveryLabel(order)}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className={statusBadgeClass(order.paymentStatus)}>
@@ -438,10 +393,9 @@ export default function OrdersPage() {
                               type="button"
                               variant="outline"
                               size="sm"
-                              onClick={() => openEditDialog(order)}
+                              asChild
                             >
-                              <Edit3 className="mr-1 size-4" />
-                              Chi tiet
+                              <Link to={`/orders/${order.id}`}>Chi tiet</Link>
                             </Button>
 
                             <DropdownMenu>
@@ -459,6 +413,9 @@ export default function OrdersPage() {
                                 >
                                   <Copy className="size-4" />
                                   Sao chep ma don
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => openEditDialog(order)}>
+                                  Cap nhat trang thai
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                   disabled={!canCancelOrder(order) || cancelMutation.isPending}

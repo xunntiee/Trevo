@@ -4,6 +4,7 @@ import { asyncHandler } from "../../lib/async-handler";
 import { validateRequest } from "../../middlewares/validate-request.middleware";
 import {
   createOrderController,
+  getOrderByIdController,
   listOrdersController,
   updateOrderStatusController,
 } from "./order.controller";
@@ -21,6 +22,12 @@ orderRouter.get(
   authorize("order", "view"),
   validateRequest({ query: listOrdersQuerySchema }),
   asyncHandler(listOrdersController)
+);
+orderRouter.get(
+  "/:id",
+  authorize("order", "view"),
+  validateRequest({ params: orderIdParamsSchema }),
+  asyncHandler(getOrderByIdController)
 );
 orderRouter.post(
   "/",
