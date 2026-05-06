@@ -24,7 +24,6 @@ import { useApiContext } from "@/hooks/use-api-context";
 import {
   createStockTransaction,
   getApiErrorMessage,
-  getStockQuantities,
   listProducts,
   listStockTransactions,
 } from "@/lib/api-client";
@@ -44,17 +43,6 @@ export default function StockPage() {
         throw new Error("Missing workspace context");
       }
       return listProducts(context);
-    },
-    enabled: Boolean(context),
-  });
-
-  const quantitiesQuery = useQuery({
-    queryKey: ["stock-quantities", context?.organizationId],
-    queryFn: async () => {
-      if (!context) {
-        throw new Error("Missing workspace context");
-      }
-      return getStockQuantities(context);
     },
     enabled: Boolean(context),
   });
@@ -88,7 +76,7 @@ export default function StockPage() {
       setNotes("");
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ["stock-quantities", context?.organizationId],
+          queryKey: ["products", context?.organizationId],
         }),
         queryClient.invalidateQueries({
           queryKey: ["stock-transactions", context?.organizationId],
@@ -224,11 +212,11 @@ export default function StockPage() {
             <CardTitle>Current Quantities</CardTitle>
           </CardHeader>
           <CardContent>
-            {quantitiesQuery.isLoading ? (
+            {productsQuery.isLoading ? (
               <p className="text-sm text-muted-foreground">Loading quantities...</p>
-            ) : quantitiesQuery.isError ? (
+            ) : productsQuery.isError ? (
               <p className="text-sm text-destructive">
-                {getApiErrorMessage(quantitiesQuery.error)}
+                {getApiErrorMessage(productsQuery.error)}
               </p>
             ) : (
               <Table>
@@ -242,9 +230,7 @@ export default function StockPage() {
                   {(productsQuery.data ?? []).map((product) => (
                     <TableRow key={product.id}>
                       <TableCell>{product.name}</TableCell>
-                      <TableCell className="text-right">
-                        {quantitiesQuery.data?.quantities[product.id] ?? 0}
-                      </TableCell>
+                      <TableCell className="text-right">{product.currentStock}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

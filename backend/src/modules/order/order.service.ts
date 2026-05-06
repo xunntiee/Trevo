@@ -11,7 +11,12 @@ import {
   stockTransactions,
 } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
+import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
+import {
+  createStockTransactionsTx,
+  getCurrentStockByProductIds,
+} from "../stock/stock.shared";
 
 type OrderStatus = "draft" | "pending" | "confirmed" | "completed" | "cancelled";
 type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
@@ -98,37 +103,15 @@ function generateOrderNumber() {
   return `OD-${stamp}-${suffix}`;
 }
 
-async function getCurrentStockByProductIds(
+type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function createIncomeIfMissingTx(
+  tx: DbTransaction,
+  orderId: string,
   organizationId: string,
-  productIds: string[]
+  userId?: string
 ) {
-  if (!productIds.length) {
-    return new Map<string, number>();
-  }
-
-  const rows = await db
-    .select({
-      productId: stockTransactions.productId,
-      quantity: sql<number>`COALESCE(SUM(${stockTransactions.quantity}), 0)`,
-    })
-    .from(stockTransactions)
-    .where(
-      and(
-        eq(stockTransactions.organizationId, organizationId),
-        inArray(stockTransactions.productId, productIds)
-      )
-    )
-    .groupBy(stockTransactions.productId);
-
-  const map = new Map<string, number>();
-  for (const row of rows) {
-    map.set(row.productId, Number(row.quantity));
-  }
-  return map;
-}
-
-async function createIncomeIfMissing(orderId: string, organizationId: string, userId?: string) {
-  const existing = await db.query.incomes.findFirst({
+  const existing = await tx.query.incomes.findFirst({
     where: and(eq(incomes.referenceId, orderId), eq(incomes.categoryId, "orders")),
     columns: { id: true },
   });
@@ -137,7 +120,7 @@ async function createIncomeIfMissing(orderId: string, organizationId: string, us
     return;
   }
 
-  const order = await db.query.orders.findFirst({
+  const order = await tx.query.orders.findFirst({
     where: and(eq(orders.id, orderId), eq(orders.organizationId, organizationId)),
     columns: {
       id: true,
@@ -153,7 +136,7 @@ async function createIncomeIfMissing(orderId: string, organizationId: string, us
   }
 
   const orderDate = new Date(order.createdAt);
-  await db.insert(incomes).values({
+  await tx.insert(incomes).values({
     id: randomUUID(),
     organizationId,
     name: order.orderNumber,
@@ -525,11 +508,11 @@ export async function createOrderService(input: CreateOrderInput) {
         createdAt: now,
       }))
     );
-  });
 
-  if ((paymentStatus ?? "pending") === "paid") {
-    await createIncomeIfMissing(orderId, organizationId, access.userId);
-  }
+    if ((paymentStatus ?? "pending") === "paid") {
+      await createIncomeIfMissingTx(tx, orderId, organizationId, access.userId);
+    }
+  });
 
   const created = await db.query.orders.findFirst({
     where: and(eq(orders.id, orderId), eq(orders.organizationId, organizationId)),
@@ -612,7 +595,8 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
       const productIds = [...new Set(existingItems.map((item) => item.productId))];
       const stockByProductId = await getCurrentStockByProductIds(
         organizationId,
-        productIds
+        productIds,
+        tx
       );
 
       for (const item of existingItems) {
@@ -625,17 +609,17 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
         }
       }
 
-      await tx.insert(stockTransactions).values(
+      await createStockTransactionsTx(
+        tx,
         existingItems.map((item) => ({
-          id: randomUUID(),
           organizationId,
+          userId: access.userId,
           productId: item.productId,
-          type: "out",
-          quantity: -Math.abs(item.quantity),
+          type: "out" as const,
+          quantity: item.quantity,
           referenceType: "order",
           referenceId: existing.id,
           notes: `Shipping order ${existing.orderNumber}`,
-          createdBy: access.userId,
           createdAt: now,
         }))
       );
@@ -645,17 +629,17 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
       (shippingStatus === "cancelled" || shippingStatus === "returned") &&
       (existing.shippingStatus as ShippingStatus) === "shipping"
     ) {
-      await tx.insert(stockTransactions).values(
+      await createStockTransactionsTx(
+        tx,
         existingItems.map((item) => ({
-          id: randomUUID(),
           organizationId,
+          userId: access.userId,
           productId: item.productId,
-          type: "in",
-          quantity: Math.abs(item.quantity),
+          type: "in" as const,
+          quantity: item.quantity,
           referenceType: "order",
           referenceId: existing.id,
           notes: `Return/cancel order ${existing.orderNumber}`,
-          createdBy: access.userId,
           createdAt: now,
         }))
       );
@@ -671,11 +655,36 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
         updatedAt: now,
       })
       .where(and(eq(orders.id, existing.id), eq(orders.organizationId, organizationId)));
-  });
 
-  if (paymentStatus === "paid" && existing.paymentStatus !== "paid") {
-    await createIncomeIfMissing(existing.id, organizationId, access.userId);
-  }
+    if (paymentStatus === "paid" && existing.paymentStatus !== "paid") {
+      await createIncomeIfMissingTx(tx, existing.id, organizationId, access.userId);
+    }
+
+    if (
+      nextStatus !== existing.status ||
+      nextPaymentStatus !== existing.paymentStatus ||
+      nextShippingStatus !== existing.shippingStatus
+    ) {
+      await createAuditLogTx(tx, {
+        organizationId,
+        actorUserId: access.userId,
+        action: "order.status_changed",
+        entityType: "order",
+        entityId: existing.id,
+        beforeData: {
+          status: existing.status,
+          paymentStatus: existing.paymentStatus,
+          shippingStatus: existing.shippingStatus,
+        },
+        afterData: {
+          status: nextStatus,
+          paymentStatus: nextPaymentStatus,
+          shippingStatus: nextShippingStatus,
+        },
+        createdAt: now,
+      });
+    }
+  });
 
   const updated = await db.query.orders.findFirst({
     where: and(eq(orders.id, existing.id), eq(orders.organizationId, organizationId)),

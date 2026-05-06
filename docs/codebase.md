@@ -20,6 +20,7 @@ Trevo/
     src/
       App.tsx
       components/
+      features/
       hooks/
       layouts/
       lib/
@@ -33,7 +34,10 @@ Trevo/
 
 - `controllers/auth.controller.ts`
 - `lib/access-control.ts`
+- `lib/api-response.ts`
+- `lib/audit-log.ts`
 - `middlewares/require-org-context.middleware.ts`
+- `middlewares/validate-request.middleware.ts`
 - `middlewares/external-api-auth.middleware.ts`
 - `middlewares/external-rate-limit.middleware.ts`
 
@@ -76,6 +80,17 @@ Trevo/
 - `Cashflow.tsx`
 - `ApiKeys.tsx`
 
+### Frontend feature modules
+
+- `features/products/components/CategorySidebar.tsx`
+- `features/products/components/ProductToolbar.tsx`
+- `features/products/components/ProductDataTable.tsx`
+- `features/products/components/ProductFormDialog.tsx`
+- `features/products/components/DeleteConfirmDialog.tsx`
+- `features/products/hooks/useProductLogic.ts`
+- `features/products/schema.ts`
+- `features/products/utils.ts`
+
 ### Public flow
 
 - `PublicOrder.tsx`
@@ -100,6 +115,17 @@ Trevo/
 - `POST /api/v1/api-keys/:id/revoke`
 - `GET /api/v1/workspace/members`
 
+Validation coverage currently exists in:
+
+- `modules/category/category.validation.ts`
+- `modules/product/product.validation.ts`
+- `modules/stock/stock.validation.ts`
+- `modules/customer/customer.validation.ts`
+- `modules/order/order.validation.ts`
+- `modules/api-key/api-key.validation.ts`
+- `modules/public-order/public-order.validation.ts`
+- `modules/external/external.validation.ts`
+
 ### Public
 
 - `GET /api/public/:orgSlug/products`
@@ -119,7 +145,7 @@ Current integration test covers:
 
 - category create
 - product create
-- stock-in + quantity check
+- stock-in + denormalized `currentStock` check
 - customer own/all visibility
 - order create
 - invalid order completion before shipping/payment
@@ -128,6 +154,8 @@ Current integration test covers:
 - own-scope access denial
 - cashflow sync idempotency
 - workspace member list endpoint
+- success envelope compatibility after controller refactors
+- denormalized stock still correct after authorization/validation hardening
 
 Main test file:
 
@@ -144,7 +172,10 @@ Main test file:
 ## 7. Definition of done for future module changes
 
 1. business rule is enforced in backend service layer
-2. API contract is typed in `frontend/src/lib/api-client.ts`
-3. frontend flow is added or updated
-4. integration test is added or updated when the change is high-risk
-5. docs are synced in `docs/`
+2. route is protected with `authorize(...)` when it is an internal business endpoint
+3. request inputs are validated with Zod where the route accepts non-trivial input
+4. API contract is typed in `frontend/src/lib/api-client.ts`
+5. internal success response shape stays consistent within the touched module
+6. frontend flow is added or updated
+7. integration test is added or updated when the change is high-risk
+8. docs are synced in `docs/`

@@ -5,8 +5,10 @@ export type ApiContext = {
   userId: string;
 };
 
-type ApiEnvelope<T> = {
+type ApiEnvelope<T, M = unknown> = {
+  success?: boolean;
   data: T;
+  meta?: M;
 };
 
 type ApiErrorEnvelope = {
@@ -35,6 +37,7 @@ export type Product = {
   barcode: string | null;
   salePrice: number;
   costPrice: number;
+  currentStock: number;
   unit: string | null;
   isActive: boolean;
   createdBy: string | null;
@@ -321,11 +324,11 @@ export async function updateCategory(
 }
 
 export async function deleteCategory(context: ApiContext, categoryId: string) {
-  const response = await api.delete<{ success: boolean }>(
+  const response = await api.delete<ApiEnvelope<{ deleted: boolean }>>(
     `/categories/${categoryId}`,
     withContext(context),
   );
-  return response.data;
+  return response.data.data;
 }
 
 export async function listProducts(context: ApiContext) {
@@ -399,18 +402,18 @@ export async function updateProduct(
 }
 
 export async function deleteProduct(context: ApiContext, productId: string) {
-  const response = await api.delete<{ success: boolean }>(
+  const response = await api.delete<ApiEnvelope<{ deleted: boolean }>>(
     `/products/${productId}`,
     withContext(context),
   );
-  return response.data;
+  return response.data.data;
 }
 
 export async function getStockQuantities(
   context: ApiContext,
   productIds?: string[],
 ) {
-  const response = await api.get<StockQuantitiesResponse>(
+  const response = await api.get<ApiEnvelope<StockQuantitiesResponse>>(
     "/stocks/quantities",
     {
       ...withContext(context),
@@ -420,15 +423,25 @@ export async function getStockQuantities(
           : undefined,
     },
   );
-  return response.data;
+  return response.data.data;
 }
 
 export async function listStockTransactions(context: ApiContext) {
-  const response = await api.get<StockTransactionsResponse>(
+  const response = await api.get<
+    ApiEnvelope<StockTransaction[], { pagination: StockTransactionsResponse["pagination"] }>
+  >(
     "/stocks/transactions",
     withContext(context),
   );
-  return response.data;
+  return {
+    data: response.data.data,
+    pagination: response.data.meta?.pagination ?? {
+      page: 1,
+      limit: 20,
+      total: response.data.data.length,
+      totalPages: 1,
+    },
+  };
 }
 
 export async function createStockTransaction(
@@ -440,68 +453,88 @@ export async function createStockTransaction(
     notes?: string;
   },
 ) {
-  const response = await api.post<StockTransaction>(
+  const response = await api.post<ApiEnvelope<StockTransaction>>(
     "/stocks/transactions",
     payload,
     withContext(context),
   );
-  return response.data;
+  return response.data.data;
 }
 
 export async function getCashflowSummary(context: ApiContext) {
-  const response = await api.get<CashflowSummary>(
+  const response = await api.get<ApiEnvelope<CashflowSummary>>(
     "/cashflow/summary",
     withContext(context),
   );
-  return response.data;
+  return response.data.data;
 }
 
 export async function getCashflowSummaryWithRange(
   context: ApiContext,
   params?: { from?: string; to?: string },
 ) {
-  const response = await api.get<CashflowSummary>("/cashflow/summary", {
+  const response = await api.get<ApiEnvelope<CashflowSummary>>("/cashflow/summary", {
     ...withContext(context),
     params: {
       from: params?.from,
       to: params?.to,
     },
   });
-  return response.data;
+  return response.data.data;
 }
 
 export async function listIncomes(context: ApiContext) {
-  const response = await api.get<PaginatedResponse<IncomeRecord>>(
+  const response = await api.get<
+    ApiEnvelope<IncomeRecord[], { pagination: PaginatedResponse<IncomeRecord>["pagination"] }>
+  >(
     "/cashflow/incomes",
     withContext(context),
   );
-  return response.data;
+  return {
+    data: response.data.data,
+    pagination: response.data.meta?.pagination ?? {
+      page: 1,
+      limit: 20,
+      total: response.data.data.length,
+      totalPages: 1,
+    },
+  };
 }
 
 export async function listExpenses(context: ApiContext) {
-  const response = await api.get<PaginatedResponse<ExpenseRecord>>(
+  const response = await api.get<
+    ApiEnvelope<ExpenseRecord[], { pagination: PaginatedResponse<ExpenseRecord>["pagination"] }>
+  >(
     "/cashflow/expenses",
     withContext(context),
   );
-  return response.data;
+  return {
+    data: response.data.data,
+    pagination: response.data.meta?.pagination ?? {
+      page: 1,
+      limit: 20,
+      total: response.data.data.length,
+      totalPages: 1,
+    },
+  };
 }
 
 export async function syncOrdersToIncomes(context: ApiContext) {
-  const response = await api.post<{ syncedCount: number; message: string }>(
+  const response = await api.post<ApiEnvelope<{ syncedCount: number; message: string }>>(
     "/cashflow/sync/orders-to-incomes",
     {},
     withContext(context),
   );
-  return response.data;
+  return response.data.data;
 }
 
 export async function syncStockInToExpenses(context: ApiContext) {
-  const response = await api.post<{ syncedCount: number; message: string }>(
+  const response = await api.post<ApiEnvelope<{ syncedCount: number; message: string }>>(
     "/cashflow/sync/stock-in-to-expenses",
     {},
     withContext(context),
   );
-  return response.data;
+  return response.data.data;
 }
 
 export async function listCustomers(
@@ -512,7 +545,9 @@ export async function listCustomers(
     search?: string;
   },
 ) {
-  const response = await api.get<PaginatedResponse<Customer>>(
+  const response = await api.get<
+    ApiEnvelope<Customer[], { pagination: PaginatedResponse<Customer>["pagination"] }>
+  >(
     "/customers",
     {
       ...withContext(context),
@@ -523,7 +558,15 @@ export async function listCustomers(
       },
     },
   );
-  return response.data;
+  return {
+    data: response.data.data,
+    pagination: response.data.meta?.pagination ?? {
+      page: 1,
+      limit: 20,
+      total: response.data.data.length,
+      totalPages: 1,
+    },
+  };
 }
 
 export async function getCustomerDetail(context: ApiContext, customerId: string) {
@@ -572,11 +615,11 @@ export async function updateCustomer(
 }
 
 export async function deleteCustomer(context: ApiContext, customerId: string) {
-  const response = await api.delete<{ success: boolean }>(
+  const response = await api.delete<ApiEnvelope<{ deleted: boolean }>>(
     `/customers/${customerId}`,
     withContext(context),
   );
-  return response.data;
+  return response.data.data;
 }
 
 export async function listOrders(
@@ -599,7 +642,9 @@ export async function listOrders(
     customerId?: string;
   },
 ) {
-  const response = await api.get<PaginatedResponse<OrderRecord>>(
+  const response = await api.get<
+    ApiEnvelope<OrderRecord[], { pagination: PaginatedResponse<OrderRecord>["pagination"] }>
+  >(
     "/orders",
     {
       ...withContext(context),
@@ -622,7 +667,15 @@ export async function listOrders(
       },
     },
   );
-  return response.data;
+  return {
+    data: response.data.data,
+    pagination: response.data.meta?.pagination ?? {
+      page: 1,
+      limit: 20,
+      total: response.data.data.length,
+      totalPages: 1,
+    },
+  };
 }
 
 export async function createOrder(
@@ -643,8 +696,12 @@ export async function createOrder(
     items: Array<{ productId: string; quantity: number; unitPrice?: number }>;
   },
 ) {
-  const response = await api.post<OrderRecord>("/orders", payload, withContext(context));
-  return response.data;
+  const response = await api.post<ApiEnvelope<OrderRecord>>(
+    "/orders",
+    payload,
+    withContext(context)
+  );
+  return response.data.data;
 }
 
 export async function listWorkspaceMembers(context: ApiContext) {
@@ -665,12 +722,12 @@ export async function updateOrderStatus(
     notes?: string | null;
   },
 ) {
-  const response = await api.patch<OrderRecord>(
+  const response = await api.patch<ApiEnvelope<OrderRecord>>(
     `/orders/${orderId}/status`,
     payload,
     withContext(context),
   );
-  return response.data;
+  return response.data.data;
 }
 
 export async function listPublicStoreProducts(orgSlug: string) {
@@ -749,12 +806,12 @@ export async function createApiKey(
 }
 
 export async function revokeApiKey(context: ApiContext, apiKeyId: string) {
-  const response = await api.post<{ success: boolean }>(
+  const response = await api.post<ApiEnvelope<{ revoked: boolean }>>(
     `/api-keys/${apiKeyId}/revoke`,
     {},
     withContext(context),
   );
-  return response.data;
+  return response.data.data;
 }
 
 export function getApiErrorMessage(error: unknown) {

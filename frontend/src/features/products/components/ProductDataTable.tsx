@@ -1,0 +1,248 @@
+import {
+  ArchiveX,
+  Boxes,
+  EyeOff,
+  MoreHorizontal,
+  PackageSearch,
+  PencilLine,
+  Power,
+  Trash2,
+} from "lucide-react";
+import type { Product } from "@/lib/api-client";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { formatCurrency, getStockStatus } from "../utils";
+
+type ProductDataTableProps = {
+  products: Product[];
+  categoryNameById: Map<string, string>;
+  isLoading?: boolean;
+  errorMessage?: string | null;
+  onCreateProduct: () => void;
+  onEditProduct: (product: Product) => void;
+  onDeleteProduct: (product: Product) => void;
+  onToggleProductActive: (product: Product) => Promise<void> | void;
+  onResetFilters: () => void;
+  hasFilters: boolean;
+  isBusy?: boolean;
+};
+
+export function ProductDataTable({
+  products,
+  categoryNameById,
+  isLoading = false,
+  errorMessage,
+  onCreateProduct,
+  onEditProduct,
+  onDeleteProduct,
+  onToggleProductActive,
+  onResetFilters,
+  hasFilters,
+  isBusy = false,
+}: ProductDataTableProps) {
+  return (
+    <Card className="border-border/70">
+      <CardHeader className="flex flex-row items-center justify-between gap-3">
+        <div>
+          <CardTitle className="text-base">Catalog table</CardTitle>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Pricing, stock, and availability in one place.
+          </p>
+        </div>
+      </CardHeader>
+
+      <CardContent>
+        {isLoading ? (
+          <ProductTableSkeleton />
+        ) : errorMessage ? (
+          <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+            {errorMessage}
+          </div>
+        ) : products.length === 0 ? (
+          <div className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-dashed border-border/70 bg-muted/20 px-6 text-center">
+            {hasFilters ? (
+              <PackageSearch className="size-11 text-muted-foreground" />
+            ) : (
+              <ArchiveX className="size-11 text-muted-foreground" />
+            )}
+            <h3 className="mt-4 text-base font-semibold">
+              {hasFilters ? "No matching products" : "No products yet"}
+            </h3>
+            <p className="mt-2 max-w-md text-sm text-muted-foreground">
+              {hasFilters
+                ? "Try changing the search term or reset filters to widen the result set."
+                : "Create the first product to start managing catalog pricing and stock."}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              {hasFilters && (
+                <Button variant="outline" onClick={onResetFilters}>
+                  Reset filters
+                </Button>
+              )}
+              <Button onClick={onCreateProduct}>
+                Create product
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-border/70">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>SKU</TableHead>
+                  <TableHead className="text-right">Cost</TableHead>
+                  <TableHead className="text-right">Sale</TableHead>
+                  <TableHead className="text-right">Stock</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {products.map((product) => {
+                  const stockStatus = getStockStatus(product.currentStock);
+                  return (
+                    <TableRow key={product.id}>
+                      <TableCell>
+                        <div className="flex items-start gap-3">
+                          <div className="rounded-lg border border-border/70 bg-muted/40 p-2">
+                            <Boxes className="size-4 text-muted-foreground" />
+                          </div>
+                          <div>
+                            <p className="font-medium">{product.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {product.unit ?? "No unit set"}
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span
+                          className="inline-block max-w-[180px] truncate text-sm text-muted-foreground"
+                          title={
+                            product.categoryId
+                              ? categoryNameById.get(product.categoryId) ?? "-"
+                              : "-"
+                          }
+                        >
+                          {product.categoryId
+                            ? categoryNameById.get(product.categoryId) ?? "-"
+                            : "-"}
+                        </span>
+                      </TableCell>
+                      <TableCell>{product.sku ?? "-"}</TableCell>
+                      <TableCell className="text-right">
+                        {formatCurrency(product.costPrice)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {formatCurrency(product.salePrice)}
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        {product.currentStock}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline" className={stockStatus.className}>
+                            {stockStatus.label}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className={
+                              product.isActive
+                                ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-600"
+                                : "border-muted-foreground/30 bg-muted/30 text-muted-foreground"
+                            }
+                          >
+                            {product.isActive ? "Active" : "Inactive"}
+                          </Badge>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button size="icon" variant="ghost" disabled={isBusy}>
+                              <MoreHorizontal className="size-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuItem onClick={() => onEditProduct(product)}>
+                              <PencilLine className="mr-2 size-4" />
+                              Edit product
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => void onToggleProductActive(product)}
+                            >
+                              {product.isActive ? (
+                                <EyeOff className="mr-2 size-4" />
+                              ) : (
+                                <Power className="mr-2 size-4" />
+                              )}
+                              {product.isActive ? "Pause selling" : "Activate product"}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onClick={() => onDeleteProduct(product)}
+                            >
+                              <Trash2 className="mr-2 size-4" />
+                              Delete product
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ProductTableSkeleton() {
+  return (
+    <div className="space-y-3">
+      {Array.from({ length: 7 }).map((_, index) => (
+        <div
+          key={`product-row-skeleton-${index}`}
+          className="grid grid-cols-[2.2fr_1.4fr_1fr_1fr_1fr_1fr_1.4fr_56px] items-center gap-3 rounded-lg border border-border/60 px-4 py-3"
+        >
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-9 rounded-lg" />
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          </div>
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-4 w-16" />
+          <Skeleton className="ml-auto h-4 w-20" />
+          <Skeleton className="ml-auto h-4 w-20" />
+          <Skeleton className="ml-auto h-4 w-12" />
+          <Skeleton className="h-6 w-32 rounded-full" />
+          <Skeleton className="ml-auto size-9 rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+

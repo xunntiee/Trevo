@@ -1,0 +1,442 @@
+import { useDeferredValue, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useApiContext } from "@/hooks/use-api-context";
+import {
+  createCategory,
+  createProduct,
+  deleteCategory,
+  deleteProduct,
+  getApiErrorMessage,
+  listCategories,
+  listProductsWithFilters,
+  type Category,
+  type Product,
+  updateCategory,
+  updateProduct,
+} from "@/lib/api-client";
+import { buildCategoryTree } from "../utils";
+
+type ProductFormValues = {
+  name: string;
+  sku?: string;
+  unit?: string;
+  categoryId?: string | null;
+  salePrice: number;
+  costPrice: number;
+};
+
+type CategoryFormValues = {
+  name: string;
+  description?: string | null;
+  parentCategoryId?: string | null;
+};
+
+type ProductQuerySnapshot = Array<[readonly unknown[], Product[] | undefined]>;
+
+function useProductCacheTools(organizationId: string | undefined) {
+  const queryClient = useQueryClient();
+  const baseKey = ["products", organizationId] as const;
+
+  function snapshotQueries() {
+    return queryClient.getQueriesData<Product[]>({
+      queryKey: baseKey,
+    }) as ProductQuerySnapshot;
+  }
+
+  function restoreQueries(snapshots: ProductQuerySnapshot) {
+    for (const [queryKey, data] of snapshots) {
+      queryClient.setQueryData(queryKey, data);
+    }
+  }
+
+  function patchQueries(
+    updater: (products: Product[] | undefined, queryKey: readonly unknown[]) => Product[] | undefined
+  ) {
+    for (const [queryKey, data] of snapshotQueries()) {
+      queryClient.setQueryData<Product[]>(
+        queryKey,
+        updater(data, queryKey)
+      );
+    }
+  }
+
+  return {
+    baseKey,
+    patchQueries,
+    restoreQueries,
+    snapshotQueries,
+  };
+}
+
+export function useProductLogic() {
+  const { context, isPending } = useApiContext();
+  const queryClient = useQueryClient();
+  const { baseKey, patchQueries, restoreQueries, snapshotQueries } =
+    useProductCacheTools(context?.organizationId);
+
+  const [searchKeyword, setSearchKeyword] = useState("");
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>();
+  const [activeOnly, setActiveOnly] = useState(true);
+  const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+
+  const deferredSearch = useDeferredValue(searchKeyword);
+
+  const categoriesQuery = useQuery({
+    queryKey: ["categories", context?.organizationId],
+    queryFn: async () => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      return listCategories(context);
+    },
+    enabled: Boolean(context),
+  });
+
+  const productsQuery = useQuery({
+    queryKey: [
+      ...baseKey,
+      deferredSearch,
+      selectedCategoryId ?? "all",
+      activeOnly,
+    ],
+    queryFn: async () => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      return listProductsWithFilters(context, {
+        search: deferredSearch || undefined,
+        categoryId: selectedCategoryId,
+        includeInactive: !activeOnly,
+      });
+    },
+    enabled: Boolean(context),
+  });
+
+  const categoryNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const category of categoriesQuery.data ?? []) {
+      map.set(category.id, category.name);
+    }
+    return map;
+  }, [categoriesQuery.data]);
+
+  const categoryTree = useMemo(
+    () => buildCategoryTree(categoriesQuery.data ?? []),
+    [categoriesQuery.data]
+  );
+
+  const createProductMutation = useMutation({
+    mutationFn: async (payload: ProductFormValues) => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      return createProduct(context, {
+        ...payload,
+        categoryId: payload.categoryId || undefined,
+      });
+    },
+    onSuccess: async () => {
+      toast.success("Product created");
+      setIsProductDialogOpen(false);
+      setEditingProduct(null);
+      await queryClient.invalidateQueries({ queryKey: baseKey });
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+    },
+  });
+
+  const updateProductMutation = useMutation({
+    mutationFn: async (payload: ProductFormValues & { productId: string }) => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      return updateProduct(context, payload.productId, {
+        name: payload.name,
+        sku: payload.sku?.trim() ? payload.sku.trim() : null,
+        unit: payload.unit?.trim() ? payload.unit.trim() : null,
+        categoryId: payload.categoryId || null,
+        salePrice: payload.salePrice,
+        costPrice: payload.costPrice,
+      });
+    },
+    onSuccess: async () => {
+      toast.success("Product updated");
+      setIsProductDialogOpen(false);
+      setEditingProduct(null);
+      await queryClient.invalidateQueries({ queryKey: baseKey });
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+    },
+  });
+
+  const deleteProductMutation = useMutation({
+    mutationFn: async (product: Product) => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      await deleteProduct(context, product.id);
+      return product;
+    },
+    onMutate: async (product) => {
+      await queryClient.cancelQueries({ queryKey: baseKey });
+      const snapshots = snapshotQueries();
+
+      patchQueries((products) =>
+        products?.filter((item) => item.id !== product.id) ?? products
+      );
+
+      return { snapshots };
+    },
+    onError: (error, _product, contextValue) => {
+      if (contextValue?.snapshots) {
+        restoreQueries(contextValue.snapshots);
+      }
+      toast.error(getApiErrorMessage(error));
+    },
+    onSuccess: async (product) => {
+      toast.success(`Deleted ${product.name}`);
+      setDeletingProduct(null);
+      await queryClient.invalidateQueries({ queryKey: baseKey });
+    },
+  });
+
+  const toggleProductActiveMutation = useMutation({
+    mutationFn: async (product: Product) => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      return updateProduct(context, product.id, {
+        isActive: !product.isActive,
+      });
+    },
+    onMutate: async (product) => {
+      await queryClient.cancelQueries({ queryKey: baseKey });
+      const snapshots = snapshotQueries();
+      const nextActive = !product.isActive;
+
+      patchQueries((products, queryKey) => {
+        if (!products) {
+          return products;
+        }
+
+        const activeOnlyFilter = queryKey[4];
+        const nextProducts = products
+          .map((item) =>
+            item.id === product.id ? { ...item, isActive: nextActive } : item
+          )
+          .filter((item) => {
+            if (activeOnlyFilter === true) {
+              return item.isActive;
+            }
+            return true;
+          });
+
+        return nextProducts;
+      });
+
+      return { snapshots, nextActive };
+    },
+    onError: (error, _product, contextValue) => {
+      if (contextValue?.snapshots) {
+        restoreQueries(contextValue.snapshots);
+      }
+      toast.error(getApiErrorMessage(error));
+    },
+    onSuccess: async (_updatedProduct, product, contextValue) => {
+      toast.success(
+        contextValue?.nextActive
+          ? `Activated ${product.name}`
+          : `Paused ${product.name}`
+      );
+      await queryClient.invalidateQueries({ queryKey: baseKey });
+    },
+  });
+
+  const createCategoryMutation = useMutation({
+    mutationFn: async (payload: CategoryFormValues) => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      return createCategory(context, {
+        name: payload.name,
+        description: payload.description || undefined,
+        parentCategoryId: payload.parentCategoryId || undefined,
+      });
+    },
+    onSuccess: async (createdCategory) => {
+      toast.success("Category created");
+      setSelectedCategoryId(createdCategory.id);
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["categories", context?.organizationId],
+        }),
+        queryClient.invalidateQueries({ queryKey: baseKey }),
+      ]);
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+    },
+  });
+
+  const updateCategoryMutation = useMutation({
+    mutationFn: async (
+      payload: CategoryFormValues & { categoryId: string }
+    ) => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      return updateCategory(context, payload.categoryId, {
+        name: payload.name,
+        description: payload.description ?? null,
+        parentCategoryId: payload.parentCategoryId ?? null,
+      });
+    },
+    onSuccess: async () => {
+      toast.success("Category updated");
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["categories", context?.organizationId],
+        }),
+        queryClient.invalidateQueries({ queryKey: baseKey }),
+      ]);
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+    },
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: async (category: Category) => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      await deleteCategory(context, category.id);
+      return category;
+    },
+    onSuccess: async (category) => {
+      toast.success(`Deleted ${category.name}`);
+      if (selectedCategoryId === category.id) {
+        setSelectedCategoryId(undefined);
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["categories", context?.organizationId],
+        }),
+        queryClient.invalidateQueries({ queryKey: baseKey }),
+      ]);
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+    },
+  });
+
+  async function saveProduct(values: ProductFormValues) {
+    if (editingProduct) {
+      await updateProductMutation.mutateAsync({
+        productId: editingProduct.id,
+        ...values,
+      });
+      return;
+    }
+
+    await createProductMutation.mutateAsync(values);
+  }
+
+  function openCreateProductDialog() {
+    setEditingProduct(null);
+    setIsProductDialogOpen(true);
+  }
+
+  function openEditProductDialog(product: Product) {
+    setEditingProduct(product);
+    setIsProductDialogOpen(true);
+  }
+
+  function closeProductDialog(open: boolean) {
+    setIsProductDialogOpen(open);
+    if (!open) {
+      setEditingProduct(null);
+    }
+  }
+
+  function resetFilters() {
+    setSearchKeyword("");
+    setSelectedCategoryId(undefined);
+    setActiveOnly(true);
+  }
+
+  return {
+    context,
+    isPending,
+    searchKeyword,
+    setSearchKeyword,
+    activeOnly,
+    setActiveOnly,
+    selectedCategoryId,
+    setSelectedCategoryId,
+    resetFilters,
+    categories: categoriesQuery.data ?? [],
+    products: productsQuery.data ?? [],
+    categoriesQuery,
+    productsQuery,
+    categoryTree,
+    categoryNameById,
+    selectedCategoryName: selectedCategoryId
+      ? categoryNameById.get(selectedCategoryId) ?? null
+      : null,
+    isProductDialogOpen,
+    editingProduct,
+    openCreateProductDialog,
+    openEditProductDialog,
+    closeProductDialog,
+    saveProduct,
+    isSavingProduct:
+      createProductMutation.isPending || updateProductMutation.isPending,
+    deletingProduct,
+    setDeletingProduct,
+    confirmDeleteProduct: async () => {
+      if (!deletingProduct) {
+        return;
+      }
+
+      await deleteProductMutation.mutateAsync(deletingProduct);
+    },
+    isDeletingProduct: deleteProductMutation.isPending,
+    toggleProductActive: async (product: Product) => {
+      await toggleProductActiveMutation.mutateAsync(product);
+    },
+    isTogglingProductActive: toggleProductActiveMutation.isPending,
+    createCategory: async (values: CategoryFormValues) => {
+      await createCategoryMutation.mutateAsync(values);
+    },
+    updateCategory: async (
+      categoryId: string,
+      values: CategoryFormValues
+    ) => {
+      await updateCategoryMutation.mutateAsync({ categoryId, ...values });
+    },
+    deleteCategory: async (category: Category) => {
+      await deleteCategoryMutation.mutateAsync(category);
+    },
+    isSavingCategory:
+      createCategoryMutation.isPending || updateCategoryMutation.isPending,
+    isDeletingCategory: deleteCategoryMutation.isPending,
+  };
+}
+
+export type { CategoryFormValues, ProductFormValues };
+

@@ -1,15 +1,38 @@
 import { Router } from "express";
+import { authorize } from "../../lib/access-control";
 import { asyncHandler } from "../../lib/async-handler";
+import { validateRequest } from "../../middlewares/validate-request.middleware";
 import {
   createOrderController,
   listOrdersController,
   updateOrderStatusController,
 } from "./order.controller";
+import {
+  createOrderBodySchema,
+  listOrdersQuerySchema,
+  orderIdParamsSchema,
+  updateOrderStatusBodySchema,
+} from "./order.validation";
 
 const orderRouter = Router();
 
-orderRouter.get("/", asyncHandler(listOrdersController));
-orderRouter.post("/", asyncHandler(createOrderController));
-orderRouter.patch("/:id/status", asyncHandler(updateOrderStatusController));
+orderRouter.get(
+  "/",
+  authorize("order", "view"),
+  validateRequest({ query: listOrdersQuerySchema }),
+  asyncHandler(listOrdersController)
+);
+orderRouter.post(
+  "/",
+  authorize("order", "create"),
+  validateRequest({ body: createOrderBodySchema }),
+  asyncHandler(createOrderController)
+);
+orderRouter.patch(
+  "/:id/status",
+  authorize("order", "update"),
+  validateRequest({ params: orderIdParamsSchema, body: updateOrderStatusBodySchema }),
+  asyncHandler(updateOrderStatusController)
+);
 
 export default orderRouter;

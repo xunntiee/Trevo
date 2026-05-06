@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express";
-import { HttpError } from "../../lib/http-error";
+import type { z } from "zod";
+import { sendSuccess } from "../../lib/api-response";
 import {
   createCategoryService,
   deleteCategoryService,
@@ -7,40 +8,14 @@ import {
   listCategoriesService,
   updateCategoryService,
 } from "./category.service";
-
-type CategoryPayload = {
-  name?: unknown;
-  description?: unknown;
-  parentCategoryId?: unknown;
-};
-
-function parseCategoryPayload(payload: CategoryPayload) {
-  if (!payload.name || typeof payload.name !== "string" || payload.name.trim().length < 2) {
-    throw new HttpError(400, "Category name must be at least 2 characters");
-  }
-
-  if (payload.description !== undefined && typeof payload.description !== "string") {
-    throw new HttpError(400, "Category description must be a string");
-  }
-
-  if (
-    payload.parentCategoryId !== undefined &&
-    payload.parentCategoryId !== null &&
-    typeof payload.parentCategoryId !== "string"
-  ) {
-    throw new HttpError(400, "parentCategoryId must be a string or null");
-  }
-
-  return {
-    name: payload.name.trim(),
-    description: payload.description?.trim() || undefined,
-    parentCategoryId: payload.parentCategoryId as string | undefined,
-  };
-}
+import {
+  createCategoryBodySchema,
+  updateCategoryBodySchema,
+} from "./category.validation";
 
 export const listCategoriesController: RequestHandler = async (req, res) => {
   const data = await listCategoriesService(req.organizationId!, req.userId);
-  res.json({ data });
+  sendSuccess(res, data);
 };
 
 export const getCategoryByIdController: RequestHandler = async (req, res) => {
@@ -49,21 +24,23 @@ export const getCategoryByIdController: RequestHandler = async (req, res) => {
     req.userId,
     req.params.id
   );
-  res.json({ data });
+  sendSuccess(res, data);
 };
 
 export const createCategoryController: RequestHandler = async (req, res) => {
-  const parsed = parseCategoryPayload(req.body as CategoryPayload);
+  const parsed = req.body as z.infer<typeof createCategoryBodySchema>;
   const data = await createCategoryService({
     organizationId: req.organizationId!,
     userId: req.userId,
-    ...parsed,
+    name: parsed.name,
+    description: parsed.description ?? undefined,
+    parentCategoryId: parsed.parentCategoryId ?? undefined,
   });
-  res.status(201).json({ data });
+  sendSuccess(res, data, { statusCode: 201 });
 };
 
 export const updateCategoryController: RequestHandler = async (req, res) => {
-  const body = req.body as CategoryPayload;
+  const body = req.body as z.infer<typeof updateCategoryBodySchema>;
   const updates: {
     name?: string;
     description?: string | null;
@@ -71,23 +48,14 @@ export const updateCategoryController: RequestHandler = async (req, res) => {
   } = {};
 
   if (body.name !== undefined) {
-    if (typeof body.name !== "string" || body.name.trim().length < 2) {
-      throw new HttpError(400, "Category name must be at least 2 characters");
-    }
-    updates.name = body.name.trim();
+    updates.name = body.name;
   }
 
   if (body.description !== undefined) {
-    if (body.description !== null && typeof body.description !== "string") {
-      throw new HttpError(400, "Category description must be string or null");
-    }
-    updates.description = body.description?.trim() || null;
+    updates.description = body.description;
   }
 
   if (body.parentCategoryId !== undefined) {
-    if (body.parentCategoryId !== null && typeof body.parentCategoryId !== "string") {
-      throw new HttpError(400, "parentCategoryId must be string or null");
-    }
     updates.parentCategoryId = body.parentCategoryId;
   }
 
@@ -98,10 +66,10 @@ export const updateCategoryController: RequestHandler = async (req, res) => {
     ...updates,
   });
 
-  res.json({ data });
+  sendSuccess(res, data);
 };
 
 export const deleteCategoryController: RequestHandler = async (req, res) => {
   const data = await deleteCategoryService(req.organizationId!, req.userId, req.params.id);
-  res.json(data);
+  sendSuccess(res, data);
 };

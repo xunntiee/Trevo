@@ -25,18 +25,41 @@ Trevo is now past the "foundation only" stage. It already has a usable thesis-gr
 - strict org context via `x-organization-id`
 - user context via `x-user-id`
 - API key auth + rate-limit for external integration
+- route-level authorization via `authorize(resource, action)`
+- request validation via Zod middleware on:
+  - products
+  - categories
+  - stock
+  - customers
+  - orders
+  - public order
+  - external API
 
 ### Business flows
 
-- stock is derived from `stock_transactions`
+- stock history is preserved in `stock_transactions`
+- current inventory is denormalized into `products.currentStock`
 - shipping creates stock-out transactions
 - return/cancel from shipping creates stock-in transactions
 - paid orders create income records idempotently
 - stock-in sync creates expense records idempotently
+- critical mutations now emit audit logs for:
+  - product price change
+  - product activation change
+  - manual stock adjustment
+  - order status change
+  - API key revocation
 
 ### Frontend
 
 - dashboard layout + sidebar navigation
+- refactored product feature module:
+  - `CategorySidebar`
+  - `ProductToolbar`
+  - `ProductDataTable`
+  - `ProductFormDialog`
+  - `DeleteConfirmDialog`
+  - `useProductLogic`
 - product/category/stock pages
 - customer list + customer detail
 - order list with search/filter/paging
@@ -44,9 +67,31 @@ Trevo is now past the "foundation only" stage. It already has a usable thesis-gr
 - cashflow page
 - API key page
 - public order page
+- product/category forms now use frontend Zod schemas for local validation
 
 ## 3. Logic tightened in this revision
 
+- product inventory now reads `currentStock` directly from product DTOs
+- manual stock changes and shipping/return order side-effects update:
+  - `stock_transactions`
+  - `products.currentStock`
+  inside the same database transaction
+- product page no longer depends on a fragile secondary stock quantity query
+- product page now uses:
+  - skeleton loaders
+  - standardized empty states
+  - optimistic delete
+  - optimistic active/inactive toggling
+- internal business APIs now return a consistent success envelope:
+  - `success`
+  - `data`
+  - optional `meta`
+- errors now return:
+  - `success: false`
+  - `error.code`
+  - `error.message`
+  - optional `error.details`
+  - optional `error.requestId`
 - internal order creation now supports:
   - real assignee selection from workspace members
   - delivery/recipient info stored in `deliveryInfo`
@@ -60,6 +105,10 @@ Trevo is now past the "foundation only" stage. It already has a usable thesis-gr
 - order list no longer fetches items/customers with naive N+1 logic
 - dashboard customer labels now prefer real names over fallback ids
 - public payment callback now also advances order status more coherently
+- external API key usage now:
+  - updates `lastUsedAt`
+  - exposes rate-limit headers
+  - enforces revoke/expiry/IP/origin rules consistently
 
 ## 4. Remaining gaps
 
@@ -76,6 +125,7 @@ These are not blockers for the MVP, but they are the most reasonable next improv
    - order detail/status
    - customer create/read
 6. Demo seed script and fixed demo dataset
+7. route-level code splitting to reduce the large frontend bundle
 
 ## 5. Recommended next additions
 

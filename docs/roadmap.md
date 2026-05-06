@@ -33,6 +33,13 @@
 - workspace member listing
 - customer detail with recent orders
 - order search/filter/paging
+- refactored product module with optimistic UX
+- denormalized `products.currentStock`
+- API success/error envelope across internal business modules
+- route-level authorization middleware
+- Zod request validation on core modules
+- audit logging on critical mutations
+- external API rate-limit headers + API key last-used tracking
 
 ### Quality gates
 
@@ -48,6 +55,8 @@
 2. write defense demo scripts
 3. finalize ERD + sequence diagrams
 4. freeze docs to match code exactly
+5. apply route-level code splitting if bundle size becomes a demo concern
+6. document RBAC, audit log, and external API lifecycle in thesis report
 
 ### Sprint B - product polish
 
@@ -55,6 +64,7 @@
 2. invoice print/export
 3. better error states for public/payment flows
 4. more integration tests for public/external APIs
+5. frontend Zod validation for customer/order/API key forms
 
 ### Sprint C - reasonable feature additions
 

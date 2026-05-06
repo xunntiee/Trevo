@@ -232,5 +232,5 @@ export async function deleteCustomerService(
     })
     .where(and(eq(customers.id, id), eq(customers.organizationId, organizationId)));
 
-  return { success: true };
+  return { deleted: true };
 }

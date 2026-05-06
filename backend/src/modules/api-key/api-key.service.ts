@@ -4,6 +4,7 @@ import { db } from "../../db";
 import { apiKeys } from "../../db/schema";
 import { generateApiKey, hashApiKey } from "../../lib/api-key";
 import { resolveAccess } from "../../lib/access-control";
+import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
 
 type CreateApiKeyInput = {
@@ -84,7 +85,7 @@ export async function revokeApiKeyService(
   userId: string | undefined,
   id: string
 ) {
-  await resolveAccess(organizationId, userId, "apiKey", "update");
+  const access = await resolveAccess(organizationId, userId, "apiKey", "update");
 
   const existing = await db.query.apiKeys.findFirst({
     where: and(
@@ -99,14 +100,31 @@ export async function revokeApiKeyService(
     throw new HttpError(404, "API key not found or already revoked");
   }
 
-  await db
-    .update(apiKeys)
-    .set({
-      revokedAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(eq(apiKeys.id, id));
+  const updatedAt = new Date();
+  await db.transaction(async (tx) => {
+    await tx
+      .update(apiKeys)
+      .set({
+        revokedAt: updatedAt,
+        updatedAt,
+      })
+      .where(eq(apiKeys.id, id));
 
-  return { success: true };
+    await createAuditLogTx(tx, {
+      organizationId,
+      actorUserId: access.userId,
+      action: "api_key.revoked",
+      entityType: "api_key",
+      entityId: id,
+      beforeData: {
+        revokedAt: null,
+      },
+      afterData: {
+        revokedAt: updatedAt.toISOString(),
+      },
+      createdAt: updatedAt,
+    });
+  });
+
+  return { revoked: true };
 }
-

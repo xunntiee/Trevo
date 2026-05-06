@@ -142,6 +142,7 @@ export const products = pgTable(
     barcode: text("barcode"),
     salePrice: doublePrecision("sale_price").notNull().default(0),
     costPrice: doublePrecision("cost_price").notNull().default(0),
+    currentStock: integer("current_stock").notNull().default(0),
     unit: text("unit"),
     isActive: boolean("is_active").notNull().default(true),
     createdBy: text("created_by").references(() => user.id),
@@ -342,6 +343,31 @@ export const expenses = pgTable(
     index("expenses_reference_id_idx").on(table.referenceId),
     index("expenses_due_date_idx").on(table.dueDate),
     index("expenses_completed_date_idx").on(table.completedDate),
+  ]
+);
+
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    actorUserId: text("actor_user_id").references(() => user.id),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id").notNull(),
+    beforeData: text("before_data"),
+    afterData: text("after_data"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("audit_logs_organization_id_idx").on(table.organizationId),
+    index("audit_logs_entity_idx").on(table.entityType, table.entityId),
+    index("audit_logs_action_idx").on(table.action),
+    index("audit_logs_created_at_idx").on(table.createdAt),
   ]
 );
 

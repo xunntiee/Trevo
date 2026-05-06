@@ -1,18 +1,28 @@
+import type { RequestHandler } from "express";
 import { and, eq } from "drizzle-orm";
 import { db } from "../db";
 import { member } from "../db/schema";
 import { HttpError } from "./http-error";
 
-type Resource =
+export type Resource =
   | "order"
   | "customer"
   | "product"
   | "category"
   | "stock"
   | "cashflow"
-  | "apiKey";
-type Action = "view" | "create" | "update" | "delete";
+  | "apiKey"
+  | "workspace";
+export type Action = "view" | "create" | "update" | "delete";
 export type AccessScope = "all" | "own";
+export type AccessContext = {
+  userId: string;
+  memberId: string;
+  role: string;
+  scope: AccessScope;
+  resource: Resource;
+  action: Action;
+};
 
 type PermissionMap = Record<Resource, Record<Action, AccessScope | null>>;
 
@@ -59,6 +69,12 @@ const ownerPermissions: PermissionMap = {
     update: "all",
     delete: "all",
   },
+  workspace: {
+    view: "all",
+    create: null,
+    update: null,
+    delete: null,
+  },
 };
 
 const memberPermissions: PermissionMap = {
@@ -104,6 +120,12 @@ const memberPermissions: PermissionMap = {
     update: null,
     delete: null,
   },
+  workspace: {
+    view: "all",
+    create: null,
+    update: null,
+    delete: null,
+  },
 };
 
 function getPermissionsByRole(role: string): PermissionMap | null {
@@ -121,7 +143,7 @@ export async function resolveAccess(
   userId: string | undefined,
   resource: Resource,
   action: Action
-) {
+): Promise<Omit<AccessContext, "resource" | "action">> {
   if (!userId) {
     throw new HttpError(401, "Missing user context. Pass header x-user-id.");
   }
@@ -147,6 +169,37 @@ export async function resolveAccess(
     memberId: membership.id,
     role: membership.role,
     scope,
+  };
+}
+
+export function authorize(resource: Resource, action: Action): RequestHandler {
+  return async (req, _res, next) => {
+    if (!req.organizationId) {
+      next(
+        new HttpError(
+          400,
+          "Missing organization context. Pass header x-organization-id."
+        )
+      );
+      return;
+    }
+
+    try {
+      const access = await resolveAccess(
+        req.organizationId,
+        req.userId,
+        resource,
+        action
+      );
+      req.accessContext = {
+        ...access,
+        resource,
+        action,
+      };
+      next();
+    } catch (error) {
+      next(error);
+    }
   };
 }
 

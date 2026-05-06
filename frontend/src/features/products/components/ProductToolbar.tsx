@@ -1,0 +1,76 @@
+import { FilterX, Plus, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+
+type ProductToolbarProps = {
+  searchKeyword: string;
+  onSearchChange: (value: string) => void;
+  activeOnly: boolean;
+  onActiveOnlyChange: (value: boolean) => void;
+  onCreateProduct: () => void;
+  onResetFilters: () => void;
+  selectedCategoryName?: string | null;
+  productCount: number;
+};
+
+export function ProductToolbar({
+  searchKeyword,
+  onSearchChange,
+  activeOnly,
+  onActiveOnlyChange,
+  onCreateProduct,
+  onResetFilters,
+  selectedCategoryName,
+  productCount,
+}: ProductToolbarProps) {
+  return (
+    <Card className="border-border/70">
+      <CardContent className="space-y-4 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">Products</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {selectedCategoryName
+                ? `${productCount} product(s) in ${selectedCategoryName}`
+                : `${productCount} product(s) across the catalog`}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={onResetFilters}>
+              <FilterX className="mr-2 size-4" />
+              Reset filters
+            </Button>
+            <Button onClick={onCreateProduct}>
+              <Plus className="mr-2 size-4" />
+              New product
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchKeyword}
+              onChange={(event) => onSearchChange(event.target.value)}
+              placeholder="Search by name, SKU, or barcode"
+              className="pl-9"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 rounded-lg border border-border/70 px-3 py-2 text-sm">
+            <Checkbox
+              checked={activeOnly}
+              onCheckedChange={(checked) => onActiveOnlyChange(checked === true)}
+            />
+            Show active products only
+          </label>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+

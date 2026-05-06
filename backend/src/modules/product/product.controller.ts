@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express";
-import { HttpError } from "../../lib/http-error";
+import type { z } from "zod";
+import { sendSuccess } from "../../lib/api-response";
 import {
   createProductService,
   deleteProductService,
@@ -7,67 +8,23 @@ import {
   listProductsService,
   updateProductService,
 } from "./product.service";
-
-type ProductPayload = {
-  categoryId?: unknown;
-  name?: unknown;
-  sku?: unknown;
-  barcode?: unknown;
-  salePrice?: unknown;
-  costPrice?: unknown;
-  unit?: unknown;
-  isActive?: unknown;
-};
-
-function toOptionalText(value: unknown, fieldName: string) {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  if (value === null) {
-    return null;
-  }
-
-  if (typeof value !== "string") {
-    throw new HttpError(400, `${fieldName} must be a string`);
-  }
-
-  const trimmed = value.trim();
-  return trimmed.length === 0 ? null : trimmed;
-}
-
-function toRequiredText(value: unknown, fieldName: string) {
-  if (typeof value !== "string" || value.trim().length < 2) {
-    throw new HttpError(400, `${fieldName} must be at least 2 characters`);
-  }
-
-  return value.trim();
-}
-
-function toNumber(value: unknown, fieldName: string) {
-  if (typeof value !== "number" || Number.isNaN(value) || value < 0) {
-    throw new HttpError(400, `${fieldName} must be a number >= 0`);
-  }
-
-  return value;
-}
+import {
+  createProductBodySchema,
+  listProductsQuerySchema,
+  updateProductBodySchema,
+} from "./product.validation";
 
 export const listProductsController: RequestHandler = async (req, res) => {
-  const search =
-    typeof req.query.search === "string" ? req.query.search.trim() : undefined;
-  const categoryId =
-    typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
-  const includeInactive =
-    req.query.includeInactive === "true" || req.query.includeInactive === "1";
+  const query = req.query as z.infer<typeof listProductsQuerySchema>;
 
   const data = await listProductsService({
     organizationId: req.organizationId!,
     userId: req.userId,
-    search,
-    categoryId,
-    includeInactive,
+    search: query.search,
+    categoryId: query.categoryId,
+    includeInactive: query.includeInactive === "true" || query.includeInactive === "1",
   });
-  res.json({ data });
+  sendSuccess(res, data);
 };
 
 export const getProductByIdController: RequestHandler = async (req, res) => {
@@ -76,28 +33,28 @@ export const getProductByIdController: RequestHandler = async (req, res) => {
     req.userId,
     req.params.id
   );
-  res.json({ data });
+  sendSuccess(res, data);
 };
 
 export const createProductController: RequestHandler = async (req, res) => {
-  const body = req.body as ProductPayload;
+  const body = req.body as z.infer<typeof createProductBodySchema>;
   const data = await createProductService({
     organizationId: req.organizationId!,
     userId: req.userId,
-    categoryId: (toOptionalText(body.categoryId, "categoryId") || undefined) ?? undefined,
-    name: toRequiredText(body.name, "name"),
-    sku: (toOptionalText(body.sku, "sku") || undefined) ?? undefined,
-    barcode: (toOptionalText(body.barcode, "barcode") || undefined) ?? undefined,
-    salePrice: toNumber(body.salePrice, "salePrice"),
-    costPrice: toNumber(body.costPrice, "costPrice"),
-    unit: (toOptionalText(body.unit, "unit") || undefined) ?? undefined,
-    isActive: typeof body.isActive === "boolean" ? body.isActive : undefined,
+    categoryId: body.categoryId ?? undefined,
+    name: body.name,
+    sku: body.sku ?? undefined,
+    barcode: body.barcode ?? undefined,
+    salePrice: body.salePrice,
+    costPrice: body.costPrice,
+    unit: body.unit ?? undefined,
+    isActive: body.isActive,
   });
-  res.status(201).json({ data });
+  sendSuccess(res, data, { statusCode: 201 });
 };
 
 export const updateProductController: RequestHandler = async (req, res) => {
-  const body = req.body as ProductPayload;
+  const body = req.body as z.infer<typeof updateProductBodySchema>;
 
   const updates: {
     categoryId?: string | null;
@@ -111,37 +68,34 @@ export const updateProductController: RequestHandler = async (req, res) => {
   } = {};
 
   if (body.categoryId !== undefined) {
-    updates.categoryId = toOptionalText(body.categoryId, "categoryId");
+    updates.categoryId = body.categoryId;
   }
 
   if (body.name !== undefined) {
-    updates.name = toRequiredText(body.name, "name");
+    updates.name = body.name;
   }
 
   if (body.sku !== undefined) {
-    updates.sku = toOptionalText(body.sku, "sku");
+    updates.sku = body.sku;
   }
 
   if (body.barcode !== undefined) {
-    updates.barcode = toOptionalText(body.barcode, "barcode");
+    updates.barcode = body.barcode;
   }
 
   if (body.salePrice !== undefined) {
-    updates.salePrice = toNumber(body.salePrice, "salePrice");
+    updates.salePrice = body.salePrice;
   }
 
   if (body.costPrice !== undefined) {
-    updates.costPrice = toNumber(body.costPrice, "costPrice");
+    updates.costPrice = body.costPrice;
   }
 
   if (body.unit !== undefined) {
-    updates.unit = toOptionalText(body.unit, "unit");
+    updates.unit = body.unit;
   }
 
   if (body.isActive !== undefined) {
-    if (typeof body.isActive !== "boolean") {
-      throw new HttpError(400, "isActive must be boolean");
-    }
     updates.isActive = body.isActive;
   }
 
@@ -152,10 +106,10 @@ export const updateProductController: RequestHandler = async (req, res) => {
     ...updates,
   });
 
-  res.json({ data });
+  sendSuccess(res, data);
 };
 
 export const deleteProductController: RequestHandler = async (req, res) => {
   const data = await deleteProductService(req.organizationId!, req.userId, req.params.id);
-  res.json(data);
+  sendSuccess(res, data);
 };

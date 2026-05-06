@@ -1,0 +1,47 @@
+import { z } from "zod";
+
+const paymentStatusSchema = z.enum(["pending", "paid", "failed", "refunded"]);
+const shippingStatusSchema = z.enum([
+  "pending",
+  "shipping",
+  "completed",
+  "cancelled",
+  "returned",
+]);
+
+const optionalText = z
+  .string()
+  .trim()
+  .transform((value) => (value.length > 0 ? value : null))
+  .nullable()
+  .optional();
+
+export const listExternalProductsQuerySchema = z.object({
+  search: z.string().trim().optional(),
+  categoryId: z.string().trim().optional(),
+});
+
+export const createExternalOrderBodySchema = z.object({
+  customerId: z.string().trim().optional(),
+  assignedMemberId: z.string().trim().optional(),
+  paymentMethod: z.string().trim().optional(),
+  paymentStatus: paymentStatusSchema.optional(),
+  shippingStatus: shippingStatusSchema.optional(),
+  discountAmount: z.number().min(0).optional(),
+  shippingFee: z.number().min(0).optional(),
+  notes: optionalText,
+  recipientName: optionalText,
+  recipientPhone: optionalText,
+  recipientAddress: optionalText,
+  expectedDeliveryAt: z.string().datetime().optional(),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().trim().min(1),
+        quantity: z.number().int().positive(),
+        unitPrice: z.number().min(0).optional(),
+      })
+    )
+    .min(1),
+});
+

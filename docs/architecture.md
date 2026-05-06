@@ -70,9 +70,13 @@ Main thesis tables:
 
 ### Inventory
 
-- product stock is not stored directly on `products`
-- stock is computed from `stock_transactions`
-- all stock changes are append-only transactions
+- `stock_transactions` remains the immutable stock movement ledger
+- `products.currentStock` is the denormalized current counter for fast reads
+- every stock change must update both:
+  - `stock_transactions`
+  - `products.currentStock`
+  inside the same database transaction
+- list/dashboard/product pages should prefer `products.currentStock` for fast reads
 
 ### Orders
 
@@ -80,6 +84,7 @@ Main thesis tables:
 - shipping cannot start with invalid initial state
 - shipping transition creates stock-out
 - return/cancel after shipping creates stock-in
+- order payment-income side-effects are now placed inside explicit transaction boundaries where they belong
 - order completion is only valid when:
   - shipping is completed
   - payment is paid
@@ -103,6 +108,18 @@ Main thesis tables:
 
 - `x-organization-id`
 - `x-user-id`
+- route access gate via `authorize(resource, action)`
+- request parsing/validation via `validateRequest(...)` + Zod schemas
+- internal business endpoints use a success envelope:
+  - `success`
+  - `data`
+  - optional `meta`
+- internal/public/external errors use:
+  - `success: false`
+  - `error.code`
+  - `error.message`
+  - optional `error.details`
+  - optional `error.requestId`
 
 ### Roles
 
@@ -121,8 +138,44 @@ Main thesis tables:
 - expiry support
 - optional IP/origin allow-list
 - per-key rate limiting
+- `lastUsedAt` touch on successful authentication path
+- tenant isolation comes from API key -> `organizationId`
 
-## 8. Frontend architecture
+## 8. Authorization and validation flow
+
+```text
+Route
+  -> require org context
+  -> authorize(resource, action)
+  -> validateRequest(zod schemas)
+  -> controller
+  -> service/domain logic
+  -> db transaction(s) when side-effects are coupled
+```
+
+Notes:
+
+- middleware blocks unauthorized access early
+- service layer still keeps record-level ownership checks for `own` scope
+- service layer also keeps business validation that depends on database state:
+  - SKU uniqueness per organization
+  - category belongs to organization
+  - assignee/customer references belong to organization
+  - order state transition correctness
+
+## 9. Audit logging coverage
+
+Audit logs are intentionally lightweight, not event sourcing.
+
+Current tracked actions:
+
+- `product.price_changed`
+- `product.activation_changed`
+- `stock.manual_adjustment`
+- `order.status_changed`
+- `api_key.revoked`
+
+## 10. Frontend architecture
 
 Protected internal pages:
 
@@ -137,19 +190,28 @@ Protected internal pages:
 - cashflow
 - API keys
 
+The product page is now feature-sliced under:
+
+- `frontend/src/features/products/components/*`
+- `frontend/src/features/products/hooks/useProductLogic.ts`
+- `frontend/src/features/products/schema.ts`
+- `frontend/src/features/products/utils.ts`
+
 Public pages:
 
 - `/:orgSlug/order`
 - `/:orgSlug/order/:orderId`
 
-## 9. Current architectural strengths
+## 11. Current architectural strengths
 
 - module boundaries are now clear enough for thesis documentation
 - business side-effects are explicit and testable
 - internal/public/external API surfaces are separated cleanly
 - the system already supports end-to-end demo scenarios
+- route-level authorization is explicit and reviewable
+- validation is centralized instead of ad-hoc controller parsing
 
-## 10. Current architectural limitations
+## 12. Current architectural limitations
 
 - no dedicated workspace/member management UI yet
 - no advanced reporting warehouse/materialized analytics layer

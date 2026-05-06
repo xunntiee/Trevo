@@ -13,7 +13,6 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   getCashflowSummaryWithRange,
-  getStockQuantities,
   listCategories,
   listOrders,
   listProducts,
@@ -116,17 +115,6 @@ export default function DashboardPage() {
     enabled: Boolean(context),
   });
 
-  const stockQuantitiesQuery = useQuery({
-    queryKey: ["stock-quantities", context?.organizationId],
-    queryFn: async () => {
-      if (!context) {
-        throw new Error("Missing workspace context");
-      }
-      return getStockQuantities(context);
-    },
-    enabled: Boolean(context),
-  });
-
   const ordersQuery = useQuery({
     queryKey: ["orders", context?.organizationId, "dashboard", range],
     queryFn: async () => {
@@ -159,8 +147,8 @@ export default function DashboardPage() {
   const cashflow = cashflowQuery.data ?? { income: 0, expense: 0, net: 0 };
   const categoriesCount = categoriesQuery.data?.length ?? 0;
   const productsCount = productsQuery.data?.length ?? 0;
-  const totalStockUnits = Object.values(stockQuantitiesQuery.data?.quantities ?? {}).reduce(
-    (sum, quantity) => sum + quantity,
+  const totalStockUnits = (productsQuery.data ?? []).reduce(
+    (sum, product) => sum + product.currentStock,
     0,
   );
 

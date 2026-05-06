@@ -1,5 +1,7 @@
 import { Router } from "express";
+import { authorize } from "../../lib/access-control";
 import { asyncHandler } from "../../lib/async-handler";
+import { validateRequest } from "../../middlewares/validate-request.middleware";
 import {
   createCustomerController,
   deleteCustomerController,
@@ -7,13 +9,44 @@ import {
   listCustomersController,
   updateCustomerController,
 } from "./customer.controller";
+import {
+  createCustomerBodySchema,
+  customerIdParamsSchema,
+  listCustomersQuerySchema,
+  updateCustomerBodySchema,
+} from "./customer.validation";
 
 const customerRouter = Router();
 
-customerRouter.get("/", asyncHandler(listCustomersController));
-customerRouter.get("/:id", asyncHandler(getCustomerByIdController));
-customerRouter.post("/", asyncHandler(createCustomerController));
-customerRouter.patch("/:id", asyncHandler(updateCustomerController));
-customerRouter.delete("/:id", asyncHandler(deleteCustomerController));
+customerRouter.get(
+  "/",
+  authorize("customer", "view"),
+  validateRequest({ query: listCustomersQuerySchema }),
+  asyncHandler(listCustomersController)
+);
+customerRouter.get(
+  "/:id",
+  authorize("customer", "view"),
+  validateRequest({ params: customerIdParamsSchema }),
+  asyncHandler(getCustomerByIdController)
+);
+customerRouter.post(
+  "/",
+  authorize("customer", "create"),
+  validateRequest({ body: createCustomerBodySchema }),
+  asyncHandler(createCustomerController)
+);
+customerRouter.patch(
+  "/:id",
+  authorize("customer", "update"),
+  validateRequest({ params: customerIdParamsSchema, body: updateCustomerBodySchema }),
+  asyncHandler(updateCustomerController)
+);
+customerRouter.delete(
+  "/:id",
+  authorize("customer", "delete"),
+  validateRequest({ params: customerIdParamsSchema }),
+  asyncHandler(deleteCustomerController)
+);
 
 export default customerRouter;

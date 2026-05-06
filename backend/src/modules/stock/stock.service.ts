@@ -1,9 +1,13 @@
-import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../../db";
 import { products, stockTransactions } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
+import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
+import {
+  createStockTransactionTx,
+  getCurrentStockByProductIds,
+} from "./stock.shared";
 
 type StockTransactionType = "in" | "out" | "adjustment";
 
@@ -26,22 +30,6 @@ type ListStockTransactionsInput = {
   limit?: number;
 };
 
-function normalizeQuantity(type: StockTransactionType, quantity: number) {
-  if (quantity === 0) {
-    throw new HttpError(400, "Quantity must not be zero");
-  }
-
-  if (type === "out") {
-    return -Math.abs(quantity);
-  }
-
-  if (type === "in") {
-    return Math.abs(quantity);
-  }
-
-  return quantity;
-}
-
 export async function getStockQuantitiesService(
   organizationId: string,
   userId: string | undefined,
@@ -50,39 +38,30 @@ export async function getStockQuantitiesService(
   await resolveAccess(organizationId, userId, "stock", "view");
   const activeProducts = await db.query.products.findMany({
     where: and(eq(products.organizationId, organizationId), isNull(products.deletedAt)),
-    columns: { id: true },
+    columns: {
+      id: true,
+      currentStock: true,
+    },
   });
 
-  const allIds = activeProducts.map((item) => item.id);
-  const targetIds =
-    productIds && productIds.length > 0
-      ? allIds.filter((id) => productIds.includes(id))
-      : allIds;
-
-  if (targetIds.length === 0) {
-    return { quantities: {} as Record<string, number> };
-  }
-
-  const rows = await db
-    .select({
-      productId: stockTransactions.productId,
-      quantity: sql<number>`COALESCE(SUM(${stockTransactions.quantity}), 0)`,
-    })
-    .from(stockTransactions)
-    .where(
-      and(
-        eq(stockTransactions.organizationId, organizationId),
-        inArray(stockTransactions.productId, targetIds)
-      )
-    )
-    .groupBy(stockTransactions.productId);
-
   const quantities: Record<string, number> = {};
-  for (const id of targetIds) {
-    quantities[id] = 0;
+
+  if (!productIds || productIds.length === 0) {
+    for (const product of activeProducts) {
+      quantities[product.id] = product.currentStock;
+    }
+
+    return { quantities };
   }
-  for (const row of rows) {
-    quantities[row.productId] = Number(row.quantity);
+
+  const allowedIds = new Set(activeProducts.map((product) => product.id));
+  const stockByProductId = await getCurrentStockByProductIds(
+    organizationId,
+    productIds.filter((productId) => allowedIds.has(productId))
+  );
+
+  for (const productId of productIds) {
+    quantities[productId] = stockByProductId.get(productId) ?? 0;
   }
 
   return { quantities };
@@ -116,21 +95,41 @@ export async function createStockTransactionService(
     throw new HttpError(404, "Product not found");
   }
 
-  const normalizedQuantity = normalizeQuantity(type, quantity);
-  const [created] = await db
-    .insert(stockTransactions)
-    .values({
-      id: randomUUID(),
+  const created = await db.transaction(async (tx) => {
+    const result = await createStockTransactionTx(tx, {
       organizationId,
+      userId,
       productId,
       type,
-      quantity: normalizedQuantity,
-      referenceType: referenceType || "manual",
+      quantity,
+      referenceType,
       referenceId,
       notes,
-      createdBy: userId,
-    })
-    .returning();
+    });
+
+    if ((referenceType ?? "manual") === "manual") {
+      await createAuditLogTx(tx, {
+        organizationId,
+        actorUserId: userId,
+        action: "stock.manual_adjustment",
+        entityType: "stock_transaction",
+        entityId: result.transaction.id,
+        beforeData: {
+          productId,
+          currentStock: result.previousStock,
+        },
+        afterData: {
+          productId,
+          currentStock: result.currentStock,
+          quantityDelta: result.transaction.quantity,
+          type,
+          notes: notes ?? null,
+        },
+      });
+    }
+
+    return result.transaction;
+  });
 
   return created;
 }

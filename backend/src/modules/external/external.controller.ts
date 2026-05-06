@@ -1,184 +1,47 @@
 import type { RequestHandler } from "express";
-import { HttpError } from "../../lib/http-error";
+import type { z } from "zod";
+import { sendSuccess } from "../../lib/api-response";
 import { createOrderService } from "../order/order.service";
 import { listProductsService } from "../product/product.service";
-
-type ExternalCreateOrderBody = {
-  customerId?: unknown;
-  assignedMemberId?: unknown;
-  paymentMethod?: unknown;
-  paymentStatus?: unknown;
-  shippingStatus?: unknown;
-  discountAmount?: unknown;
-  shippingFee?: unknown;
-  notes?: unknown;
-  recipientName?: unknown;
-  recipientPhone?: unknown;
-  recipientAddress?: unknown;
-  expectedDeliveryAt?: unknown;
-  items?: unknown;
-};
-
-const allowedPaymentStatus = new Set(["pending", "paid", "failed", "refunded"]);
-const allowedShippingStatus = new Set([
-  "pending",
-  "shipping",
-  "completed",
-  "cancelled",
-  "returned",
-]);
+import {
+  createExternalOrderBodySchema,
+  listExternalProductsQuerySchema,
+} from "./external.validation";
 
 export const listExternalProductsController: RequestHandler = async (req, res) => {
-  const search =
-    typeof req.query.search === "string" ? req.query.search.trim() : undefined;
-  const categoryId =
-    typeof req.query.categoryId === "string" ? req.query.categoryId : undefined;
+  const query = req.query as z.infer<typeof listExternalProductsQuerySchema>;
 
   const data = await listProductsService({
     organizationId: req.organizationId!,
     userId: req.userId,
-    search,
-    categoryId,
+    search: query.search,
+    categoryId: query.categoryId,
     includeInactive: false,
   });
 
-  res.json({ data });
+  sendSuccess(res, data);
 };
 
 export const createExternalOrderController: RequestHandler = async (req, res) => {
-  const body = req.body as ExternalCreateOrderBody;
-
-  if (!Array.isArray(body.items) || body.items.length === 0) {
-    throw new HttpError(400, "items must be a non-empty array");
-  }
-
-  const items = body.items.map((item, index) => {
-    if (typeof item !== "object" || item === null) {
-      throw new HttpError(400, `items[${index}] must be an object`);
-    }
-
-    const value = item as { productId?: unknown; quantity?: unknown; unitPrice?: unknown };
-
-    if (!value.productId || typeof value.productId !== "string") {
-      throw new HttpError(400, `items[${index}].productId is required`);
-    }
-
-    if (typeof value.quantity !== "number" || !Number.isInteger(value.quantity)) {
-      throw new HttpError(400, `items[${index}].quantity must be an integer`);
-    }
-
-    if (value.quantity <= 0) {
-      throw new HttpError(400, `items[${index}].quantity must be > 0`);
-    }
-
-    if (
-      value.unitPrice !== undefined &&
-      (typeof value.unitPrice !== "number" || value.unitPrice < 0)
-    ) {
-      throw new HttpError(400, `items[${index}].unitPrice must be a number >= 0`);
-    }
-
-    return {
-      productId: value.productId,
-      quantity: value.quantity,
-      unitPrice: value.unitPrice,
-    };
-  });
-
-  if (body.customerId !== undefined && typeof body.customerId !== "string") {
-    throw new HttpError(400, "customerId must be a string");
-  }
-  if (body.assignedMemberId !== undefined && typeof body.assignedMemberId !== "string") {
-    throw new HttpError(400, "assignedMemberId must be a string");
-  }
-  if (body.paymentMethod !== undefined && typeof body.paymentMethod !== "string") {
-    throw new HttpError(400, "paymentMethod must be a string");
-  }
-  if (body.notes !== undefined && body.notes !== null && typeof body.notes !== "string") {
-    throw new HttpError(400, "notes must be a string");
-  }
-  if (body.discountAmount !== undefined && (typeof body.discountAmount !== "number" || body.discountAmount < 0)) {
-    throw new HttpError(400, "discountAmount must be a number >= 0");
-  }
-  if (body.shippingFee !== undefined && (typeof body.shippingFee !== "number" || body.shippingFee < 0)) {
-    throw new HttpError(400, "shippingFee must be a number >= 0");
-  }
-  if (
-    body.recipientName !== undefined &&
-    body.recipientName !== null &&
-    typeof body.recipientName !== "string"
-  ) {
-    throw new HttpError(400, "recipientName must be a string");
-  }
-  if (
-    body.recipientPhone !== undefined &&
-    body.recipientPhone !== null &&
-    typeof body.recipientPhone !== "string"
-  ) {
-    throw new HttpError(400, "recipientPhone must be a string");
-  }
-  if (
-    body.recipientAddress !== undefined &&
-    body.recipientAddress !== null &&
-    typeof body.recipientAddress !== "string"
-  ) {
-    throw new HttpError(400, "recipientAddress must be a string");
-  }
-  if (
-    body.expectedDeliveryAt !== undefined &&
-    body.expectedDeliveryAt !== null &&
-    typeof body.expectedDeliveryAt !== "string"
-  ) {
-    throw new HttpError(400, "expectedDeliveryAt must be a string");
-  }
-  if (
-    typeof body.expectedDeliveryAt === "string" &&
-    Number.isNaN(Date.parse(body.expectedDeliveryAt))
-  ) {
-    throw new HttpError(400, "expectedDeliveryAt must be a valid ISO date string");
-  }
-  if (body.paymentStatus !== undefined) {
-    if (typeof body.paymentStatus !== "string" || !allowedPaymentStatus.has(body.paymentStatus)) {
-      throw new HttpError(400, "paymentStatus is invalid");
-    }
-  }
-  if (body.shippingStatus !== undefined) {
-    if (
-      typeof body.shippingStatus !== "string" ||
-      !allowedShippingStatus.has(body.shippingStatus)
-    ) {
-      throw new HttpError(400, "shippingStatus is invalid");
-    }
-  }
+  const body = req.body as z.infer<typeof createExternalOrderBodySchema>;
 
   const data = await createOrderService({
     organizationId: req.organizationId!,
     userId: req.userId,
-    customerId: body.customerId as string | undefined,
-    assignedMemberId: body.assignedMemberId as string | undefined,
-    paymentMethod: body.paymentMethod as string | undefined,
-    paymentStatus: body.paymentStatus as
-      | "pending"
-      | "paid"
-      | "failed"
-      | "refunded"
-      | undefined,
-    shippingStatus: body.shippingStatus as
-      | "pending"
-      | "shipping"
-      | "completed"
-      | "cancelled"
-      | "returned"
-      | undefined,
-    discountAmount: body.discountAmount as number | undefined,
-    shippingFee: body.shippingFee as number | undefined,
-    notes: body.notes as string | undefined,
-    recipientName: body.recipientName as string | undefined,
-    recipientPhone: body.recipientPhone as string | undefined,
-    recipientAddress: body.recipientAddress as string | undefined,
-    expectedDeliveryAt: body.expectedDeliveryAt as string | undefined,
-    items,
+    customerId: body.customerId,
+    assignedMemberId: body.assignedMemberId,
+    paymentMethod: body.paymentMethod,
+    paymentStatus: body.paymentStatus,
+    shippingStatus: body.shippingStatus,
+    discountAmount: body.discountAmount,
+    shippingFee: body.shippingFee,
+    notes: body.notes ?? undefined,
+    recipientName: body.recipientName ?? undefined,
+    recipientPhone: body.recipientPhone ?? undefined,
+    recipientAddress: body.recipientAddress ?? undefined,
+    expectedDeliveryAt: body.expectedDeliveryAt,
+    items: body.items,
   });
 
-  res.status(201).json({ data });
+  sendSuccess(res, data, { statusCode: 201 });
 };

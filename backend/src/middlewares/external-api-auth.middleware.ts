@@ -66,14 +66,17 @@ export const externalApiAuthMiddleware: RequestHandler = async (req, _res, next)
   req.userId = key.createdBy ?? undefined;
   req.apiKeyId = key.id;
 
-  await db
+  const touchedAt = new Date();
+  void db
     .update(apiKeys)
     .set({
-      lastUsedAt: new Date(),
-      updatedAt: new Date(),
+      lastUsedAt: touchedAt,
+      updatedAt: touchedAt,
     })
-    .where(eq(apiKeys.id, key.id));
+    .where(eq(apiKeys.id, key.id))
+    .catch((error) => {
+      console.error("Failed to update api_keys.last_used_at", error);
+    });
 
   next();
 };
-

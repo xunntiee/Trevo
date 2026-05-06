@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import { sendSuccess } from "../../lib/api-response";
 import {
   getCashflowSummaryService,
   listExpensesService,
@@ -18,17 +19,17 @@ export const getCashflowSummaryController: RequestHandler = async (req, res) => 
     from: from && !Number.isNaN(from.getTime()) ? from : undefined,
     to: to && !Number.isNaN(to.getTime()) ? to : undefined,
   });
-  res.json(result);
+  sendSuccess(res, result);
 };
 
 export const syncOrdersToIncomesController: RequestHandler = async (req, res) => {
   const result = await syncOrdersToIncomesService(req.organizationId!, req.userId);
-  res.json(result);
+  sendSuccess(res, result);
 };
 
 export const syncStockInToExpensesController: RequestHandler = async (req, res) => {
   const result = await syncStockInToExpensesService(req.organizationId!, req.userId);
-  res.json(result);
+  sendSuccess(res, result);
 };
 
 export const listIncomesController: RequestHandler = async (req, res) => {
@@ -42,7 +43,11 @@ export const listIncomesController: RequestHandler = async (req, res) => {
     page,
     limit,
   });
-  res.json(result);
+  sendSuccess(res, result.data, {
+    meta: {
+      pagination: result.pagination,
+    },
+  });
 };
 
 export const listExpensesController: RequestHandler = async (req, res) => {
@@ -56,5 +61,9 @@ export const listExpensesController: RequestHandler = async (req, res) => {
     page,
     limit,
   });
-  res.json(result);
+  sendSuccess(res, result.data, {
+    meta: {
+      pagination: result.pagination,
+    },
+  });
 };

@@ -170,5 +170,5 @@ export async function deleteCategoryService(
     .delete(categories)
     .where(and(eq(categories.id, id), eq(categories.organizationId, organizationId)));
 
-  return { success: true };
+  return { deleted: true };
 }

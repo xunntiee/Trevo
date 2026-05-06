@@ -1,0 +1,31 @@
+import { z } from "zod";
+
+export const orgSlugParamsSchema = z.object({
+  orgSlug: z.string().trim().min(1),
+});
+
+export const publicOrderParamsSchema = z.object({
+  orgSlug: z.string().trim().min(1),
+  orderId: z.string().trim().min(1),
+});
+
+export const createPublicOrderBodySchema = z.object({
+  customerName: z.string().trim().min(2),
+  customerPhone: z.string().trim().min(5),
+  customerAddress: z.string().trim().min(5),
+  notes: z.string().trim().nullable().optional(),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().trim().min(1),
+        quantity: z.number().int().positive(),
+      })
+    )
+    .min(1),
+});
+
+export const mockPaymentCallbackBodySchema = z.object({
+  paymentToken: z.string().trim().min(10),
+  status: z.enum(["paid", "failed"]),
+});
+

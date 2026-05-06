@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, ilike, isNull } from "drizzle-orm";
+import { and, eq, ilike, isNull, ne, or } from "drizzle-orm";
 import { db } from "../../db";
 import { categories, products } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
+import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
 
 type ListProductsInput = {
@@ -53,14 +54,38 @@ async function ensureCategoryBelongsOrg(categoryId: string, organizationId: stri
   }
 }
 
+async function ensureUniqueSku(
+  organizationId: string,
+  sku: string | null | undefined,
+  excludeProductId?: string
+) {
+  const normalizedSku = sku?.trim();
+  if (!normalizedSku) {
+    return;
+  }
+
+  const existing = await db.query.products.findFirst({
+    where: and(
+      eq(products.organizationId, organizationId),
+      eq(products.sku, normalizedSku),
+      isNull(products.deletedAt),
+      excludeProductId ? ne(products.id, excludeProductId) : undefined
+    ),
+    columns: { id: true },
+  });
+
+  if (existing) {
+    throw new HttpError(409, "SKU already exists in this organization");
+  }
+}
+
 export async function listProductsService(input: ListProductsInput) {
   const { organizationId, userId, search, categoryId, includeInactive } = input;
   await resolveAccess(organizationId, userId, "product", "view");
-  const conditions = [eq(products.organizationId, organizationId)];
+  const conditions = [eq(products.organizationId, organizationId), isNull(products.deletedAt)];
 
   if (!includeInactive) {
     conditions.push(eq(products.isActive, true));
-    conditions.push(isNull(products.deletedAt));
   }
 
   if (categoryId) {
@@ -68,7 +93,15 @@ export async function listProductsService(input: ListProductsInput) {
   }
 
   if (search) {
-    conditions.push(ilike(products.name, `%${search}%`));
+    const likeQuery = `%${search}%`;
+    const searchCondition = or(
+      ilike(products.name, likeQuery),
+      ilike(products.sku, likeQuery),
+      ilike(products.barcode, likeQuery)
+    );
+    if (searchCondition) {
+      conditions.push(searchCondition);
+    }
   }
 
   return db.query.products.findMany({
@@ -116,6 +149,7 @@ export async function createProductService(input: CreateProductInput) {
   if (categoryId) {
     await ensureCategoryBelongsOrg(categoryId, organizationId);
   }
+  await ensureUniqueSku(organizationId, sku);
 
   const [created] = await db
     .insert(products)
@@ -128,6 +162,7 @@ export async function createProductService(input: CreateProductInput) {
       barcode,
       salePrice,
       costPrice,
+      currentStock: 0,
       unit,
       isActive: isActive ?? true,
       createdBy: userId,
@@ -157,22 +192,77 @@ export async function updateProductService(input: UpdateProductInput) {
   if (categoryId) {
     await ensureCategoryBelongsOrg(categoryId, organizationId);
   }
+  await ensureUniqueSku(
+    organizationId,
+    input.sku === undefined ? existing.sku : input.sku,
+    existing.id
+  );
 
-  const [updated] = await db
-    .update(products)
-    .set({
-      categoryId: categoryId === undefined ? existing.categoryId : categoryId,
-      name: input.name ?? existing.name,
-      sku: input.sku === undefined ? existing.sku : input.sku,
-      barcode: input.barcode === undefined ? existing.barcode : input.barcode,
-      salePrice: input.salePrice ?? existing.salePrice,
-      costPrice: input.costPrice ?? existing.costPrice,
-      unit: input.unit === undefined ? existing.unit : input.unit,
-      isActive: input.isActive ?? existing.isActive,
-      updatedAt: new Date(),
-    })
-    .where(and(eq(products.id, id), eq(products.organizationId, organizationId)))
-    .returning();
+  const nextState = {
+    categoryId: categoryId === undefined ? existing.categoryId : categoryId,
+    name: input.name ?? existing.name,
+    sku: input.sku === undefined ? existing.sku : input.sku,
+    barcode: input.barcode === undefined ? existing.barcode : input.barcode,
+    salePrice: input.salePrice ?? existing.salePrice,
+    costPrice: input.costPrice ?? existing.costPrice,
+    unit: input.unit === undefined ? existing.unit : input.unit,
+    isActive: input.isActive ?? existing.isActive,
+  };
+
+  const updatedAt = new Date();
+  const [updated] = await db.transaction(async (tx) => {
+    const [nextProduct] = await tx
+      .update(products)
+      .set({
+        ...nextState,
+        updatedAt,
+      })
+      .where(and(eq(products.id, id), eq(products.organizationId, organizationId)))
+      .returning();
+
+    const priceChanged =
+      nextState.salePrice !== existing.salePrice ||
+      nextState.costPrice !== existing.costPrice;
+    const activeChanged = nextState.isActive !== existing.isActive;
+
+    if (priceChanged) {
+      await createAuditLogTx(tx, {
+        organizationId,
+        actorUserId: userId,
+        action: "product.price_changed",
+        entityType: "product",
+        entityId: existing.id,
+        beforeData: {
+          salePrice: existing.salePrice,
+          costPrice: existing.costPrice,
+        },
+        afterData: {
+          salePrice: nextState.salePrice,
+          costPrice: nextState.costPrice,
+        },
+        createdAt: updatedAt,
+      });
+    }
+
+    if (activeChanged) {
+      await createAuditLogTx(tx, {
+        organizationId,
+        actorUserId: userId,
+        action: "product.activation_changed",
+        entityType: "product",
+        entityId: existing.id,
+        beforeData: {
+          isActive: existing.isActive,
+        },
+        afterData: {
+          isActive: nextState.isActive,
+        },
+        createdAt: updatedAt,
+      });
+    }
+
+    return [nextProduct];
+  });
 
   return updated;
 }
@@ -203,5 +293,5 @@ export async function deleteProductService(
     throw new HttpError(404, "Product not found");
   }
 
-  return { success: true };
+  return { deleted: true };
 }

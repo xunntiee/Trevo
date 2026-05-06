@@ -4,7 +4,16 @@ import type { AddressInfo } from "node:net";
 import { and, eq } from "drizzle-orm";
 import { app } from "../app";
 import { closeDb, db } from "../db";
-import { expenses, incomes, member, orders, organization, user } from "../db/schema";
+import {
+  apiKeys,
+  auditLogs,
+  expenses,
+  incomes,
+  member,
+  orders,
+  organization,
+  user,
+} from "../db/schema";
 
 type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
 
@@ -46,7 +55,7 @@ async function main() {
         description: "integration category",
       },
     });
-    const categoryId = category.data.id as string;
+    const categoryId = category.id as string;
 
     const product = await request(baseUrl, "POST", "/api/v1/products", {
       headers: ownerHeaders,
@@ -59,9 +68,10 @@ async function main() {
         unit: "item",
       },
     });
-    const productId = product.data.id as string;
+    const productId = product.id as string;
+    assert.equal(product.currentStock, 0);
 
-    await request(baseUrl, "POST", "/api/v1/stocks/transactions", {
+    const stockInTx = await request(baseUrl, "POST", "/api/v1/stocks/transactions", {
       headers: ownerHeaders,
       body: {
         productId,
@@ -70,6 +80,7 @@ async function main() {
         notes: "integration seed stock",
       },
     });
+    assert(stockInTx.id);
 
     const qtyAfterIn = await request(
       baseUrl,
@@ -78,6 +89,14 @@ async function main() {
       { headers: ownerHeaders }
     );
     assert.equal(qtyAfterIn.quantities[productId], 30);
+
+    const productsAfterIn = await request(baseUrl, "GET", "/api/v1/products", {
+      headers: ownerHeaders,
+    });
+    const stockedProduct = productsAfterIn.find(
+      (item: { id: string; currentStock: number }) => item.id === productId
+    );
+    assert.equal(stockedProduct?.currentStock, 30);
 
     const customerMember = await request(baseUrl, "POST", "/api/v1/customers", {
       headers: memberHeaders,
@@ -93,8 +112,8 @@ async function main() {
         phone: "0900000002",
       },
     });
-    assert(customerMember.data.id);
-    assert(customerOwner.data.id);
+    assert(customerMember.id);
+    assert(customerOwner.id);
 
     const memberCustomerList = await request(baseUrl, "GET", "/api/v1/customers", {
       headers: memberHeaders,
@@ -102,18 +121,18 @@ async function main() {
     const ownerCustomerList = await request(baseUrl, "GET", "/api/v1/customers", {
       headers: ownerHeaders,
     });
-    assert(memberCustomerList.data.length >= 1);
-    assert(ownerCustomerList.data.length >= memberCustomerList.data.length);
+    assert(memberCustomerList.length >= 1);
+    assert(ownerCustomerList.length >= memberCustomerList.length);
 
     const workspaceMembers = await request(baseUrl, "GET", "/api/v1/workspace/members", {
       headers: ownerHeaders,
     });
-    assert(workspaceMembers.data.length >= 2);
+    assert(workspaceMembers.length >= 2);
 
     const memberOrder = await request(baseUrl, "POST", "/api/v1/orders", {
       headers: memberHeaders,
       body: {
-        customerId: customerMember.data.id,
+        customerId: customerMember.id,
         items: [{ productId, quantity: 3 }],
         paymentMethod: "cash",
         notes: "integration member order",
@@ -150,6 +169,24 @@ async function main() {
     );
     assert.equal(qtyAfterShip.quantities[productId], 27);
 
+    const productsAfterShip = await request(baseUrl, "GET", "/api/v1/products", {
+      headers: ownerHeaders,
+    });
+    const shippedProduct = productsAfterShip.find(
+      (item: { id: string; currentStock: number }) => item.id === productId
+    );
+    assert.equal(shippedProduct?.currentStock, 27);
+
+    const stockAuditRows = await db.query.auditLogs.findMany({
+      where: and(
+        eq(auditLogs.organizationId, ownerMembership.organizationId),
+        eq(auditLogs.action, "stock.manual_adjustment"),
+        eq(auditLogs.entityId, stockInTx.id)
+      ),
+      columns: { id: true },
+    });
+    assert.equal(stockAuditRows.length, 1);
+
     await request(baseUrl, "PATCH", `/api/v1/orders/${memberOrderId}/status`, {
       headers: memberHeaders,
       body: {
@@ -169,7 +206,7 @@ async function main() {
     const ownerOrder = await request(baseUrl, "POST", "/api/v1/orders", {
       headers: ownerHeaders,
       body: {
-        customerId: customerOwner.data.id,
+        customerId: customerOwner.id,
         items: [{ productId, quantity: 1 }],
         paymentMethod: "cash",
         notes: "integration owner order",
@@ -184,8 +221,8 @@ async function main() {
     const ownerOrderList = await request(baseUrl, "GET", "/api/v1/orders", {
       headers: ownerHeaders,
     });
-    assert(memberOrderList.data.length >= 1);
-    assert(ownerOrderList.data.length >= memberOrderList.data.length);
+    assert(memberOrderList.length >= 1);
+    assert(ownerOrderList.length >= memberOrderList.length);
 
     const forbiddenResponse = await requestRaw(
       baseUrl,
@@ -257,6 +294,58 @@ async function main() {
       columns: { id: true },
     });
     assert(expenseRows.length >= 1);
+
+    const createdApiKey = await request(baseUrl, "POST", "/api/v1/api-keys", {
+      headers: ownerHeaders,
+      body: {
+        name: `IT-KEY-${unique}`,
+      },
+    });
+    assert(createdApiKey.id);
+    assert(createdApiKey.rawKey);
+
+    const externalProductsResponse = await requestRaw(
+      baseUrl,
+      "GET",
+      "/api/external/products",
+      {
+        headers: {
+          "x-api-key": createdApiKey.rawKey,
+        },
+      }
+    );
+    assert.equal(externalProductsResponse.status, 200);
+    assert.equal(externalProductsResponse.headers.get("x-ratelimit-limit"), "120");
+    assert.equal(externalProductsResponse.headers.get("x-ratelimit-remaining"), "119");
+
+    await wait(150);
+
+    const storedApiKey = await db.query.apiKeys.findFirst({
+      where: and(
+        eq(apiKeys.id, createdApiKey.id),
+        eq(apiKeys.organizationId, ownerMembership.organizationId)
+      ),
+      columns: {
+        id: true,
+        lastUsedAt: true,
+      },
+    });
+    assert(storedApiKey);
+    assert.notEqual(storedApiKey.lastUsedAt, null);
+
+    await request(baseUrl, "POST", `/api/v1/api-keys/${createdApiKey.id}/revoke`, {
+      headers: ownerHeaders,
+    });
+
+    const apiKeyAuditRows = await db.query.auditLogs.findMany({
+      where: and(
+        eq(auditLogs.organizationId, ownerMembership.organizationId),
+        eq(auditLogs.action, "api_key.revoked"),
+        eq(auditLogs.entityId, createdApiKey.id)
+      ),
+      columns: { id: true },
+    });
+    assert.equal(apiKeyAuditRows.length, 1);
 
     console.log("Integration tests passed");
   } finally {
@@ -336,11 +425,24 @@ async function requestRaw(
 
   const text = await response.text();
   const data = text ? JSON.parse(text) : null;
+  const normalizedData =
+    data &&
+    typeof data === "object" &&
+    "success" in data &&
+    "data" in data &&
+    data.success === true
+      ? data.data
+      : data;
   return {
     ok: response.ok,
     status: response.status,
-    data,
+    data: normalizedData,
+    headers: response.headers,
   };
+}
+
+async function wait(ms: number) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 main().catch((error) => {
