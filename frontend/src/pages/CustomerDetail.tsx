@@ -1,10 +1,12 @@
 import { ArrowLeft } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
+import { PageHeader } from "@/components/page-header";
+import { StatePanel } from "@/components/state-panel";
+import { StatusPill } from "@/components/status-pill";
 import { useApiContext } from "@/hooks/use-api-context";
 import { getApiErrorMessage, getCustomerDetail } from "@/lib/api-client";
-import { formatCurrency, formatDateTime, statusBadgeClass } from "@/lib/order-ui";
-import { Badge } from "@/components/ui/badge";
+import { formatCurrency, formatDateTime } from "@/lib/order-ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -63,25 +65,27 @@ export default function CustomerDetailPage() {
 
   if (!context) {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
-        <p className="text-sm text-destructive">
-          Missing workspace context. Please select an organization first.
-        </p>
-      </div>
+      <StatePanel
+        tone="danger"
+        title="Missing workspace context"
+        message="Select an organization before opening customer detail."
+        className="mt-4"
+      />
     );
   }
 
   if (detailQuery.isError || !detailQuery.data) {
     return (
-      <Card className="mt-4">
-        <CardContent className="py-8">
-          <p className="text-sm text-destructive">
-            {detailQuery.isError
-              ? getApiErrorMessage(detailQuery.error)
-              : "Customer details are not available."}
-          </p>
-        </CardContent>
-      </Card>
+      <StatePanel
+        tone="danger"
+        title="Customer detail unavailable"
+        message={
+          detailQuery.isError
+            ? getApiErrorMessage(detailQuery.error)
+            : "Customer details are not available."
+        }
+        className="mt-4"
+      />
     );
   }
 
@@ -89,21 +93,23 @@ export default function CustomerDetailPage() {
 
   return (
     <div className="space-y-4 py-4">
-      <div className="flex items-center gap-2">
-        <Button asChild variant="ghost" size="icon">
-          <Link to="/customers">
-            <ArrowLeft className="size-4" />
-          </Link>
-        </Button>
-        <div>
-          <h2 className="text-xl font-semibold">Chi tiet khach hang</h2>
-          <p className="text-sm text-muted-foreground">Thong tin lien he va don gan day</p>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Customer detail"
+        title={customer.name}
+        description="Review the customer's primary contact profile and move directly into their recent order history."
+        actions={
+          <Button asChild variant="outline">
+            <Link to="/customers">
+              <ArrowLeft className="mr-2 size-4" />
+              Back to customers
+            </Link>
+          </Button>
+        }
+      />
 
-      <Card>
+      <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle>{customer.name}</CardTitle>
+          <CardTitle className="text-base">Contact profile</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
           <InfoItem label="So dien thoai" value={customer.phone || "-"} />
@@ -113,7 +119,7 @@ export default function CustomerDetailPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
           <CardTitle className="text-base">Don hang gan day</CardTitle>
         </CardHeader>
@@ -147,19 +153,13 @@ export default function CustomerDetailPage() {
                     <TableCell>{formatDateTime(order.createdAt)}</TableCell>
                     <TableCell className="text-right">{formatCurrency(order.total)}</TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={statusBadgeClass(order.paymentStatus)}>
-                        {order.paymentStatus}
-                      </Badge>
+                      <StatusPill value={order.paymentStatus} />
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={statusBadgeClass(order.shippingStatus)}>
-                        {order.shippingStatus}
-                      </Badge>
+                      <StatusPill value={order.shippingStatus} />
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={statusBadgeClass(order.status)}>
-                        {order.status}
-                      </Badge>
+                      <StatusPill value={order.status} />
                     </TableCell>
                   </TableRow>
                 ))

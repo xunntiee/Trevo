@@ -1,6 +1,15 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Boxes, DollarSign, Landmark, Wallet } from "lucide-react";
+import {
+  Boxes,
+  DollarSign,
+  Landmark,
+  Layers3,
+  Package2,
+  TrendingUp,
+  UsersRound,
+  Wallet,
+} from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -10,14 +19,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
+import { StatePanel } from "@/components/state-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  getCashflowSummaryWithRange,
-  listCategories,
-  listOrders,
-  listProducts,
-} from "@/lib/api-client";
-import { useApiContext } from "@/hooks/use-api-context";
 import {
   Select,
   SelectContent,
@@ -25,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -33,14 +39,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
+import { useApiContext } from "@/hooks/use-api-context";
+import {
+  getCashflowSummaryWithRange,
+  getApiErrorMessage,
+  listCategories,
+  listOrders,
+  listProducts,
+} from "@/lib/api-client";
+import { formatCurrency } from "@/lib/order-ui";
 
 type TimeRange = "7d" | "30d" | "90d";
 
@@ -67,6 +74,24 @@ function parseDeliveryInfo(value: string | null) {
   } catch {
     return null;
   }
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-4 py-4">
+      <Skeleton className="h-36 rounded-3xl" />
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <Skeleton key={`dashboard-kpi-${index}`} className="h-32 rounded-2xl" />
+        ))}
+      </div>
+      <div className="grid gap-4 xl:grid-cols-[1.35fr_0.95fr]">
+        <Skeleton className="h-[380px] rounded-2xl" />
+        <Skeleton className="h-[380px] rounded-2xl" />
+      </div>
+      <Skeleton className="h-[340px] rounded-2xl" />
+    </div>
+  );
 }
 
 export default function DashboardPage() {
@@ -127,41 +152,31 @@ export default function DashboardPage() {
   });
 
   if (isPending) {
-    return (
-      <div className="flex min-h-[220px] items-center justify-center rounded-xl border border-border bg-card">
-        <p className="text-sm text-muted-foreground">Loading workspace metrics...</p>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (!context) {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
-        <p className="text-sm text-destructive">
-          Missing workspace context. Please select an organization first.
-        </p>
-      </div>
+      <StatePanel
+        tone="danger"
+        title="Missing workspace context"
+        message="Select an organization before reviewing dashboard metrics."
+        className="mt-4"
+      />
     );
   }
-
-  const cashflow = cashflowQuery.data ?? { income: 0, expense: 0, net: 0 };
-  const categoriesCount = categoriesQuery.data?.length ?? 0;
-  const productsCount = productsQuery.data?.length ?? 0;
-  const totalStockUnits = (productsQuery.data ?? []).reduce(
-    (sum, product) => sum + product.currentStock,
-    0,
-  );
 
   const filteredOrders = (ordersQuery.data?.data ?? []).filter(
     (order) => new Date(order.createdAt).getTime() >= fromDate.getTime(),
   );
+  const summaryHasError =
+    cashflowQuery.isError || categoriesQuery.isError || productsQuery.isError || ordersQuery.isError;
 
   const trendData = useMemo(() => {
     const daily = new Map<string, number>();
     for (const order of filteredOrders) {
       const key = new Date(order.createdAt).toISOString().slice(0, 10);
-      const current = daily.get(key) ?? 0;
-      daily.set(key, current + order.total);
+      daily.set(key, (daily.get(key) ?? 0) + order.total);
     }
 
     return [...daily.entries()]
@@ -183,6 +198,7 @@ export default function DashboardPage() {
         map.set(item.productId, current);
       }
     }
+
     return [...map.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5);
   }, [filteredOrders]);
 
@@ -195,8 +211,7 @@ export default function DashboardPage() {
         deliveryInfo?.customerName ||
         deliveryInfo?.recipientName ||
         "Khach le";
-
-      const key = order.customer?.id ?? `${label}`;
+      const key = order.customer?.id ?? label;
       const current = map.get(key) ?? { label, orders: 0, revenue: 0 };
       current.orders += 1;
       current.revenue += order.total;
@@ -206,159 +221,210 @@ export default function DashboardPage() {
     return [...map.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5);
   }, [filteredOrders]);
 
+  const products = productsQuery.data ?? [];
   const cards = [
     {
-      title: "Income",
-      value: formatCurrency(cashflow.income),
+      title: "Doanh thu",
+      value: cashflowQuery.data ? formatCurrency(cashflowQuery.data.income) : "--",
+      hint: "Tong tien da ghi nhan trong ky",
       icon: Landmark,
     },
     {
-      title: "Expense",
-      value: formatCurrency(cashflow.expense),
+      title: "Chi phi",
+      value: cashflowQuery.data ? formatCurrency(cashflowQuery.data.expense) : "--",
+      hint: "Stock-in va chi phi van hanh da sync",
       icon: Wallet,
     },
     {
-      title: "Net Cashflow",
-      value: formatCurrency(cashflow.net),
+      title: "Dong tien rong",
+      value: cashflowQuery.data ? formatCurrency(cashflowQuery.data.net) : "--",
+      hint: "Doanh thu tru chi phi trong ky",
       icon: DollarSign,
     },
     {
-      title: "Total Categories",
-      value: `${categoriesCount}`,
-      icon: Activity,
+      title: "Danh muc",
+      value: categoriesQuery.data ? String(categoriesQuery.data.length) : "--",
+      hint: "Do phu taxonomy san pham",
+      icon: Layers3,
     },
     {
-      title: "Total Products",
-      value: `${productsCount}`,
-      icon: Boxes,
+      title: "San pham",
+      value: productsQuery.data ? String(productsQuery.data.length) : "--",
+      hint: "Tong SKU dang co trong catalog",
+      icon: Package2,
     },
     {
-      title: "Stock Units",
-      value: `${totalStockUnits}`,
+      title: "Ton kho",
+      value: productsQuery.data
+        ? `${products.reduce((sum, product) => sum + product.currentStock, 0)}`
+        : "--",
+      hint: "Tong don vi ton kho hien tai",
       icon: Boxes,
     },
   ];
 
   return (
     <div className="space-y-4 py-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">Overview</h2>
-        <Select value={range} onValueChange={(value) => setRange(value as TimeRange)}>
-          <SelectTrigger className="w-36">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="7d">Last 7 days</SelectItem>
-            <SelectItem value="30d">Last 30 days</SelectItem>
-            <SelectItem value="90d">Last 90 days</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+      <PageHeader
+        eyebrow="Overview"
+        title="Business control tower"
+        description="Track revenue health, stock coverage, and order momentum from one place before moving into operations."
+        actions={
+          <Select value={range} onValueChange={(value) => setRange(value as TimeRange)}>
+            <SelectTrigger className="w-[150px] bg-background">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="7d">Last 7 days</SelectItem>
+              <SelectItem value="30d">Last 30 days</SelectItem>
+              <SelectItem value="90d">Last 90 days</SelectItem>
+            </SelectContent>
+          </Select>
+        }
+      />
+
+      {summaryHasError ? (
+        <StatePanel
+          tone="danger"
+          title="Some dashboard widgets could not be loaded"
+          message="Trevo keeps the rest of the dashboard visible, but one or more data panels failed to refresh. Open the affected section and retry."
+        />
+      ) : null}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {cards.map((card) => (
-          <Card key={card.title}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">{card.title}</CardTitle>
-              <card.icon className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{card.value}</div>
+          <Card key={card.title} className="border-border/70 shadow-sm shadow-black/[0.02]">
+            <CardContent className="p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">{card.title}</p>
+                  <p className="text-2xl font-semibold tracking-tight">{card.value}</p>
+                </div>
+                <div className="rounded-2xl border border-border/70 bg-muted/20 p-3">
+                  <card.icon className="size-5 text-muted-foreground" />
+                </div>
+              </div>
+              <p className="mt-4 text-sm leading-6 text-muted-foreground">{card.hint}</p>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card>
+      <div className="grid gap-4 xl:grid-cols-[1.35fr_0.95fr]">
+        <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
           <CardHeader>
             <CardTitle className="text-base">Revenue trend</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Monitor the sales curve inside the selected reporting window.
+            </p>
           </CardHeader>
-          <CardContent className="h-[320px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trendData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" />
-                <YAxis />
-                <Tooltip formatter={(value: number) => formatCurrency(value)} />
-                <Line
-                  type="monotone"
-                  dataKey="revenue"
-                  stroke="#2563eb"
-                  strokeWidth={2}
-                  dot={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+          <CardContent className="h-[340px]">
+            {ordersQuery.isError ? (
+              <StatePanel tone="danger" message={getApiErrorMessage(ordersQuery.error)} />
+            ) : trendData.length === 0 ? (
+              <EmptyState
+                icon={TrendingUp}
+                title="No order trend yet"
+                description="Trevo will draw revenue movement here once confirmed or paid orders exist in the selected range."
+                className="min-h-[260px]"
+              />
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trendData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="date" tickLine={false} axisLine={false} />
+                  <YAxis tickLine={false} axisLine={false} />
+                  <Tooltip formatter={(value: number) => formatCurrency(value)} />
+                  <Line
+                    type="monotone"
+                    dataKey="revenue"
+                    stroke="hsl(var(--primary))"
+                    strokeWidth={2.5}
+                    dot={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
           <CardHeader>
             <CardTitle className="text-base">Top products</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Best-selling lines by value within the current window.
+            </p>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Product</TableHead>
-                  <TableHead className="text-right">Qty</TableHead>
-                  <TableHead className="text-right">Revenue</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {topProducts.length === 0 ? (
+            {ordersQuery.isError ? (
+              <StatePanel tone="danger" message={getApiErrorMessage(ordersQuery.error)} />
+            ) : topProducts.length === 0 ? (
+              <EmptyState
+                icon={Package2}
+                title="No product ranking yet"
+                description="Add a few orders first to show which items drive the most revenue."
+                className="min-h-[260px]"
+              />
+            ) : (
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={3} className="h-20 text-center text-muted-foreground">
-                      No order data in selected range.
-                    </TableCell>
+                    <TableHead>Product</TableHead>
+                    <TableHead className="text-right">Qty</TableHead>
+                    <TableHead className="text-right">Revenue</TableHead>
                   </TableRow>
-                ) : (
-                  topProducts.map((item) => (
+                </TableHeader>
+                <TableBody>
+                  {topProducts.map((item) => (
                     <TableRow key={item.name}>
                       <TableCell className="font-medium">{item.name}</TableCell>
                       <TableCell className="text-right">{item.qty}</TableCell>
                       <TableCell className="text-right">{formatCurrency(item.revenue)}</TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
       </div>
 
-      <Card>
+      <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
           <CardTitle className="text-base">Top customers</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Customers generating the strongest order volume and cash contribution.
+          </p>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Customer</TableHead>
-                <TableHead className="text-right">Orders</TableHead>
-                <TableHead className="text-right">Revenue</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {topCustomers.length === 0 ? (
+          {ordersQuery.isError ? (
+            <StatePanel tone="danger" message={getApiErrorMessage(ordersQuery.error)} />
+          ) : topCustomers.length === 0 ? (
+            <EmptyState
+              icon={UsersRound}
+              title="No customer leaders yet"
+              description="Once orders are flowing, this section will rank the customers contributing the most revenue."
+            />
+          ) : (
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={3} className="h-20 text-center text-muted-foreground">
-                    No customer data in selected range.
-                  </TableCell>
+                  <TableHead>Customer</TableHead>
+                  <TableHead className="text-right">Orders</TableHead>
+                  <TableHead className="text-right">Revenue</TableHead>
                 </TableRow>
-              ) : (
-                topCustomers.map((item) => (
+              </TableHeader>
+              <TableBody>
+                {topCustomers.map((item) => (
                   <TableRow key={item.label}>
                     <TableCell className="font-medium">{item.label}</TableCell>
                     <TableCell className="text-right">{item.orders}</TableCell>
                     <TableCell className="text-right">{formatCurrency(item.revenue)}</TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>

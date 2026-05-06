@@ -29,12 +29,25 @@ const pageTitles: Record<string, string> = {
   "/orders/:orderId": "Chi Tiet Don Hang",
   "/customers": "Khach Hang",
   "/cashflow": "Cashflow",
-  "/settings": "He Thong",
-  "/settings/workspace": "Workspace Members",
+  "/settings": "Quan Tri He Thong",
+  "/settings/documents": "Tai Lieu",
+  "/settings/organization": "To Chuc",
+  "/settings/configuration": "Cai Dat",
+  "/settings/account": "Tai Khoan",
+  "/settings/workspace": "To Chuc",
+  "/settings/members": "Thanh Vien Workspace",
+  "/system/api-keys": "API Keys",
 };
+
+const dynamicPageTitles: Array<{ matcher: RegExp; title: string }> = [
+  { matcher: /^\/orders\/[^/]+$/, title: "Chi Tiet Don Hang" },
+  { matcher: /^\/orders\/[^/]+\/print$/, title: "In Hoa Don" },
+  { matcher: /^\/customers\/[^/]+$/, title: "Chi Tiet Khach Hang" },
+];
 
 export default function DashboardLayout() {
   const { data: session } = authClient.useSession();
+  const { data: activeOrganization } = authClient.useActiveOrganization();
   const { data: orgs, isPending: orgsPending } =
     authClient.useListOrganizations();
   const location = useLocation();
@@ -43,6 +56,11 @@ export default function DashboardLayout() {
     const direct = pageTitles[location.pathname];
     if (direct) {
       return direct;
+    }
+
+    const dynamic = dynamicPageTitles.find(({ matcher }) => matcher.test(location.pathname));
+    if (dynamic) {
+      return dynamic.title;
     }
 
     const firstSegment = `/${location.pathname.split("/").filter(Boolean)[0] ?? ""}`;
@@ -56,6 +74,7 @@ export default function DashboardLayout() {
         avatar: session.user.image || "",
       }
     : { name: "", email: "", avatar: "" };
+  const workspaceLabel = activeOrganization?.name || orgs?.[0]?.name || "Trevo Workspace";
 
   if (orgsPending) {
     return (
@@ -78,14 +97,14 @@ export default function DashboardLayout() {
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset>
-        <header className="flex h-16 shrink-0 items-center justify-between gap-2 transition-[width,height] ease-linear border-b pr-4">
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-2 border-b bg-background/85 pr-4 backdrop-blur supports-[backdrop-filter]:bg-background/70">
           <div className="flex items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 h-4" />
             <Breadcrumb>
               <BreadcrumbList>
                 <BreadcrumbItem className="hidden md:block">
-                  <BreadcrumbLink href="#">Trevo Workspace</BreadcrumbLink>
+                  <BreadcrumbLink href="#">{workspaceLabel}</BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator className="hidden md:block" />
                 <BreadcrumbItem>
@@ -99,8 +118,10 @@ export default function DashboardLayout() {
             <NavUser user={user} />
           </div>
         </header>
-        <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-          <Outlet />
+        <div className="flex flex-1 flex-col bg-[radial-gradient(circle_at_top,_hsl(var(--muted))_0%,_transparent_35%)]">
+          <div className="mx-auto flex w-full max-w-[1640px] flex-1 flex-col gap-4 p-4">
+            <Outlet />
+          </div>
         </div>
       </SidebarInset>
     </SidebarProvider>

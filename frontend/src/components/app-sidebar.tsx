@@ -1,6 +1,8 @@
 import * as React from "react";
 import {
   Boxes,
+  BookText,
+  Building2,
   ContactRound,
   GalleryVerticalEnd,
   KeyRound,
@@ -10,7 +12,9 @@ import {
   PlusCircle,
   ReceiptText,
   ScanLine,
+  Settings2,
   ShieldCheck,
+  UserRoundCog,
   Wallet,
 } from "lucide-react";
 import { NavMain, type NavHub, type NavLeafItem } from "@/components/nav-main";
@@ -51,11 +55,13 @@ const hubs: NavHub[] = [
     children: [{ title: "Cashflow", url: "/cashflow", icon: Wallet }],
   },
   {
-    title: "He thong",
-    icon: KeyRound,
+    title: "Quan tri he thong",
+    icon: ShieldCheck,
     children: [
-      { title: "Workspace", url: "/settings/workspace", icon: ShieldCheck },
-      { title: "API Keys", url: "/settings/api-keys", icon: KeyRound },
+      { title: "Tai lieu", url: "/settings/documents", icon: BookText },
+      { title: "To chuc", url: "/settings/organization", icon: Building2 },
+      { title: "Cai dat", url: "/settings/configuration", icon: Settings2 },
+      { title: "Tai khoan", url: "/settings/account", icon: UserRoundCog },
     ],
   },
 ];
@@ -75,6 +81,11 @@ const quickActions: NavLeafItem[] = [
     title: "Nhap kho",
     url: "/stocks",
     icon: ScanLine,
+  },
+  {
+    title: "API Keys",
+    url: "/system/api-keys",
+    icon: KeyRound,
   },
 ];
 

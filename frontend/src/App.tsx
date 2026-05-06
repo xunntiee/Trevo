@@ -22,6 +22,10 @@ const CustomerDetailPage = lazy(() => import("./pages/CustomerDetail"));
 const CashflowPage = lazy(() => import("./pages/Cashflow"));
 const ApiKeysPage = lazy(() => import("./pages/ApiKeys"));
 const WorkspaceMembersPage = lazy(() => import("./pages/WorkspaceMembers"));
+const SystemDocumentsPage = lazy(() => import("./pages/SystemDocuments"));
+const SystemOrganizationPage = lazy(() => import("./pages/SystemOrganization"));
+const SystemSettingsPage = lazy(() => import("./pages/SystemSettings"));
+const SystemAccountPage = lazy(() => import("./pages/SystemAccount"));
 
 function RouteFallback() {
   return (
@@ -60,8 +64,14 @@ function App() {
                 <Route path="/customers" element={<CustomersPage />} />
                 <Route path="/customers/:customerId" element={<CustomerDetailPage />} />
                 <Route path="/cashflow" element={<CashflowPage />} />
-                <Route path="/settings/api-keys" element={<ApiKeysPage />} />
-                <Route path="/settings/workspace" element={<WorkspaceMembersPage />} />
+                <Route path="/settings/documents" element={<SystemDocumentsPage />} />
+                <Route path="/settings/organization" element={<SystemOrganizationPage />} />
+                <Route path="/settings/configuration" element={<SystemSettingsPage />} />
+                <Route path="/settings/account" element={<SystemAccountPage />} />
+                <Route path="/settings/api-keys" element={<SystemSettingsPage />} />
+                <Route path="/settings/workspace" element={<Navigate to="/settings/organization" replace />} />
+                <Route path="/settings/members" element={<WorkspaceMembersPage />} />
+                <Route path="/system/api-keys" element={<ApiKeysPage />} />
               </Route>
             </Route>
 

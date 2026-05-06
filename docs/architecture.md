@@ -11,6 +11,8 @@ Trevo is a modular monolith built for a serious demo of retail operations. It us
 - authenticates through Better Auth client
 - sends internal API calls to `/api/v1`
 - sends public store calls to `/api/public`
+- route-level code splitting for major pages
+- shared shell patterns for page headers, empty states, and state panels
 
 ### Backend
 - Express API server

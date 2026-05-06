@@ -26,6 +26,8 @@ Trevo is now beyond thesis-only MVP status. The repository supports a serious en
 - Workspace member visibility page
 - Frontend form validation for high-value forms
 - Skeleton/empty/error states on major pages
+- Shared page-header / state-panel / empty-state patterns across core pages
+- System administration section for documents, organization, settings, and account
 - Demo seed and reset scripts
 - Environment-driven backend and frontend configuration
 - Docker Compose path for full demo startup

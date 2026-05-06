@@ -1,18 +1,15 @@
 import { type FormEvent, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDownToLine, ArrowUpFromLine, Boxes, PackageSearch, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
+import { StatePanel } from "@/components/state-panel";
+import { StatusPill } from "@/components/status-pill";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   Select,
   SelectContent,
@@ -20,6 +17,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { useApiContext } from "@/hooks/use-api-context";
 import {
   createStockTransaction,
@@ -27,6 +27,19 @@ import {
   listProducts,
   listStockTransactions,
 } from "@/lib/api-client";
+import { formatDateTime } from "@/lib/order-ui";
+
+function StockSkeleton() {
+  return (
+    <div className="space-y-4 py-4">
+      <Skeleton className="h-36 rounded-3xl" />
+      <div className="grid gap-4 xl:grid-cols-[0.92fr_1.08fr]">
+        <Skeleton className="h-[460px] rounded-2xl" />
+        <Skeleton className="h-[460px] rounded-2xl" />
+      </div>
+    </div>
+  );
+}
 
 export default function StockPage() {
   const queryClient = useQueryClient();
@@ -96,6 +109,15 @@ export default function StockPage() {
     return map;
   }, [productsQuery.data]);
 
+  const totalUnits = useMemo(
+    () => (productsQuery.data ?? []).reduce((sum, product) => sum + product.currentStock, 0),
+    [productsQuery.data],
+  );
+  const lowStockCount = useMemo(
+    () => (productsQuery.data ?? []).filter((product) => product.currentStock <= 10).length,
+    [productsQuery.data],
+  );
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -111,7 +133,7 @@ export default function StockPage() {
     }
 
     if ((type === "in" || type === "out") && quantityValue < 0) {
-      toast.error("Use positive quantity for IN/OUT");
+      toast.error("Use positive quantity for IN and OUT movements");
       return;
     }
 
@@ -123,158 +145,268 @@ export default function StockPage() {
     });
   };
 
-  if (isPending) {
-    return <p className="text-sm text-muted-foreground">Loading workspace context...</p>;
+  if (isPending || productsQuery.isLoading || transactionsQuery.isLoading) {
+    return <StockSkeleton />;
   }
 
   if (!context) {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
-        <p className="text-sm text-destructive">
-          Missing workspace context. Please select an organization first.
-        </p>
-      </div>
+      <StatePanel
+        tone="danger"
+        title="Missing workspace context"
+        message="Select an organization before working with stock controls."
+        className="mt-4"
+      />
     );
   }
 
   return (
     <div className="space-y-4 py-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Create Stock Transaction</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form className="grid gap-4 md:grid-cols-4" onSubmit={handleSubmit}>
-            <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="stock-product">Product</Label>
-              <Select value={productId} onValueChange={setProductId} required>
-                <SelectTrigger id="stock-product">
-                  <SelectValue placeholder="Select a product" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(productsQuery.data ?? []).map((product) => (
-                    <SelectItem key={product.id} value={product.id}>
-                      {product.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+      <PageHeader
+        eyebrow="Inventory"
+        title="Stock control desk"
+        description="Record inbound, outbound, and adjustment movements while keeping current stock and transaction history visible side by side."
+      />
 
-            <div className="space-y-2">
-              <Label htmlFor="stock-type">Type</Label>
-              <Select value={type} onValueChange={(val) => setType(val as "in" | "out" | "adjustment")} required>
-                <SelectTrigger id="stock-type">
-                  <SelectValue placeholder="Select type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="in">IN</SelectItem>
-                  <SelectItem value="out">OUT</SelectItem>
-                  <SelectItem value="adjustment">ADJUSTMENT</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <MetricCard
+          icon={Boxes}
+          label="Tracked products"
+          value={String(productsQuery.data?.length ?? 0)}
+          hint="Catalog items currently participating in stock control"
+        />
+        <MetricCard
+          icon={ArrowUpFromLine}
+          label="Units on hand"
+          value={String(totalUnits)}
+          hint="Combined on-hand quantity across all products"
+        />
+        <MetricCard
+          icon={SlidersHorizontal}
+          label="Low stock watch"
+          value={String(lowStockCount)}
+          hint="Products at or below the current alert threshold of 10 units"
+        />
+      </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="stock-quantity">Quantity</Label>
-              <Input
-                id="stock-quantity"
-                type="number"
-                step={1}
-                value={quantity}
-                onChange={(event) => setQuantity(event.target.value)}
-                required
-              />
-            </div>
-
-            <div className="space-y-2 md:col-span-4">
-              <Label htmlFor="stock-notes">Notes</Label>
-              <Input
-                id="stock-notes"
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                placeholder="Optional note"
-              />
-            </div>
-
-            <div className="md:col-span-4">
-              <Button type="submit" disabled={createMutation.isPending}>
-                {createMutation.isPending ? "Saving..." : "Create Transaction"}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
+      <div className="grid gap-4 xl:grid-cols-[0.92fr_1.08fr]">
+        <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
           <CardHeader>
-            <CardTitle>Current Quantities</CardTitle>
+            <CardTitle className="text-base">Create stock transaction</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Use this panel for manual inventory movements during operations or demo recovery.
+            </p>
           </CardHeader>
           <CardContent>
-            {productsQuery.isLoading ? (
-              <p className="text-sm text-muted-foreground">Loading quantities...</p>
-            ) : productsQuery.isError ? (
-              <p className="text-sm text-destructive">
-                {getApiErrorMessage(productsQuery.error)}
-              </p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead className="text-right">Quantity</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(productsQuery.data ?? []).map((product) => (
-                    <TableRow key={product.id}>
-                      <TableCell>{product.name}</TableCell>
-                      <TableCell className="text-right">{product.currentStock}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
+            <form className="space-y-4" onSubmit={handleSubmit}>
+              <div className="space-y-2">
+                <Label htmlFor="stock-product">Product</Label>
+                <Select value={productId} onValueChange={setProductId} required>
+                  <SelectTrigger id="stock-product">
+                    <SelectValue placeholder="Select a product" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(productsQuery.data ?? []).map((product) => (
+                      <SelectItem key={product.id} value={product.id}>
+                        {product.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="stock-type">Movement type</Label>
+                  <Select
+                    value={type}
+                    onValueChange={(value) => setType(value as "in" | "out" | "adjustment")}
+                    required
+                  >
+                    <SelectTrigger id="stock-type">
+                      <SelectValue placeholder="Select type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="in">IN</SelectItem>
+                      <SelectItem value="out">OUT</SelectItem>
+                      <SelectItem value="adjustment">ADJUSTMENT</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="stock-quantity">Quantity</Label>
+                  <Input
+                    id="stock-quantity"
+                    type="number"
+                    step={1}
+                    value={quantity}
+                    onChange={(event) => setQuantity(event.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="stock-notes">Notes</Label>
+                <Textarea
+                  id="stock-notes"
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="Why this transaction happened, who requested it, or what it corrects"
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <Button type="submit" disabled={createMutation.isPending}>
+                  {createMutation.isPending ? "Saving..." : "Create transaction"}
+                </Button>
+              </div>
+            </form>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Latest Transactions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {transactionsQuery.isLoading ? (
-              <p className="text-sm text-muted-foreground">Loading transactions...</p>
-            ) : transactionsQuery.isError ? (
-              <p className="text-sm text-destructive">
-                {getApiErrorMessage(transactionsQuery.error)}
-              </p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead className="text-right">Qty</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(transactionsQuery.data?.data ?? []).map((transaction) => (
-                    <TableRow key={transaction.id}>
-                      <TableCell>
-                        {productNameById.get(transaction.productId) ?? transaction.productId}
-                      </TableCell>
-                      <TableCell className="uppercase">{transaction.type}</TableCell>
-                      <TableCell className="text-right">{transaction.quantity}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
+        <div className="space-y-4">
+          <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+            <CardHeader>
+              <CardTitle className="text-base">Current quantities</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {productsQuery.isError ? (
+                <StatePanel tone="danger" message={getApiErrorMessage(productsQuery.error)} />
+              ) : (productsQuery.data ?? []).length === 0 ? (
+                <EmptyState
+                  icon={PackageSearch}
+                  title="No products available"
+                  description="Create products first so stock tracking has real catalog items to work with."
+                  className="min-h-[220px]"
+                />
+              ) : (
+                <div className="overflow-hidden rounded-2xl border border-border/70">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Product</TableHead>
+                        <TableHead className="text-right">Quantity</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {(productsQuery.data ?? []).map((product) => (
+                        <TableRow key={product.id}>
+                          <TableCell className="font-medium">{product.name}</TableCell>
+                          <TableCell className="text-right">{product.currentStock}</TableCell>
+                          <TableCell>
+                            <StatusPill
+                              value={
+                                product.currentStock <= 0
+                                  ? "cancelled"
+                                  : product.currentStock <= 10
+                                    ? "pending"
+                                    : "confirmed"
+                              }
+                              label={
+                                product.currentStock <= 0
+                                  ? "Out of stock"
+                                  : product.currentStock <= 10
+                                    ? "Low"
+                                    : "Healthy"
+                              }
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+            <CardHeader>
+              <CardTitle className="text-base">Latest transactions</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {transactionsQuery.isError ? (
+                <StatePanel tone="danger" message={getApiErrorMessage(transactionsQuery.error)} />
+              ) : (transactionsQuery.data?.data ?? []).length === 0 ? (
+                <EmptyState
+                  icon={ArrowDownToLine}
+                  title="No stock movements yet"
+                  description="Once the first stock transaction is recorded, the movement log appears here for traceability."
+                  className="min-h-[220px]"
+                />
+              ) : (
+                <div className="overflow-hidden rounded-2xl border border-border/70">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Product</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead className="text-right">Qty</TableHead>
+                        <TableHead>Created</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {(transactionsQuery.data?.data ?? []).map((transaction) => (
+                        <TableRow key={transaction.id}>
+                          <TableCell className="font-medium">
+                            {productNameById.get(transaction.productId) ?? transaction.productId}
+                          </TableCell>
+                          <TableCell>
+                            <StatusPill
+                              value={
+                                transaction.type === "out"
+                                  ? "cancelled"
+                                  : transaction.type === "adjustment"
+                                    ? "shipping"
+                                    : "confirmed"
+                              }
+                              label={transaction.type.toUpperCase()}
+                            />
+                          </TableCell>
+                          <TableCell className="text-right">{transaction.quantity}</TableCell>
+                          <TableCell>{formatDateTime(transaction.createdAt)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
+  );
+}
+
+function MetricCard({
+  icon: Icon,
+  label,
+  value,
+  hint,
+}: {
+  icon: typeof Boxes;
+  label: string;
+  value: string;
+  hint: string;
+}) {
+  return (
+    <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+      <CardContent className="p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">{label}</p>
+            <p className="text-2xl font-semibold tracking-tight">{value}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-muted/20 p-3">
+            <Icon className="size-5 text-muted-foreground" />
+          </div>
+        </div>
+        <p className="mt-4 text-sm leading-6 text-muted-foreground">{hint}</p>
+      </CardContent>
+    </Card>
   );
 }

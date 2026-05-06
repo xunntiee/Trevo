@@ -132,3 +132,60 @@ export const publicOrderFormSchema = z.object({
     )
     .min(1, "Choose at least one product before placing the order."),
 });
+
+export const organizationInfoFormSchema = z.object({
+  name: z.string().trim().min(2, "Organization name must be at least 2 characters."),
+  slug: z
+    .string()
+    .trim()
+    .min(2, "Slug must be at least 2 characters.")
+    .regex(/^[a-z0-9-]+$/, "Slug can only contain lowercase letters, numbers, and hyphens."),
+  logo: z
+    .string()
+    .trim()
+    .optional()
+    .refine(
+      (value) => !value || z.url().safeParse(value).success,
+      "Logo must be a valid URL."
+    ),
+  taxId: z.string().trim().optional(),
+  phone: z.string().trim().optional(),
+  email: z
+    .string()
+    .trim()
+    .optional()
+    .refine((value) => !value || z.email().safeParse(value).success, "Email must be valid."),
+  address: z.string().trim().optional(),
+  website: z
+    .string()
+    .trim()
+    .optional()
+    .refine((value) => !value || z.url().safeParse(value).success, "Website must be a valid URL."),
+});
+
+export const organizationPaymentFormSchema = z.object({
+  bankName: z.string().trim().min(2, "Bank name must be at least 2 characters."),
+  accountNumber: z.string().trim().min(4, "Account number must be at least 4 characters."),
+  accountHolder: z.string().trim().min(2, "Account holder must be at least 2 characters."),
+  webhookSecret: z.string().trim().min(6, "Webhook secret must be at least 6 characters."),
+});
+
+export const accountProfileFormSchema = z.object({
+  name: z.string().trim().min(2, "Display name must be at least 2 characters."),
+});
+
+export const accountPasswordFormSchema = z
+  .object({
+    currentPassword: z.string().min(6, "Current password is required."),
+    newPassword: z.string().min(6, "New password must be at least 6 characters."),
+    confirmPassword: z.string().min(6, "Please confirm your new password."),
+  })
+  .superRefine((value, ctx) => {
+    if (value.newPassword !== value.confirmPassword) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["confirmPassword"],
+        message: "Password confirmation does not match.",
+      });
+    }
+  });

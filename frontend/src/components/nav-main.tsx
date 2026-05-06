@@ -48,7 +48,7 @@ export function NavMain({ hubs, quickActions }: NavMainProps) {
   return (
     <>
       <SidebarGroup>
-        <SidebarGroupLabel>Điều Hướng</SidebarGroupLabel>
+        <SidebarGroupLabel>Dieu huong</SidebarGroupLabel>
         <SidebarMenu>
           {hubs.map((hub) => {
             if (hub.url) {
@@ -109,7 +109,7 @@ export function NavMain({ hubs, quickActions }: NavMainProps) {
       </SidebarGroup>
 
       <SidebarGroup>
-        <SidebarGroupLabel>Quick Actions</SidebarGroupLabel>
+        <SidebarGroupLabel>Thao tac nhanh</SidebarGroupLabel>
         <SidebarMenu>
           {quickActions.map((action) => (
             <SidebarMenuItem key={action.url}>

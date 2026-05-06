@@ -3,6 +3,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Minus, PackageSearch, Plus, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
+import { StatePanel } from "@/components/state-panel";
 import { useApiContext } from "@/hooks/use-api-context";
 import {
   createOrder,
@@ -34,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 
 type PosLine = {
   productId: string;
@@ -242,35 +246,35 @@ export default function OrderCreatePosPage() {
 
   if (!context) {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
-        <p className="text-sm text-destructive">
-          Missing workspace context. Please select an organization first.
-        </p>
-      </div>
+      <StatePanel
+        tone="danger"
+        title="Missing workspace context"
+        message="Select an organization before opening the POS order flow."
+        className="mt-4"
+      />
     );
   }
 
   return (
     <div className="space-y-4 py-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-xl font-semibold">Tao don hang moi</h2>
-          <p className="text-sm text-muted-foreground">
-            POS order flow cho khach hang va giao nhan noi bo, san sang cho demo thao tac thuc te.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => navigate("/orders")}>
-            Huy bo
-          </Button>
-          <Button
-            disabled={createMutation.isPending || lines.length === 0}
-            onClick={submitOrder}
-          >
-            {createMutation.isPending ? "Dang tao..." : "Hoan tat don hang"}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="POS"
+        title="Create internal order"
+        description="Build an order from live catalog items, assign ownership, and capture delivery plus payment context in one flow."
+        actions={
+          <>
+            <Button variant="outline" onClick={() => navigate("/orders")}>
+              Cancel
+            </Button>
+            <Button
+              disabled={createMutation.isPending || lines.length === 0}
+              onClick={submitOrder}
+            >
+              {createMutation.isPending ? "Creating..." : "Complete order"}
+            </Button>
+          </>
+        }
+      />
 
       {fieldErrors.items ? (
         <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
@@ -294,17 +298,14 @@ export default function OrderCreatePosPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             {productsQuery.isError ? (
-              <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
-                {getApiErrorMessage(productsQuery.error)}
-              </div>
+              <StatePanel tone="danger" message={getApiErrorMessage(productsQuery.error)} />
             ) : (productsQuery.data ?? []).length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border/70 bg-muted/20 p-8 text-center">
-                <PackageSearch className="mx-auto size-9 text-muted-foreground" />
-                <h3 className="mt-3 text-base font-medium">No products matched</h3>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Adjust the search term or create more products before running the POS demo.
-                </p>
-              </div>
+              <EmptyState
+                icon={PackageSearch}
+                title="No products matched"
+                description="Adjust the search term or create more products before running the POS flow."
+                className="min-h-[260px]"
+              />
             ) : (
               <div className="grid gap-2 md:grid-cols-2">
                 {(productsQuery.data ?? []).map((product) => (
@@ -561,7 +562,7 @@ export default function OrderCreatePosPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="order-notes">Ghi chu</Label>
-                <Input
+                <Textarea
                   id="order-notes"
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}

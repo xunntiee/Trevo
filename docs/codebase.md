@@ -62,10 +62,16 @@ Trevo/
 ### Shared app shell
 - `frontend/src/layouts/DashboardLayout.tsx`
 - `frontend/src/components/app-sidebar.tsx`
+- `frontend/src/components/page-header.tsx`
+- `frontend/src/components/empty-state.tsx`
+- `frontend/src/components/state-panel.tsx`
+- `frontend/src/components/status-pill.tsx`
 
 ### Feature modules
 - `frontend/src/features/products/`
   - decomposed product management UI and logic
+- `frontend/src/features/system/`
+  - reusable API key manager used by the system settings surface
 
 ### Key pages
 - `frontend/src/pages/Products.tsx`
@@ -79,6 +85,10 @@ Trevo/
 - `frontend/src/pages/ApiKeys.tsx`
 - `frontend/src/pages/PublicOrder.tsx`
 - `frontend/src/pages/WorkspaceMembers.tsx`
+- `frontend/src/pages/SystemDocuments.tsx`
+- `frontend/src/pages/SystemOrganization.tsx`
+- `frontend/src/pages/SystemSettings.tsx`
+- `frontend/src/pages/SystemAccount.tsx`
 
 ### Frontend shared helpers
 - `frontend/src/lib/api-client.ts`
@@ -89,9 +99,9 @@ Trevo/
 ## Routing summary
 
 ### Internal authenticated routes
-- `/dashboard`
+- `/`
 - `/products`
-- `/stock`
+- `/stocks`
 - `/customers`
 - `/customers/:customerId`
 - `/orders`
@@ -99,8 +109,11 @@ Trevo/
 - `/orders/:orderId`
 - `/orders/:orderId/print`
 - `/cashflow`
-- `/api-keys`
-- `/settings/workspace`
+- `/system/api-keys`
+- `/settings/documents`
+- `/settings/organization`
+- `/settings/configuration`
+- `/settings/account`
 
 ### Public routes
 - `/:orgSlug/order`
