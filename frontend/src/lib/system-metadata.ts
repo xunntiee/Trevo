@@ -1,11 +1,23 @@
 import { z } from "zod";
 
 const organizationMetadataSchema = z.object({
+  legalName: z.string().default(""),
+  organizationCode: z.string().default(""),
   taxId: z.string().default(""),
   phone: z.string().default(""),
   email: z.string().default(""),
   address: z.string().default(""),
   website: z.string().default(""),
+  supportPhone: z.string().default(""),
+  supportEmail: z.string().default(""),
+  currencyCode: z.string().default("VND"),
+  locale: z.string().default("vi-VN"),
+  timezone: z.string().default("Asia/Ho_Chi_Minh"),
+  coverImageUrl: z.string().default(""),
+  brandColor: z.string().default(""),
+  storefrontHeadline: z.string().default(""),
+  orderPrefix: z.string().default("OD"),
+  invoicePrefix: z.string().default("INV"),
   payment: z
     .object({
       bankName: z.string().default(""),

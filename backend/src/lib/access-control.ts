@@ -71,9 +71,9 @@ const ownerPermissions: PermissionMap = {
   },
   workspace: {
     view: "all",
-    create: null,
-    update: null,
-    delete: null,
+    create: "all",
+    update: "all",
+    delete: "all",
   },
 };
 

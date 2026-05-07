@@ -1,4 +1,6 @@
 import { AlertCircle } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
+import { StatePanel } from "@/components/state-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getApiErrorMessage } from "@/lib/api-client";
 import { CategorySidebar } from "@/features/products/components/CategorySidebar";
@@ -17,17 +19,27 @@ export default function ProductsPage() {
 
   if (!logic.context) {
     return (
-      <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-6 text-sm text-destructive">
-        <div className="flex items-center gap-2">
-          <AlertCircle className="size-4" />
-          Missing workspace context. Select an organization before managing products.
-        </div>
-      </div>
+      <StatePanel
+        tone="danger"
+        title="Missing workspace context"
+        message={
+          <div className="flex items-center gap-2">
+            <AlertCircle className="size-4" />
+            Select an organization before managing products.
+          </div>
+        }
+      />
     );
   }
 
   return (
     <div className="space-y-4 py-4">
+      <PageHeader
+        eyebrow="Product and inventory"
+        title="Catalog management"
+        description="Maintain categories, pricing, availability, and stock-facing product details from one structured workspace."
+      />
+
       <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
         <CategorySidebar
           categories={logic.categories}
@@ -155,4 +167,3 @@ function ProductsPageSkeleton() {
     </div>
   );
 }
-

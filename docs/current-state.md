@@ -1,85 +1,86 @@
 # Current State
 
-Trevo is now beyond thesis-only MVP status. The repository supports a serious end-to-end demo with stable core business flows, reproducible demo data, and clearer setup instructions.
+Trevo is a serious-demo mini ERP for retail operations. It is inspired by Ritel, but intentionally keeps a smaller scope: catalog, stock, customers, orders, cashflow, dashboard, public ordering, and external API access.
 
-## What is implemented
+## What Works Now
 
-### Identity and organization
+### Identity and workspace
 - Better Auth email/password authentication
-- Multi-tenant organization context
-- Owner/member access model
-- Route-level authorization middleware
+- organization context through Better Auth organization plugin
+- owner/member role model
+- internal API context through `x-organization-id` and `x-user-id`
+- route-level authorization middleware
 
-### Operations modules
-- Category and product management
-- Stock transactions with `products.currentStock`
-- Customer management with assignments
-- Internal order management
-- POS order creation flow
-- Cashflow summary, incomes, expenses, and sync helpers
-- Public order flow by organization slug
-- API key management and external API access
+### Business modules
+- category and product management
+- denormalized product stock through `products.currentStock`
+- immutable stock transaction history
+- customer management with own/all access scope
+- internal order list, filters, detail page, status update, and POS creation
+- order stock side effects on shipping/return paths
+- paid order to income sync
+- cashflow summary, incomes, expenses, and recovery sync endpoints
+- public order page by organization slug
+- API key management and external product/order API
 
-### Serious-demo additions
-- Order detail page
-- Print-friendly invoice view
-- Workspace member visibility page
-- Frontend form validation for high-value forms
-- Skeleton/empty/error states on major pages
-- Shared page-header / state-panel / empty-state patterns across core pages
-- System administration section for documents, organization, settings, and account
-- Demo seed and reset scripts
-- Environment-driven backend and frontend configuration
-- Docker Compose path for full demo startup
+### Frontend surfaces
+- dashboard rebuilt as an operations control surface
+- product management split into feature components and hook logic
+- stock, customers, customer detail, orders, order detail, POS, cashflow
+- print-friendly invoice page
+- public order flow
+- system area for documents, organization, settings, and account
+- shared UI primitives for page headers, empty states, state panels, status pills, and textareas
 
-## Current serious-demo baseline
+### Demo operations
+- deterministic seed/reset scripts
+- demo accounts and stable fixture data
+- Docker Compose stack with PostgreSQL, backend, and frontend
+- `.env.example` files for root, backend, and frontend
 
-The following flows are now demo-ready:
+## Current Demo Flows
 
-1. Owner manages catalog and stock
-- browse categories and products
-- review current stock directly from product data
+1. Owner catalog and stock
+- login as owner
+- review dashboard, products, categories, and stock
 - inspect stock history
 
-2. Staff creates and manages orders
-- create orders from the internal POS page
-- navigate to order detail
-- update order status safely
+2. Staff internal order
+- login as member
+- create order from POS
+- open order detail
+- update payment/shipping/order status
 - print invoice
 
-3. Public customer ordering
-- browse products by `/[orgSlug]/order`
-- submit a public order
-- poll order status
-- simulate payment callback
+3. Public order
+- open `/:orgSlug/order`
+- create a guest order
+- initialize or simulate payment
+- track public order status
 
-4. External integration flow
-- use seeded API key to list products
+4. External API
+- use `x-api-key`
+- list products
 - create external orders
-- inspect `lastUsedAt` and revocation behavior
+- inspect API key last-used/revoke behavior
 
-## Demo data included
+## Known Gaps
 
-The seeded dataset creates:
-- 1 organization: `trevo-demo`
-- 1 owner account
-- 1 member account
-- category tree
-- multiple products with stock
-- assigned customers
-- internal orders in different states
-- one public order example
-- cashflow records
-- external API key example
+These gaps do not block a serious demo, but they matter before calling Trevo production-ready:
+- frontend bundle still has large chunk warnings
+- rate limiting is in-memory and not shared across instances
+- no CI/CD pipeline
+- no monitoring, tracing, or alerting
+- no automated database backup/restore workflow
+- workspace member UI is visibility-first, not full CRUD
+- invoice is browser-print HTML, not a PDF/export pipeline
+- dashboard is frontend-computed from list endpoints, not a dedicated analytics backend
+- public payment is demo/mock oriented, not a real payment gateway integration
 
-## Known remaining gaps
+## Current Readiness
 
-Trevo is credible for a serious demo, but still not a full production system.
+- thesis/demo readiness: strong
+- internal stakeholder demo readiness: credible
+- production readiness: partial
 
-Remaining gaps:
-- frontend vendor bundle is still larger than ideal
-- no Redis/shared rate limiter for multi-instance deployment
-- no background job queue
-- no CI/CD or infrastructure monitoring
-- workspace member management is visibility-first, not full CRUD
-- invoice output is print-focused HTML, not a full PDF pipeline
+Trevo should now be improved by hardening existing flows, not by adding unrelated ERP modules.

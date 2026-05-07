@@ -116,6 +116,8 @@ export default function WorkspaceMembersPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Member</TableHead>
+                <TableHead>Department</TableHead>
+                <TableHead>Job title</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead className="text-right">Assigned customers</TableHead>
                 <TableHead className="text-right">Assigned orders</TableHead>
@@ -128,8 +130,13 @@ export default function WorkspaceMembersPage() {
                     <div className="space-y-1">
                       <p className="font-medium">{member.name}</p>
                       <p className="text-sm text-muted-foreground">{member.email}</p>
+                      {member.memberCode ? (
+                        <p className="text-xs text-muted-foreground">{member.memberCode}</p>
+                      ) : null}
                     </div>
                   </TableCell>
+                  <TableCell>{member.departmentName ?? "-"}</TableCell>
+                  <TableCell>{member.jobTitle ?? member.jobRoleName ?? "-"}</TableCell>
                   <TableCell>
                     <Badge variant={member.role === "owner" ? "default" : "secondary"}>
                       {member.role}

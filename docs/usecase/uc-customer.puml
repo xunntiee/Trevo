@@ -5,15 +5,15 @@ skinparam actorStyle stickman
 actor "Owner" as Owner
 actor "Member" as Member
 
-usecase "Dang nhap" as L
-usecase "Quan ly khach hang" as C0
-usecase "Xem danh sach khach hang" as C1
-usecase "Tim kiem khach hang" as C2
-usecase "Them khach hang" as C3
-usecase "Cap nhat khach hang" as C4
-usecase "Xoa khach hang" as C5
-usecase "Xem chi tiet khach hang" as C6
-usecase "Xem don hang gan day" as C7
+usecase "Login" as L
+usecase "Manage customers" as C0
+usecase "View customer list" as C1
+usecase "Search customers" as C2
+usecase "Create customer" as C3
+usecase "Update customer" as C4
+usecase "Delete customer" as C5
+usecase "View customer detail" as C6
+usecase "View recent orders" as C7
 
 Owner --> C0
 Member --> C0
@@ -28,3 +28,5 @@ C0 ..> C6 : <<include>>
 C6 ..> C7 : <<include>>
 
 @enduml
+
+

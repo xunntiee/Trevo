@@ -17,10 +17,24 @@ type CreateCustomerInput = {
   organizationId: string;
   userId?: string;
   name: string;
+  customerCode?: string;
+  customerType?: "retail" | "wholesale" | "distributor" | "company";
+  status?: "active" | "blocked" | "archived";
   phone?: string;
   email?: string;
   address?: string;
   notes?: string;
+  companyName?: string;
+  taxCode?: string;
+  contactPerson?: string;
+  avatarUrl?: string;
+  sourceChannel?: string;
+  preferredPaymentMethod?: string;
+  paymentTermsDays?: number;
+  creditLimit?: number;
+  currentDebt?: number;
+  loyaltyTier?: string;
+  loyaltyPoints?: number;
 };
 
 type UpdateCustomerInput = {
@@ -28,10 +42,24 @@ type UpdateCustomerInput = {
   userId?: string;
   id: string;
   name?: string;
+  customerCode?: string | null;
+  customerType?: "retail" | "wholesale" | "distributor" | "company";
+  status?: "active" | "blocked" | "archived";
   phone?: string | null;
   email?: string | null;
   address?: string | null;
   notes?: string | null;
+  companyName?: string | null;
+  taxCode?: string | null;
+  contactPerson?: string | null;
+  avatarUrl?: string | null;
+  sourceChannel?: string | null;
+  preferredPaymentMethod?: string | null;
+  paymentTermsDays?: number | null;
+  creditLimit?: number | null;
+  currentDebt?: number | null;
+  loyaltyTier?: string | null;
+  loyaltyPoints?: number | null;
 };
 
 export async function listCustomersService(input: ListCustomersInput) {
@@ -56,6 +84,8 @@ export async function listCustomersService(input: ListCustomersInput) {
     const likeQuery = `%${safeSearch}%`;
     const searchCondition = or(
       ilike(customers.name, likeQuery),
+      ilike(customers.customerCode, likeQuery),
+      ilike(customers.companyName, likeQuery),
       ilike(customers.phone, likeQuery),
       ilike(customers.email, likeQuery),
       ilike(customers.address, likeQuery)
@@ -130,14 +160,50 @@ export async function getCustomerByIdService(
     },
   });
 
+  const [{ orderCount, lifetimeValue, lastOrderAt }] = await db
+    .select({
+      orderCount: sql<number>`count(*)`,
+      lifetimeValue: sql<number>`coalesce(sum(${orders.total}), 0)`,
+      lastOrderAt: sql<Date | null>`max(${orders.createdAt})`,
+    })
+    .from(orders)
+    .where(and(eq(orders.organizationId, organizationId), eq(orders.customerId, customer.id)));
+
   return {
     customer,
     recentOrders,
+    stats: {
+      orderCount: Number(orderCount),
+      lifetimeValue: Number(lifetimeValue),
+      lastOrderAt: lastOrderAt ? new Date(lastOrderAt).toISOString() : null,
+    },
   };
 }
 
 export async function createCustomerService(input: CreateCustomerInput) {
-  const { organizationId, userId, name, phone, email, address, notes } = input;
+  const {
+    organizationId,
+    userId,
+    name,
+    customerCode,
+    customerType,
+    status,
+    phone,
+    email,
+    address,
+    notes,
+    companyName,
+    taxCode,
+    contactPerson,
+    avatarUrl,
+    sourceChannel,
+    preferredPaymentMethod,
+    paymentTermsDays,
+    creditLimit,
+    currentDebt,
+    loyaltyTier,
+    loyaltyPoints,
+  } = input;
   const access = await resolveAccess(organizationId, userId, "customer", "create");
 
   const [created] = await db
@@ -145,11 +211,25 @@ export async function createCustomerService(input: CreateCustomerInput) {
     .values({
       id: randomUUID(),
       organizationId,
+      customerCode,
       name,
+      customerType: customerType ?? "retail",
+      status: status ?? "active",
       phone,
       email,
       address,
       notes,
+      companyName,
+      taxCode,
+      contactPerson,
+      avatarUrl,
+      sourceChannel,
+      preferredPaymentMethod,
+      paymentTermsDays,
+      creditLimit: creditLimit ?? 0,
+      currentDebt: currentDebt ?? 0,
+      loyaltyTier,
+      loyaltyPoints: loyaltyPoints ?? 0,
       createdBy: access.userId,
       assignedTo: access.memberId,
       updatedAt: new Date(),
@@ -186,10 +266,42 @@ export async function updateCustomerService(input: UpdateCustomerInput) {
     .update(customers)
     .set({
       name: input.name ?? existing.name,
+      customerCode:
+        input.customerCode === undefined ? existing.customerCode : input.customerCode,
+      customerType: input.customerType ?? existing.customerType,
+      status: input.status ?? existing.status,
       phone: input.phone === undefined ? existing.phone : input.phone,
       email: input.email === undefined ? existing.email : input.email,
       address: input.address === undefined ? existing.address : input.address,
       notes: input.notes === undefined ? existing.notes : input.notes,
+      companyName:
+        input.companyName === undefined ? existing.companyName : input.companyName,
+      taxCode: input.taxCode === undefined ? existing.taxCode : input.taxCode,
+      contactPerson:
+        input.contactPerson === undefined
+          ? existing.contactPerson
+          : input.contactPerson,
+      avatarUrl: input.avatarUrl === undefined ? existing.avatarUrl : input.avatarUrl,
+      sourceChannel:
+        input.sourceChannel === undefined ? existing.sourceChannel : input.sourceChannel,
+      preferredPaymentMethod:
+        input.preferredPaymentMethod === undefined
+          ? existing.preferredPaymentMethod
+          : input.preferredPaymentMethod,
+      paymentTermsDays:
+        input.paymentTermsDays === undefined
+          ? existing.paymentTermsDays
+          : input.paymentTermsDays,
+      creditLimit:
+        input.creditLimit === undefined ? existing.creditLimit : (input.creditLimit ?? 0),
+      currentDebt:
+        input.currentDebt === undefined ? existing.currentDebt : (input.currentDebt ?? 0),
+      loyaltyTier:
+        input.loyaltyTier === undefined ? existing.loyaltyTier : input.loyaltyTier,
+      loyaltyPoints:
+        input.loyaltyPoints === undefined
+          ? existing.loyaltyPoints
+          : (input.loyaltyPoints ?? 0),
       updatedAt: new Date(),
     })
     .where(and(eq(customers.id, id), eq(customers.organizationId, organizationId)))

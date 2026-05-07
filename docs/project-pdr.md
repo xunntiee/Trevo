@@ -1,96 +1,90 @@
-# Trevo Project PDR
+# Project PDR
 
-## 1. Thesis framing
+## Product Positioning
 
-Trevo is the simplified thesis version of Ritel. The objective is not to clone the whole ERP, but to preserve the most defensible operational logic:
-
-- product and inventory
-- customers and orders
+Trevo is a simplified retail operations system inspired by Ritel. It is not a full ERP clone. The product keeps the business flows that matter most for a credible demo:
+- catalog
+- stock
+- customers
+- orders
 - cashflow
 - dashboard
-- public ordering
-- external integration baseline
+- public order
+- external API
 
-## 2. Current comparison: Ritel vs Trevo
+## Ritel vs Trevo
 
 ### Ritel
-
 - broader mini-ERP surface
-- more mature web workflow coverage
-- deeper business modules and operational detail
+- deeper organization, document, RFQ, contract, HR, and finance modules
+- mature operational workflows and dense dashboard/reporting patterns
 
 ### Trevo
+- intentionally smaller
+- focused on core retail operations
+- optimized for serious demo and thesis defense
+- avoids broad modules until the current core is stable
 
-- smaller, thesis-focused scope
-- already supports end-to-end internal/public/external flows
-- intentionally defers non-core domains such as RFQ, contracts, attendance, documents
+## Ritel Ideas Preserved In Trevo
 
-## 3. High-value Ritel ideas already kept in Trevo
+- owner/member access model
+- own/all access scope
+- immutable stock movement history
+- order lifecycle with stock and cashflow side effects
+- public ordering by organization slug
+- external API protected by API key
+- dashboard as an operational control surface
+- system settings area for organization/account/configuration
 
-1. RBAC owner/member + own/all access
-2. immutable stock transaction model
-3. order lifecycle with stock side-effects
-4. order paid -> income sync
-5. public order by org slug
-6. API key security controls
-7. dashboard summary for defense/demo
+## Current User Roles
 
-## 4. Logic improvements added in this revision
+### Owner
+- full organization access
+- manage catalog, stock, customers, orders, cashflow, API keys, system settings
+- view workspace members
 
-1. internal POS order now stores delivery info consistently
-2. guest/internal orders must identify a recipient
-3. order completion now requires real shipping/payment progress
-4. workspace member list is available for assignee-driven flows
-5. dashboard/customer reporting uses real names more reliably
-6. order list performance improved by avoiding naive per-row lookups
+### Member
+- own/assigned customer and order access
+- operational access to product, category, stock, and cashflow
+- no API key administration
 
-## 5. Recommended additions that are reasonable for Trevo
+### Public customer
+- browse public catalog
+- create public order
+- track order/payment status
 
-These are practical and still aligned with the simplified scope:
+### External system
+- call external endpoints by API key
+- list products
+- create orders
 
-1. workspace/member management UI
-2. order detail page with full delivery/payment timeline
-3. invoice printing/export
-4. external API expansion:
-   - order detail
-   - order status
-   - customer sync
-5. one optional differentiator:
-   - reorder point automation, or
-   - POS shift open/close
+## Acceptance Criteria
 
-## 6. Scope boundaries
+Trevo is serious-demo ready when:
+1. owner can demonstrate catalog, stock, dashboard, and system settings.
+2. member can create and process an internal order.
+3. public customer can create and track an order.
+4. external API can be called with a seeded API key.
+5. demo data can be reset and seeded repeatedly.
+6. frontend/backend builds pass.
+7. backend integration tests pass.
+8. docs match current behavior.
 
-### In scope
+## Current Weak Points
 
-- auth/org context
-- RBAC
-- category/product
-- stock transactions
-- customer management
-- internal orders
-- cashflow sync
-- dashboard
-- public order
-- API key + external API minimum
+- dashboard aggregates mostly on the frontend
+- external rate limit is in-memory
+- payment flow is mock/demo oriented
+- workspace member management is not full CRUD
+- no frontend smoke tests
+- no CI/CD or monitoring story
 
-### Out of scope
+## Product Recommendation
 
-- RFQ
-- contracts
-- attendance
-- documents
-- full OAuth/SSO server
-- full production-grade accounting/reporting suite
-
-## 7. Defense acceptance criteria
-
-1. internal flow works end-to-end
-2. public flow works end-to-end
-3. external API flow works by API key
-4. build/test pass
-5. docs match codebase behavior
-
-## 8. Final recommendation
-
-Trevo is no longer missing its MVP core. The right next move is not adding many new modules. The right move is hardening the current flows, improving presentation quality, and adding one carefully chosen differentiator only if time remains.
+Do not expand into RFQ, contracts, attendance, or document management yet. The next product work should make the existing system more reliable:
+- backend dashboard endpoints
+- frontend bundle optimization
+- browser smoke tests
+- member administration
+- payment transaction logging
+- production deployment hardening

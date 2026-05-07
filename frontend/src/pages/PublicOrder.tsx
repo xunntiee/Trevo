@@ -250,13 +250,32 @@ export default function PublicOrderPage() {
                     className="rounded-2xl border border-border/70 bg-background/80 p-4 shadow-sm shadow-black/[0.02]"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div>
+                      <div className="flex items-start gap-3">
+                        {product.imageUrl ? (
+                          <img
+                            src={product.imageUrl}
+                            alt={product.name}
+                            className="size-12 rounded-xl border border-border/70 object-cover"
+                          />
+                        ) : null}
+                        <div>
                         <p className="font-medium">{product.name}</p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {product.categoryName ?? "Chua phan loai"}
                         </p>
+                          <p className="text-xs text-muted-foreground">
+                            Min {product.minOrderQty} / step {product.orderQtyStep}
+                          </p>
+                        </div>
                       </div>
-                      <Badge variant="secondary">{formatCurrency(product.salePrice)}</Badge>
+                      <div className="text-right">
+                        <Badge variant="secondary">{formatCurrency(product.salePrice)}</Badge>
+                        {product.listPrice > product.salePrice ? (
+                          <p className="mt-1 text-xs text-muted-foreground line-through">
+                            {formatCurrency(product.listPrice)}
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
 
                     <div className="mt-4 flex items-end justify-between gap-3">
@@ -266,7 +285,7 @@ export default function PublicOrderPage() {
                       <Input
                         type="number"
                         min={0}
-                        step={1}
+                        step={product.orderQtyStep}
                         value={quantities[product.id] ?? 0}
                         onChange={(event) =>
                           setQuantities((prev) => ({

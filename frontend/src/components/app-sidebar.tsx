@@ -5,19 +5,15 @@ import {
   Building2,
   ContactRound,
   GalleryVerticalEnd,
-  KeyRound,
   LayoutDashboard,
-  PackagePlus,
   PackageSearch,
-  PlusCircle,
   ReceiptText,
-  ScanLine,
   Settings2,
   ShieldCheck,
   UserRoundCog,
   Wallet,
 } from "lucide-react";
-import { NavMain, type NavHub, type NavLeafItem } from "@/components/nav-main";
+import { NavMain, type NavHub } from "@/components/nav-main";
 import { TeamSwitcher } from "@/components/team-switcher";
 import {
   Sidebar,
@@ -66,29 +62,6 @@ const hubs: NavHub[] = [
   },
 ];
 
-const quickActions: NavLeafItem[] = [
-  {
-    title: "Tao don hang",
-    url: "/orders/new",
-    icon: PlusCircle,
-  },
-  {
-    title: "Them danh muc",
-    url: "/categories",
-    icon: PackagePlus,
-  },
-  {
-    title: "Nhap kho",
-    url: "/stocks",
-    icon: ScanLine,
-  },
-  {
-    title: "API Keys",
-    url: "/system/api-keys",
-    icon: KeyRound,
-  },
-];
-
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: orgs } = authClient.useListOrganizations();
 
@@ -114,7 +87,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <TeamSwitcher teams={teams} />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain hubs={hubs} quickActions={quickActions} />
+        <NavMain hubs={hubs} />
       </SidebarContent>
       <SidebarRail />
     </Sidebar>

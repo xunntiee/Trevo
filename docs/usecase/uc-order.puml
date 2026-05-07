@@ -5,18 +5,18 @@ skinparam actorStyle stickman
 actor "Owner" as Owner
 actor "Member" as Member
 
-usecase "Dang nhap" as L
-usecase "Quan ly don hang noi bo" as O0
-usecase "Xem danh sach va loc don hang" as O1
-usecase "Tao don hang POS" as O2
-usecase "Gan nguoi phu trach" as O3
-usecase "Nhap thong tin giao hang" as O4
-usecase "Cap nhat trang thai don" as O5
-usecase "Bat dau giao hang" as O6
-usecase "Danh dau da giao" as O7
-usecase "Danh dau da thanh toan" as O8
-usecase "Huy don" as O9
-usecase "Tra hang" as O10
+usecase "Login" as L
+usecase "Manage internal orders" as O0
+usecase "View and filter orders" as O1
+usecase "Create POS order" as O2
+usecase "Assign responsible member" as O3
+usecase "Enter delivery info" as O4
+usecase "Update order status" as O5
+usecase "Start shipping" as O6
+usecase "Mark delivered" as O7
+usecase "Mark paid" as O8
+usecase "Cancel order" as O9
+usecase "Return order" as O10
 
 Owner --> O0
 Member --> O0
@@ -35,3 +35,5 @@ O9 ..> O5 : <<extend>>
 O10 ..> O5 : <<extend>>
 
 @enduml
+
+

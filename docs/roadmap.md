@@ -1,60 +1,126 @@
 # Roadmap
 
-## Serious-demo status
+Trevo has reached the serious-demo baseline. The next roadmap should focus on reliability, clarity, and delivery quality.
 
-Trevo now has the minimum credible surface area for a serious retail operations demo:
-- stable setup path
-- deterministic demo seed/reset workflow
-- catalog, stock, customer, order, cashflow, public order, and external API flows
-- order detail and invoice print surfaces
-- owner/member visibility and role separation
+## Completed
 
-## Completed hardening work
+### Core modules
+- auth and organization context
+- owner/member RBAC
+- categories and products
+- stock transactions and denormalized `currentStock`
+- customers and assignments
+- internal orders and POS order creation
+- cashflow summary, incomes, expenses, and sync
+- dashboard
+- public order flow
+- API key and external API
 
-### UX and surface completion
-- product page refactor
-- major form validation with Zod
+### Hardening
+- route-level authorization
+- Zod validation on core backend routes
+- audit logs for selected critical mutations
+- API key revoke/expiry/last-used behavior
+- external API rate-limit headers
+- deterministic demo seed/reset
+- Docker Compose demo path
+
+### Frontend polish
+- product feature decomposition
 - order detail page
-- print-friendly invoice page
-- workspace member visibility page
-- route-level code splitting for large frontend pages
+- invoice print page
+- system administration pages
+- dashboard rebuilt as an operations surface
+- shared page/header/state patterns
 
-### Backend and data integrity
-- stock denormalization via `products.currentStock`
-- transactional stock updates
-- API response envelope
-- route-level authorization middleware
-- audit logging for critical mutations
-- external API rate limiting and API key `lastUsedAt`
+## Phase 1: Stabilize Current Demo
 
-### Demo operations
-- `.env.example` files
-- Docker Compose stack
-- deterministic demo seed and reset scripts
-- startup and demo guide
+Goal: make the existing serious demo dependable.
 
-## Recommended next steps
+Tasks:
+1. Add Playwright smoke tests for login, dashboard, products, stock, POS order, order detail, public order.
+2. Add Docker smoke test notes or script.
+3. Add frontend manual chunks to reduce bundle warnings.
+4. Add a short demo checklist for common failure recovery.
+5. Validate that seed/reset works on a clean database and after repeated runs.
 
-These are the next pragmatic improvements after the serious-demo baseline.
+Exit criteria:
+- frontend build passes
+- backend build passes
+- backend integration tests pass
+- demo seed/reset passes from clean DB
+- browser smoke path is documented or automated
 
-### High-value next steps
-1. Split the remaining large frontend vendor chunk
-2. Add workspace member CRUD for owners
-3. Add export/download variants beyond browser print
-4. Add light dashboard drilldowns by customer or date range
+## Phase 2: Backend Analytics and Reporting
 
-### Production-oriented next steps
-1. Replace in-memory rate limiting with Redis-backed state
-2. Add CI for builds and backend integration tests
-3. Add deployment monitoring and health dashboards
-4. Add automated backup and restore workflow
+Goal: stop making the dashboard depend on heavy list endpoints.
 
-## Non-goals for the next cycle
+Tasks:
+1. Add `/api/v1/dashboard/summary`.
+2. Add `/api/v1/dashboard/revenue-trend`.
+3. Add `/api/v1/dashboard/top-products`.
+4. Add `/api/v1/dashboard/top-customers`.
+5. Add `/api/v1/dashboard/stock-risk`.
+6. Refactor frontend dashboard queries to use these endpoints.
 
-Do not prioritize these before the items above:
+Exit criteria:
+- dashboard data is server-aggregated
+- dashboard works with paginated order lists
+- dashboard payload is smaller and predictable
+
+## Phase 3: Workspace Administration
+
+Goal: make owner/admin surfaces feel complete.
+
+Tasks:
+1. Add invite member flow.
+2. Add role display and role update where supported.
+3. Add remove/revoke member flow with owner guardrails.
+4. Add member assignment visibility for customers/orders.
+
+Exit criteria:
+- owner can demonstrate basic workspace administration
+- member access behavior remains constrained
+
+## Phase 4: Payment and Public Order Hardening
+
+Goal: make public order/payment logic closer to real operation.
+
+Tasks:
+1. Add `payment_transactions`.
+2. Store gateway/provider transaction ID.
+3. Make payment callbacks idempotent.
+4. Add public order payment timeline.
+5. Add clearer payment failure/refund states if needed.
+
+Exit criteria:
+- payment history is auditable
+- repeated callbacks do not duplicate side effects
+
+## Phase 5: Production Readiness
+
+Goal: make Trevo deployable beyond a local demo.
+
+Tasks:
+1. Replace in-memory external rate limiting with Redis or managed rate limiting.
+2. Add CI for backend build, frontend build, and backend tests.
+3. Add health/readiness endpoints beyond `/ping` if needed.
+4. Add database backup/restore workflow.
+5. Add logging/monitoring notes for deployment.
+
+Exit criteria:
+- app has a repeatable deployment story
+- production risks are documented and controlled
+
+## Deferred
+
+Keep these out of the next cycle:
 - RFQ
-- Contracts
-- Attendance
-- Document management
-- heavy analytics infrastructure
-- microservice decomposition
+- contracts
+- attendance
+- document management
+- manufacturing/BOM
+- full accounting suite
+- microservices
+
+Reason: they expand scope before the current product is hardened.

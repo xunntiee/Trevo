@@ -1,62 +1,109 @@
 # Trevo Use Case Summary
 
-## 1. Main actors
+## Actors
 
-1. `Owner`
-   - full internal control of the organization
-2. `Member`
-   - internal staff working under RBAC scope
-3. `Customer`
-   - external buyer using the public order page
+### Owner
+The owner controls the organization and can access all internal resources.
 
-## 2. Main use cases
-
-### Owner / Member
-
-- login and access workspace
-- manage categories
-- manage products
+Main use cases:
+- login
+- manage organization context
+- view dashboard
+- manage categories and products
 - manage stock transactions
 - manage customers
-- view customer detail and recent orders
-- create internal orders from POS page
-- update order/payment/shipping status
-- filter/search internal orders
+- manage orders
 - view cashflow
-- view dashboard KPI
-
-### Owner only
-
 - manage API keys
-- assign work using workspace member list
+- view workspace members
+- update system/account settings
 
-### Customer
+### Member
+The member is an internal staff user with scoped access.
 
-- browse public store products
+Main use cases:
+- login
+- view dashboard
+- manage assigned/own customers
+- manage assigned/own orders
+- create internal POS orders
+- update permitted order states
+- view catalog, stock, and cashflow surfaces
+
+### Public customer
+The public customer does not log in.
+
+Main use cases:
+- open public order page by organization slug
+- browse public products
 - create public order
-- track public order payment status
+- initialize payment flow
+- track order/payment status
 
-## 3. Detailed logic worth documenting in report
+### External system
+An external system integrates with Trevo by API key.
 
-1. internal order create
-   - choose products
-   - choose customer or guest mode
-   - choose assignee
-   - enter recipient/delivery info
-   - choose payment method/status
-2. order status update
-   - shipping -> stock out
-   - return/cancel after shipping -> stock in
-   - paid -> income
-3. customer detail
-   - contact info
-   - recent order history
+Main use cases:
+- authenticate using API key
+- list products
+- create external order
 
-## 4. Recommended UML synchronization
+## Core Use Cases To Show In Diagrams
 
-If you redraw the use-case diagrams, reflect these newer behaviors:
+1. Manage catalog
+- create/update/delete category
+- create/update/deactivate product
+- assign product to category
+- review current stock
 
-- `Tao don hang noi bo (POS)`
-- `Xem chi tiet khach hang`
-- `Lay danh sach thanh vien to chuc`
-- `Gan nguoi phu trach don hang`
+2. Manage stock
+- create manual stock-in
+- create manual stock-out
+- create manual adjustment
+- view transaction history
+- audit manual stock changes
+
+3. Manage customer
+- create/update/delete customer
+- assign customer
+- search/filter customers
+- view customer detail and recent orders
+
+4. Manage internal order
+- search/filter orders
+- create POS order
+- select products
+- select customer or guest recipient
+- assign responsible member
+- update order/payment/shipping status
+- view order detail
+- print invoice
+
+5. Public order
+- browse public catalog
+- submit guest order
+- track payment/order status
+
+6. External API
+- manage API key
+- revoke API key
+- call external products endpoint
+- call external order creation endpoint
+
+## Include/Extend Guidance
+
+Use `include` when a step is mandatory for the main use case.
+
+Examples:
+- `Create POS Order` includes `Select Products`
+- `Create POS Order` includes `Enter Customer Or Recipient`
+- `Manage API Key` includes `Authenticate`
+
+Use `extend` only for optional or conditional behavior.
+
+Examples:
+- `Print Invoice` extends `View Order Detail`
+- `Revoke API Key` extends `Manage API Key`
+- `Mock Payment` extends `Create Public Order`
+
+Do not model CRUD operations as `extend` just because they branch from a management use case. For thesis diagrams, either connect the actor directly to each concrete operation or use `include` from a higher-level use case when every operation is required.

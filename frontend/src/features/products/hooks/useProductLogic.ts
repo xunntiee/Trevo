@@ -20,10 +20,26 @@ import { buildCategoryTree } from "../utils";
 type ProductFormValues = {
   name: string;
   sku?: string;
+  barcode?: string;
+  brand?: string;
   unit?: string;
   categoryId?: string | null;
+  imageUrl?: string;
+  shortDescription?: string;
+  description?: string;
   salePrice: number;
+  listPrice: number;
+  currentSellingPrice: number;
+  promoPrice?: number | null;
+  promoStartAt?: string | null;
+  promoEndAt?: string | null;
   costPrice: number;
+  minOrderQty: number;
+  orderQtyStep: number;
+  lowStockThreshold?: number | null;
+  reorderPoint?: number | null;
+  isPublic: boolean;
+  isFeatured: boolean;
 };
 
 type CategoryFormValues = {
@@ -138,7 +154,17 @@ export function useProductLogic() {
 
       return createProduct(context, {
         ...payload,
+        barcode: payload.barcode?.trim() || undefined,
+        brand: payload.brand?.trim() || undefined,
+        imageUrl: payload.imageUrl?.trim() || undefined,
+        shortDescription: payload.shortDescription?.trim() || undefined,
+        description: payload.description?.trim() || undefined,
         categoryId: payload.categoryId || undefined,
+        promoPrice: payload.promoPrice ?? undefined,
+        promoStartAt: payload.promoStartAt || undefined,
+        promoEndAt: payload.promoEndAt || undefined,
+        lowStockThreshold: payload.lowStockThreshold ?? undefined,
+        reorderPoint: payload.reorderPoint ?? undefined,
       });
     },
     onSuccess: async () => {
@@ -161,10 +187,28 @@ export function useProductLogic() {
       return updateProduct(context, payload.productId, {
         name: payload.name,
         sku: payload.sku?.trim() ? payload.sku.trim() : null,
+        barcode: payload.barcode?.trim() ? payload.barcode.trim() : null,
+        brand: payload.brand?.trim() ? payload.brand.trim() : null,
         unit: payload.unit?.trim() ? payload.unit.trim() : null,
         categoryId: payload.categoryId || null,
+        imageUrl: payload.imageUrl?.trim() ? payload.imageUrl.trim() : null,
+        shortDescription: payload.shortDescription?.trim()
+          ? payload.shortDescription.trim()
+          : null,
+        description: payload.description?.trim() ? payload.description.trim() : null,
         salePrice: payload.salePrice,
+        listPrice: payload.listPrice,
+        currentSellingPrice: payload.currentSellingPrice,
+        promoPrice: payload.promoPrice ?? null,
+        promoStartAt: payload.promoStartAt || null,
+        promoEndAt: payload.promoEndAt || null,
         costPrice: payload.costPrice,
+        minOrderQty: payload.minOrderQty,
+        orderQtyStep: payload.orderQtyStep,
+        lowStockThreshold: payload.lowStockThreshold ?? null,
+        reorderPoint: payload.reorderPoint ?? null,
+        isPublic: payload.isPublic,
+        isFeatured: payload.isFeatured,
       });
     },
     onSuccess: async () => {
@@ -439,4 +483,3 @@ export function useProductLogic() {
 }
 
 export type { CategoryFormValues, ProductFormValues };
-

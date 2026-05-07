@@ -7,6 +7,11 @@ const optionalText = z
   .nullable()
   .optional();
 
+const customerTypeSchema = z.enum(["retail", "wholesale", "distributor", "company"]);
+const customerStatusSchema = z.enum(["active", "blocked", "archived"]);
+const optionalNonNegativeNumber = z.number().min(0).nullable().optional();
+const optionalNonNegativeInt = z.number().int().min(0).nullable().optional();
+
 export const customerIdParamsSchema = z.object({
   id: z.string().trim().min(1),
 });
@@ -19,21 +24,48 @@ export const listCustomersQuerySchema = z.object({
 
 export const createCustomerBodySchema = z.object({
   name: z.string().trim().min(2),
+  customerCode: optionalText,
+  customerType: customerTypeSchema.optional(),
+  status: customerStatusSchema.optional(),
   phone: optionalText,
   email: optionalText,
   address: optionalText,
   notes: optionalText,
+  companyName: optionalText,
+  taxCode: optionalText,
+  contactPerson: optionalText,
+  avatarUrl: optionalText,
+  sourceChannel: optionalText,
+  preferredPaymentMethod: optionalText,
+  paymentTermsDays: optionalNonNegativeInt,
+  creditLimit: optionalNonNegativeNumber,
+  currentDebt: optionalNonNegativeNumber,
+  loyaltyTier: optionalText,
+  loyaltyPoints: optionalNonNegativeInt,
 });
 
 export const updateCustomerBodySchema = z
   .object({
     name: z.string().trim().min(2).optional(),
+    customerCode: optionalText,
+    customerType: customerTypeSchema.optional(),
+    status: customerStatusSchema.optional(),
     phone: optionalText,
     email: optionalText,
     address: optionalText,
     notes: optionalText,
+    companyName: optionalText,
+    taxCode: optionalText,
+    contactPerson: optionalText,
+    avatarUrl: optionalText,
+    sourceChannel: optionalText,
+    preferredPaymentMethod: optionalText,
+    paymentTermsDays: optionalNonNegativeInt,
+    creditLimit: optionalNonNegativeNumber,
+    currentDebt: optionalNonNegativeNumber,
+    loyaltyTier: optionalText,
+    loyaltyPoints: optionalNonNegativeInt,
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one field must be provided",
   });
-

@@ -112,10 +112,43 @@ export default function CustomerDetailPage() {
           <CardTitle className="text-base">Contact profile</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+          <InfoItem label="Ma khach" value={customer.customerCode || "-"} />
+          <InfoItem label="Loai khach" value={customer.customerType || "-"} />
+          <InfoItem label="Trang thai" value={customer.status || "-"} />
+          <InfoItem label="Nguoi lien he" value={customer.contactPerson || "-"} />
           <InfoItem label="So dien thoai" value={customer.phone || "-"} />
           <InfoItem label="Email" value={customer.email || "-"} />
+          <InfoItem label="Cong ty" value={customer.companyName || "-"} />
+          <InfoItem label="Ma so thue" value={customer.taxCode || "-"} />
           <InfoItem label="Dia chi" value={customer.address || "-"} />
+          <InfoItem label="Kenh nguon" value={customer.sourceChannel || "-"} />
+          <InfoItem label="PT thanh toan ua thich" value={customer.preferredPaymentMethod || "-"} />
+          <InfoItem label="Hang loyalty" value={customer.loyaltyTier || "-"} />
+          <InfoItem label="Diem loyalty" value={String(customer.loyaltyPoints ?? 0)} />
+          <InfoItem label="Cong no hien tai" value={formatCurrency(customer.currentDebt ?? 0)} />
+          <InfoItem label="Han muc cong no" value={formatCurrency(customer.creditLimit ?? 0)} />
           <InfoItem label="Ghi chu" value={customer.notes || "-"} />
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+        <CardHeader>
+          <CardTitle className="text-base">Commercial summary</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 md:grid-cols-3">
+          <InfoItem label="Tong so don" value={String(detailQuery.data.stats.orderCount)} />
+          <InfoItem
+            label="Lifetime value"
+            value={formatCurrency(detailQuery.data.stats.lifetimeValue)}
+          />
+          <InfoItem
+            label="Lan mua gan nhat"
+            value={
+              detailQuery.data.stats.lastOrderAt
+                ? formatDateTime(detailQuery.data.stats.lastOrderAt)
+                : "-"
+            }
+          />
         </CardContent>
       </Card>
 

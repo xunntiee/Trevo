@@ -1,14 +1,14 @@
-﻿@startuml
+@startuml
 left to right direction
 skinparam actorStyle stickman
 
 actor "Owner" as Owner
 
-usecase "Dang nhap" as L
-usecase "Quan ly API key" as K0
-usecase "Tao API key" as K1
-usecase "Xem danh sach API key" as K2
-usecase "Thu hoi API key" as K3
+usecase "Login" as L
+usecase "Manage API keys" as K0
+usecase "Create API key" as K1
+usecase "View API key list" as K2
+usecase "Revoke API key" as K3
 
 Owner --> K0
 
@@ -18,3 +18,5 @@ K0 ..> K2 : <<include>>
 K0 ..> K3 : <<include>>
 
 @enduml
+
+

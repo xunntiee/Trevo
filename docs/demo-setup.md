@@ -1,8 +1,15 @@
 # Demo Setup Guide
 
-## 1. Install dependencies
+## Requirements
 
-From the repository root:
+- Node.js compatible with the installed dependencies
+- npm
+- Docker Desktop or a local PostgreSQL instance
+- ports available: `4000`, `5173`, `5433`
+
+## Local Development Setup
+
+Install dependencies:
 
 ```bash
 npm install
@@ -10,9 +17,7 @@ npm install --prefix backend
 npm install --prefix frontend
 ```
 
-## 2. Prepare environment files
-
-Copy the example files:
+Copy environment files:
 
 ```bash
 copy .env.example .env
@@ -20,106 +25,98 @@ copy backend\.env.example backend\.env
 copy frontend\.env.example frontend\.env
 ```
 
-The default values are already suitable for local demo use.
-
-## 3. Start PostgreSQL
-
-For local development:
+Start PostgreSQL:
 
 ```bash
 docker compose up -d postgres
 ```
 
-For the full demo stack:
-
-```bash
-docker compose up --build -d
-```
-
-If you already ran an older stack definition, restart cleanly:
-
-```bash
-docker compose down
-docker compose up --build -d
-```
-
-## 4. Apply database migrations
+Apply migrations:
 
 ```bash
 npm run db:migrate
 ```
 
-## 5. Seed deterministic demo data
+Seed demo data:
 
 ```bash
 npm run demo:seed
 ```
 
-If you want to wipe and reseed the demo dataset manually:
-
-```bash
-npm run demo:reset
-npm run demo:seed
-```
-
-## 6. Start the app
-
-### Local development
+Start backend and frontend:
 
 ```bash
 npm run dev
 ```
 
-### Docker stack
+## Full Docker Setup
 
-The backend and frontend are already started by `docker compose up --build -d`.
+Start all services:
 
-If you used Docker for the whole stack, seed from inside the backend container:
+```bash
+docker compose up --build -d
+```
+
+Seed demo data from the backend container:
 
 ```bash
 docker compose exec backend npm run demo:seed
 ```
 
-## 7. Demo credentials
+Clean restart:
 
-Owner account:
+```bash
+docker compose down
+docker compose up --build -d
+docker compose exec backend npm run demo:seed
+```
+
+## URLs
+
+- frontend: `http://localhost:5173`
+- backend: `http://localhost:4000`
+- health check: `http://localhost:4000/ping`
+- public order: `http://localhost:5173/trevo-demo/order`
+
+## Demo Credentials
+
+Owner:
 - email: `owner.demo@trevo.local`
 - password: `TrevoDemo123!`
 
-Member account:
+Member:
 - email: `staff.demo@trevo.local`
 - password: `TrevoDemo123!`
 
-Organization slug:
-- `trevo-demo`
-
-Public order page:
-- `http://localhost:5173/trevo-demo/order`
+Organization:
+- slug: `trevo-demo`
 
 External API key:
 - `trv_demo_landing_primary_2026`
 
-## 8. Recommended demo script
+## Demo Script
 
-### Flow 1: owner catalog and stock
-1. Log in as owner
-2. Open Products
-3. Review category tree and stock values
-4. Open Stock and inspect transaction history
-5. Open Workspace Members to show assignments
+### Flow 1: owner operations
+1. Log in as owner.
+2. Open Dashboard and review revenue, order cadence, attention queue, and stock watchlist.
+3. Open Products and review categories, SKUs, and current stock.
+4. Open Stock and inspect transaction history.
+5. Open System Organization and review member visibility.
 
-### Flow 2: staff internal order
-1. Log in as member
-2. Open Orders
-3. Create a new order from POS
-4. Open the order detail page
-5. Update status and print invoice
+### Flow 2: member order
+1. Log in as member.
+2. Open Orders.
+3. Create a new order from POS.
+4. Open the order detail page.
+5. Update payment/shipping status.
+6. Print invoice.
 
 ### Flow 3: public order
-1. Open the public order page
-2. Add items and submit a public order
-3. Initialize the mock payment flow
-4. Refresh or poll status
+1. Open `http://localhost:5173/trevo-demo/order`.
+2. Add products.
+3. Enter customer/recipient details.
+4. Submit order.
+5. Start mock payment and track status.
 
 ### Flow 4: external API
 List products:
@@ -131,15 +128,16 @@ curl -H "x-api-key: trv_demo_landing_primary_2026" http://localhost:4000/api/ext
 Create an order:
 
 ```bash
-curl -X POST http://localhost:4000/api/external/orders \
-  -H "Content-Type: application/json" \
-  -H "x-api-key: trv_demo_landing_primary_2026" \
+curl -X POST http://localhost:4000/api/external/orders ^
+  -H "Content-Type: application/json" ^
+  -H "x-api-key: trv_demo_landing_primary_2026" ^
   -d "{\"items\":[{\"productId\":\"trevo-demo-prod-paper\",\"quantity\":2}],\"customerName\":\"Landing Demo\",\"customerPhone\":\"0909999999\",\"customerAddress\":\"Ho Chi Minh City\"}"
 ```
 
-## 9. Troubleshooting
+## Troubleshooting
 
-- If `npm run demo:seed` fails, confirm `backend/.env` contains a valid `DATABASE_URL`.
-- If Docker was already running with an older Compose definition, run `docker compose down` and rebuild.
-- If login works but internal pages show no data, run `npm run demo:seed` again.
-- If ports 4000, 5173, or 5433 are busy, free them before starting the demo stack.
+- If seed fails, check `backend/.env` and `DATABASE_URL`.
+- If Docker uses stale containers, run `docker compose down` and rebuild.
+- If login works but data is missing, run `npm run demo:seed` again.
+- If port `5433` is busy, change the host port in `docker-compose.yml`.
+- If frontend cannot call backend, check `frontend/.env` and `VITE_API_BASE_URL`.

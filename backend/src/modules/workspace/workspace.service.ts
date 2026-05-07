@@ -1,7 +1,128 @@
+import { randomUUID } from "node:crypto";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "../../db";
-import { customers, member, orders, user } from "../../db/schema";
-import { resolveMembership } from "../../lib/access-control";
+import {
+  customers,
+  departments,
+  jobRoles,
+  member,
+  memberProfiles,
+  orders,
+  user,
+} from "../../db/schema";
+import { resolveAccess, resolveMembership } from "../../lib/access-control";
+import { HttpError } from "../../lib/http-error";
+
+type CreateDepartmentInput = {
+  organizationId: string;
+  userId?: string;
+  name: string;
+  code?: string | null;
+  description?: string | null;
+  parentDepartmentId?: string | null;
+  managerMemberId?: string | null;
+};
+
+type UpdateDepartmentInput = CreateDepartmentInput & {
+  id: string;
+  isActive?: boolean;
+};
+
+type CreateJobRoleInput = {
+  organizationId: string;
+  userId?: string;
+  name: string;
+  description?: string | null;
+};
+
+type UpdateJobRoleInput = CreateJobRoleInput & {
+  id: string;
+  isActive?: boolean;
+};
+
+type UpdateMemberProfileInput = {
+  organizationId: string;
+  userId?: string;
+  memberId: string;
+  avatarUrl?: string | null;
+  memberCode?: string | null;
+  employeeCode?: string | null;
+  jobTitle?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  status?: string | null;
+  departmentId?: string | null;
+  jobRoleId?: string | null;
+  joinedAt?: string | null;
+};
+
+function toDate(value: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  return new Date(value);
+}
+
+async function ensureDepartmentBelongsOrg(
+  organizationId: string,
+  departmentId: string | null | undefined
+) {
+  if (!departmentId) {
+    return null;
+  }
+
+  const existing = await db.query.departments.findFirst({
+    where: and(eq(departments.id, departmentId), eq(departments.organizationId, organizationId)),
+    columns: { id: true },
+  });
+
+  if (!existing) {
+    throw new HttpError(400, "Department does not exist in this organization");
+  }
+
+  return existing.id;
+}
+
+async function ensureJobRoleBelongsOrg(
+  organizationId: string,
+  jobRoleId: string | null | undefined
+) {
+  if (!jobRoleId) {
+    return null;
+  }
+
+  const existing = await db.query.jobRoles.findFirst({
+    where: and(eq(jobRoles.id, jobRoleId), eq(jobRoles.organizationId, organizationId)),
+    columns: { id: true },
+  });
+
+  if (!existing) {
+    throw new HttpError(400, "Job role does not exist in this organization");
+  }
+
+  return existing.id;
+}
+
+async function ensureMemberBelongsOrg(
+  organizationId: string,
+  memberId: string | null | undefined
+) {
+  if (!memberId) {
+    return null;
+  }
+
+  const existing = await db.query.member.findFirst({
+    where: and(eq(member.id, memberId), eq(member.organizationId, organizationId)),
+    columns: { id: true },
+  });
+
+  if (!existing) {
+    throw new HttpError(400, "Member does not exist in this organization");
+  }
+
+  return existing.id;
+}
 
 export async function listWorkspaceMembersService(
   organizationId: string,
@@ -17,9 +138,24 @@ export async function listWorkspaceMembersService(
         name: user.name,
         email: user.email,
         role: member.role,
+        avatarUrl: memberProfiles.avatarUrl,
+        memberCode: memberProfiles.memberCode,
+        employeeCode: memberProfiles.employeeCode,
+        jobTitle: memberProfiles.jobTitle,
+        phone: memberProfiles.phone,
+        address: memberProfiles.address,
+        status: memberProfiles.status,
+        departmentId: memberProfiles.departmentId,
+        departmentName: departments.name,
+        jobRoleId: memberProfiles.jobRoleId,
+        jobRoleName: jobRoles.name,
+        joinedAt: memberProfiles.joinedAt,
       })
       .from(member)
       .innerJoin(user, eq(member.userId, user.id))
+      .leftJoin(memberProfiles, eq(memberProfiles.memberId, member.id))
+      .leftJoin(departments, eq(memberProfiles.departmentId, departments.id))
+      .leftJoin(jobRoles, eq(memberProfiles.jobRoleId, jobRoles.id))
       .where(eq(member.organizationId, organizationId))
       .orderBy(asc(member.createdAt)),
     db
@@ -56,4 +192,254 @@ export async function listWorkspaceMembersService(
     assignedOrderCount: orderCountByMemberId.get(row.memberId) ?? 0,
     assignedCustomerCount: customerCountByMemberId.get(row.memberId) ?? 0,
   }));
+}
+
+export async function listDepartmentsService(
+  organizationId: string,
+  userId: string | undefined
+) {
+  await resolveAccess(organizationId, userId, "workspace", "view");
+
+  return db.query.departments.findMany({
+    where: eq(departments.organizationId, organizationId),
+    orderBy: [asc(departments.name)],
+  });
+}
+
+export async function createDepartmentService(input: CreateDepartmentInput) {
+  const { organizationId, userId, name, code, description, parentDepartmentId, managerMemberId } =
+    input;
+  await resolveAccess(organizationId, userId, "workspace", "create");
+
+  await ensureDepartmentBelongsOrg(organizationId, parentDepartmentId);
+  await ensureMemberBelongsOrg(organizationId, managerMemberId);
+
+  const [created] = await db
+    .insert(departments)
+    .values({
+      id: randomUUID(),
+      organizationId,
+      name,
+      code: code ?? null,
+      description: description ?? null,
+      parentDepartmentId: parentDepartmentId ?? null,
+      managerMemberId: managerMemberId ?? null,
+      updatedAt: new Date(),
+    })
+    .returning();
+
+  return created;
+}
+
+export async function updateDepartmentService(input: UpdateDepartmentInput) {
+  const {
+    organizationId,
+    userId,
+    id,
+    name,
+    code,
+    description,
+    parentDepartmentId,
+    managerMemberId,
+    isActive,
+  } = input;
+  await resolveAccess(organizationId, userId, "workspace", "update");
+
+  const existing = await db.query.departments.findFirst({
+    where: and(eq(departments.id, id), eq(departments.organizationId, organizationId)),
+  });
+
+  if (!existing) {
+    throw new HttpError(404, "Department not found");
+  }
+
+  await ensureDepartmentBelongsOrg(organizationId, parentDepartmentId);
+  await ensureMemberBelongsOrg(organizationId, managerMemberId);
+
+  const [updated] = await db
+    .update(departments)
+    .set({
+      name,
+      code: code ?? null,
+      description: description ?? null,
+      parentDepartmentId: parentDepartmentId ?? null,
+      managerMemberId: managerMemberId ?? null,
+      isActive: isActive ?? existing.isActive,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(departments.id, id), eq(departments.organizationId, organizationId)))
+    .returning();
+
+  return updated;
+}
+
+export async function deleteDepartmentService(
+  organizationId: string,
+  userId: string | undefined,
+  id: string
+) {
+  await resolveAccess(organizationId, userId, "workspace", "delete");
+
+  const [updated] = await db
+    .update(departments)
+    .set({
+      isActive: false,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(departments.id, id), eq(departments.organizationId, organizationId)))
+    .returning({ id: departments.id });
+
+  if (!updated) {
+    throw new HttpError(404, "Department not found");
+  }
+
+  return { deleted: true };
+}
+
+export async function listJobRolesService(
+  organizationId: string,
+  userId: string | undefined
+) {
+  await resolveAccess(organizationId, userId, "workspace", "view");
+
+  return db.query.jobRoles.findMany({
+    where: eq(jobRoles.organizationId, organizationId),
+    orderBy: [asc(jobRoles.name)],
+  });
+}
+
+export async function createJobRoleService(input: CreateJobRoleInput) {
+  const { organizationId, userId, name, description } = input;
+  await resolveAccess(organizationId, userId, "workspace", "create");
+
+  const [created] = await db
+    .insert(jobRoles)
+    .values({
+      id: randomUUID(),
+      organizationId,
+      name,
+      description: description ?? null,
+      updatedAt: new Date(),
+    })
+    .returning();
+
+  return created;
+}
+
+export async function updateJobRoleService(input: UpdateJobRoleInput) {
+  const { organizationId, userId, id, name, description, isActive } = input;
+  await resolveAccess(organizationId, userId, "workspace", "update");
+
+  const existing = await db.query.jobRoles.findFirst({
+    where: and(eq(jobRoles.id, id), eq(jobRoles.organizationId, organizationId)),
+  });
+
+  if (!existing) {
+    throw new HttpError(404, "Job role not found");
+  }
+
+  const [updated] = await db
+    .update(jobRoles)
+    .set({
+      name,
+      description: description ?? null,
+      isActive: isActive ?? existing.isActive,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(jobRoles.id, id), eq(jobRoles.organizationId, organizationId)))
+    .returning();
+
+  return updated;
+}
+
+export async function deleteJobRoleService(
+  organizationId: string,
+  userId: string | undefined,
+  id: string
+) {
+  await resolveAccess(organizationId, userId, "workspace", "delete");
+
+  const [updated] = await db
+    .update(jobRoles)
+    .set({
+      isActive: false,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(jobRoles.id, id), eq(jobRoles.organizationId, organizationId)))
+    .returning({ id: jobRoles.id });
+
+  if (!updated) {
+    throw new HttpError(404, "Job role not found");
+  }
+
+  return { deleted: true };
+}
+
+export async function updateMemberProfileService(input: UpdateMemberProfileInput) {
+  const {
+    organizationId,
+    userId,
+    memberId,
+    avatarUrl,
+    memberCode,
+    employeeCode,
+    jobTitle,
+    phone,
+    address,
+    status,
+    departmentId,
+    jobRoleId,
+    joinedAt,
+  } = input;
+  await resolveAccess(organizationId, userId, "workspace", "update");
+  await ensureMemberBelongsOrg(organizationId, memberId);
+  await ensureDepartmentBelongsOrg(organizationId, departmentId);
+  await ensureJobRoleBelongsOrg(organizationId, jobRoleId);
+
+  const existing = await db.query.memberProfiles.findFirst({
+    where: eq(memberProfiles.memberId, memberId),
+  });
+
+  if (!existing) {
+    const [created] = await db
+      .insert(memberProfiles)
+      .values({
+        memberId,
+        organizationId,
+        avatarUrl: avatarUrl ?? null,
+        memberCode: memberCode ?? null,
+        employeeCode: employeeCode ?? null,
+        jobTitle: jobTitle ?? null,
+        phone: phone ?? null,
+        address: address ?? null,
+        status: status ?? "active",
+        departmentId: departmentId ?? null,
+        jobRoleId: jobRoleId ?? null,
+        joinedAt: toDate(joinedAt),
+        updatedAt: new Date(),
+      })
+      .returning();
+
+    return created;
+  }
+
+  const [updated] = await db
+    .update(memberProfiles)
+    .set({
+      avatarUrl: avatarUrl === undefined ? existing.avatarUrl : avatarUrl,
+      memberCode: memberCode === undefined ? existing.memberCode : memberCode,
+      employeeCode: employeeCode === undefined ? existing.employeeCode : employeeCode,
+      jobTitle: jobTitle === undefined ? existing.jobTitle : jobTitle,
+      phone: phone === undefined ? existing.phone : phone,
+      address: address === undefined ? existing.address : address,
+      status: status ?? existing.status,
+      departmentId: departmentId === undefined ? existing.departmentId : departmentId,
+      jobRoleId: jobRoleId === undefined ? existing.jobRoleId : jobRoleId,
+      joinedAt: joinedAt === undefined ? existing.joinedAt : toDate(joinedAt),
+      updatedAt: new Date(),
+    })
+    .where(eq(memberProfiles.memberId, memberId))
+    .returning();
+
+  return updated;
 }

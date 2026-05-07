@@ -1,37 +1,21 @@
 # Trevo
 
-Trevo is a serious-demo mini ERP built with React, Express, Drizzle ORM, and PostgreSQL. The project is inspired by Ritel, but intentionally scoped down to the flows that matter most for a credible retail operations demo.
-
-## Current Scope
-
-Trevo currently covers:
-- Auth and organization context
-- Owner/member RBAC with own/all scope
-- Categories and products
-- Stock transactions with denormalized `products.currentStock`
-- Customers and assignments
-- Internal orders and POS order creation
-- Cashflow summary, incomes, and expenses
-- Public order flow by organization slug
-- API key management and external API access
-- Audit logging for critical mutations
-- Serious-demo utilities: seed/reset scripts, order detail page, print invoice view, workspace member visibility
+Trevo is a serious-demo mini ERP for retail operations. It is inspired by Ritel, but keeps a narrower scope focused on catalog, inventory, customers, orders, cashflow, public ordering, and external API integration.
 
 ## Tech Stack
 
-### Frontend
+Frontend:
 - React 19
 - Vite
 - TypeScript
-- TanStack Query
 - React Router
-- shadcn/ui + Radix UI
+- TanStack Query
 - Tailwind CSS v4
+- shadcn/ui and Radix primitives
 - Zod
-- Sonner
 - Recharts
 
-### Backend
+Backend:
 - Node.js
 - Express
 - TypeScript
@@ -40,11 +24,27 @@ Trevo currently covers:
 - Better Auth
 - Zod
 
+## Current Scope
+
+Trevo currently includes:
+- authentication and organization context
+- owner/member RBAC
+- category and product management
+- stock transactions with denormalized `products.currentStock`
+- customer management
+- internal orders and POS order creation
+- order detail and print invoice
+- cashflow summary, incomes, expenses, and sync helpers
+- operations dashboard
+- public order flow by organization slug
+- API key management and external API
+- audit logging for selected critical mutations
+- deterministic seed/reset demo data
+- Docker Compose demo stack
+
 ## Quick Start
 
-### Option A: Local development
-
-1. Install dependencies:
+Install dependencies:
 
 ```bash
 npm install
@@ -52,7 +52,7 @@ npm install --prefix backend
 npm install --prefix frontend
 ```
 
-2. Copy environment files:
+Copy environment files:
 
 ```bash
 copy .env.example .env
@@ -60,60 +60,60 @@ copy backend\.env.example backend\.env
 copy frontend\.env.example frontend\.env
 ```
 
-3. Start PostgreSQL:
+Start PostgreSQL:
 
 ```bash
 docker compose up -d postgres
 ```
 
-4. Apply migrations and seed demo data:
+Apply migrations and seed demo data:
 
 ```bash
 npm run db:migrate
 npm run demo:seed
 ```
 
-5. Start backend and frontend:
+Start backend and frontend:
 
 ```bash
 npm run dev
 ```
 
-### Option B: Full Docker demo stack
+## Full Docker Demo
 
 ```bash
 docker compose up --build -d
-```
-
-Then seed the demo data:
-
-```bash
 docker compose exec backend npm run demo:seed
 ```
 
-If you are re-running after compose changes, do a clean restart first:
+Clean restart:
 
 ```bash
 docker compose down
 docker compose up --build -d
+docker compose exec backend npm run demo:seed
 ```
 
 ## Demo Access
 
-- Frontend: `http://localhost:5173`
-- Backend API: `http://localhost:4000`
-- Public order page: `http://localhost:5173/trevo-demo/order`
+- frontend: `http://localhost:5173`
+- backend: `http://localhost:4000`
+- public order: `http://localhost:5173/trevo-demo/order`
 
-Accounts:
-- Owner: `owner.demo@trevo.local` / `TrevoDemo123!`
-- Member: `staff.demo@trevo.local` / `TrevoDemo123!`
+Owner:
+- `owner.demo@trevo.local`
+- `TrevoDemo123!`
+
+Member:
+- `staff.demo@trevo.local`
+- `TrevoDemo123!`
 
 External API key:
 - `trv_demo_landing_primary_2026`
 
-## Useful Scripts
+## Scripts
 
-From the repository root:
+Root scripts:
 
 ```bash
 npm run dev
@@ -127,40 +127,37 @@ npm run demo:seed
 npm run demo:reset
 ```
 
-## Recommended Demo Flows
+Verification:
 
-1. Owner flow
-- Log in as owner
-- Review categories, products, and stock
-- Open workspace member view
-- Review dashboard and cashflow
-
-2. Staff flow
-- Log in as member
-- Create an internal order from the POS page
-- Open the order detail page
-- Update payment/shipping status
-- Print invoice
-
-3. Public order flow
-- Open `/trevo-demo/order`
-- Place a public order
-- Initialize mock payment and track status
-
-4. External API flow
-- Call `GET /api/external/products`
-- Call `POST /api/external/orders` with the seeded API key
+```bash
+npm run build --prefix backend
+npm run build --prefix frontend
+npm run test --prefix backend
+```
 
 ## Documentation
 
-Project documentation lives in `docs/`:
+Core docs:
 - `docs/current-state.md`
 - `docs/architecture.md`
 - `docs/codebase.md`
-- `docs/demo-setup.md`
+- `docs/logic-review.md`
 - `docs/roadmap.md`
+- `docs/demo-setup.md`
+- `docs/project-pdr.md`
+- `docs/mvp-scope.md`
+- `docs/code-standard.md`
+- `docs/usecase-trevo.md`
 
-## Notes
+## Current Status
 
-- Trevo is optimized for serious demo readiness, not heavy production infrastructure.
-- The remaining technical debt is documented in `docs/roadmap.md`.
+Trevo is strong enough for thesis defense and a serious stakeholder demo. It is not yet fully production-ready.
+
+Main remaining work:
+- backend dashboard aggregation endpoints
+- frontend bundle optimization
+- browser smoke tests
+- payment transaction log
+- full workspace member administration
+- Redis/shared rate limiting
+- CI/CD and monitoring

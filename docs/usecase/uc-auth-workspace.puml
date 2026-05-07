@@ -1,16 +1,16 @@
-﻿@startuml
+@startuml
 left to right direction
 skinparam actorStyle stickman
 
 actor "Owner" as Owner
 actor "Member" as Member
 
-usecase "Dang ky tai khoan" as U1
-usecase "Dang nhap" as U2
-usecase "Quan ly workspace/to chuc" as U0
-usecase "Tao workspace" as U3
+usecase "Register account" as U1
+usecase "Login" as U2
+usecase "Manage workspace/to chuc" as U0
+usecase "Create workspace" as U3
 usecase "Dat active organization" as U4
-usecase "Quan ly thanh vien" as U5
+usecase "Manage members" as U5
 
 Owner --> U1
 Owner --> U0
@@ -22,3 +22,5 @@ U0 ..> U4 : <<include>>
 U0 ..> U5 : <<include>>
 
 @enduml
+
+

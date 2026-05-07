@@ -21,9 +21,32 @@ type CreateProductInput = {
   name: string;
   sku?: string;
   barcode?: string;
+  shortDescription?: string;
+  description?: string;
+  internalNote?: string;
+  brand?: string;
+  supplierRef?: string;
   salePrice: number;
+  listPrice?: number;
+  currentSellingPrice?: number;
+  compareAtPrice?: number;
+  promoPrice?: number;
+  promoStartAt?: string;
+  promoEndAt?: string;
   costPrice: number;
   unit?: string;
+  imageUrl?: string;
+  minOrderQty?: number;
+  maxOrderQty?: number;
+  orderQtyStep?: number;
+  packSize?: number;
+  caseSize?: number;
+  reorderPoint?: number;
+  lowStockThreshold?: number;
+  safetyStock?: number;
+  taxCode?: string;
+  isPublic?: boolean;
+  isFeatured?: boolean;
   isActive?: boolean;
 };
 
@@ -35,11 +58,65 @@ type UpdateProductInput = {
   name?: string;
   sku?: string | null;
   barcode?: string | null;
+  shortDescription?: string | null;
+  description?: string | null;
+  internalNote?: string | null;
+  brand?: string | null;
+  supplierRef?: string | null;
   salePrice?: number;
+  listPrice?: number | null;
+  currentSellingPrice?: number | null;
+  compareAtPrice?: number | null;
+  promoPrice?: number | null;
+  promoStartAt?: string | null;
+  promoEndAt?: string | null;
   costPrice?: number;
   unit?: string | null;
+  imageUrl?: string | null;
+  minOrderQty?: number | null;
+  maxOrderQty?: number | null;
+  orderQtyStep?: number | null;
+  packSize?: number | null;
+  caseSize?: number | null;
+  reorderPoint?: number | null;
+  lowStockThreshold?: number | null;
+  safetyStock?: number | null;
+  taxCode?: string | null;
+  isPublic?: boolean;
+  isFeatured?: boolean;
   isActive?: boolean;
 };
+
+function toDate(value: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  return new Date(value);
+}
+
+type NormalizePricingInput = {
+  salePrice?: number | null;
+  listPrice?: number | null;
+  currentSellingPrice?: number | null;
+  compareAtPrice?: number | null;
+  promoPrice?: number | null;
+};
+
+function normalizePricingState(input: NormalizePricingInput) {
+  const fallbackPrice = input.salePrice ?? input.currentSellingPrice ?? input.listPrice ?? 0;
+  const currentSellingPrice = input.currentSellingPrice ?? fallbackPrice;
+  const salePrice = currentSellingPrice;
+  const listPrice = input.listPrice ?? currentSellingPrice;
+
+  return {
+    salePrice,
+    currentSellingPrice,
+    listPrice,
+    compareAtPrice: input.compareAtPrice ?? null,
+    promoPrice: input.promoPrice ?? null,
+  };
+}
 
 async function ensureCategoryBelongsOrg(categoryId: string, organizationId: string) {
   const category = await db.query.categories.findFirst({
@@ -97,7 +174,8 @@ export async function listProductsService(input: ListProductsInput) {
     const searchCondition = or(
       ilike(products.name, likeQuery),
       ilike(products.sku, likeQuery),
-      ilike(products.barcode, likeQuery)
+      ilike(products.barcode, likeQuery),
+      ilike(products.brand, likeQuery)
     );
     if (searchCondition) {
       conditions.push(searchCondition);
@@ -139,9 +217,32 @@ export async function createProductService(input: CreateProductInput) {
     name,
     sku,
     barcode,
+    shortDescription,
+    description,
+    internalNote,
+    brand,
+    supplierRef,
     salePrice,
+    listPrice,
+    currentSellingPrice,
+    compareAtPrice,
+    promoPrice,
+    promoStartAt,
+    promoEndAt,
     costPrice,
     unit,
+    imageUrl,
+    minOrderQty,
+    maxOrderQty,
+    orderQtyStep,
+    packSize,
+    caseSize,
+    reorderPoint,
+    lowStockThreshold,
+    safetyStock,
+    taxCode,
+    isPublic,
+    isFeatured,
     isActive,
   } = input;
   await resolveAccess(organizationId, userId, "product", "create");
@@ -150,6 +251,13 @@ export async function createProductService(input: CreateProductInput) {
     await ensureCategoryBelongsOrg(categoryId, organizationId);
   }
   await ensureUniqueSku(organizationId, sku);
+  const pricing = normalizePricingState({
+    salePrice,
+    listPrice,
+    currentSellingPrice,
+    compareAtPrice,
+    promoPrice,
+  });
 
   const [created] = await db
     .insert(products)
@@ -160,10 +268,33 @@ export async function createProductService(input: CreateProductInput) {
       name,
       sku,
       barcode,
-      salePrice,
+      shortDescription,
+      description,
+      internalNote,
+      brand,
+      supplierRef,
+      salePrice: pricing.salePrice,
+      listPrice: pricing.listPrice,
+      currentSellingPrice: pricing.currentSellingPrice,
+      compareAtPrice: pricing.compareAtPrice,
+      promoPrice: pricing.promoPrice,
+      promoStartAt: toDate(promoStartAt),
+      promoEndAt: toDate(promoEndAt),
       costPrice,
       currentStock: 0,
       unit,
+      imageUrl,
+      minOrderQty: minOrderQty ?? 1,
+      maxOrderQty: maxOrderQty ?? null,
+      orderQtyStep: orderQtyStep ?? 1,
+      packSize: packSize ?? null,
+      caseSize: caseSize ?? null,
+      reorderPoint: reorderPoint ?? null,
+      lowStockThreshold: lowStockThreshold ?? null,
+      safetyStock: safetyStock ?? null,
+      taxCode,
+      isPublic: isPublic ?? true,
+      isFeatured: isFeatured ?? false,
       isActive: isActive ?? true,
       createdBy: userId,
       updatedAt: new Date(),
@@ -203,11 +334,63 @@ export async function updateProductService(input: UpdateProductInput) {
     name: input.name ?? existing.name,
     sku: input.sku === undefined ? existing.sku : input.sku,
     barcode: input.barcode === undefined ? existing.barcode : input.barcode,
-    salePrice: input.salePrice ?? existing.salePrice,
+    shortDescription:
+      input.shortDescription === undefined
+        ? existing.shortDescription
+        : input.shortDescription,
+    description: input.description === undefined ? existing.description : input.description,
+    internalNote:
+      input.internalNote === undefined ? existing.internalNote : input.internalNote,
+    brand: input.brand === undefined ? existing.brand : input.brand,
+    supplierRef:
+      input.supplierRef === undefined ? existing.supplierRef : input.supplierRef,
     costPrice: input.costPrice ?? existing.costPrice,
     unit: input.unit === undefined ? existing.unit : input.unit,
+    imageUrl: input.imageUrl === undefined ? existing.imageUrl : input.imageUrl,
+    minOrderQty:
+      input.minOrderQty === undefined
+        ? existing.minOrderQty
+        : (input.minOrderQty ?? 1),
+    maxOrderQty:
+      input.maxOrderQty === undefined ? existing.maxOrderQty : input.maxOrderQty,
+    orderQtyStep:
+      input.orderQtyStep === undefined
+        ? existing.orderQtyStep
+        : (input.orderQtyStep ?? 1),
+    packSize: input.packSize === undefined ? existing.packSize : input.packSize,
+    caseSize: input.caseSize === undefined ? existing.caseSize : input.caseSize,
+    reorderPoint:
+      input.reorderPoint === undefined ? existing.reorderPoint : input.reorderPoint,
+    lowStockThreshold:
+      input.lowStockThreshold === undefined
+        ? existing.lowStockThreshold
+        : input.lowStockThreshold,
+    safetyStock:
+      input.safetyStock === undefined ? existing.safetyStock : input.safetyStock,
+    taxCode: input.taxCode === undefined ? existing.taxCode : input.taxCode,
+    isPublic: input.isPublic ?? existing.isPublic,
+    isFeatured: input.isFeatured ?? existing.isFeatured,
     isActive: input.isActive ?? existing.isActive,
   };
+  const pricing = normalizePricingState({
+    salePrice:
+      input.salePrice ??
+      input.currentSellingPrice ??
+      existing.currentSellingPrice ??
+      existing.salePrice,
+    listPrice:
+      input.listPrice === undefined ? existing.listPrice : (input.listPrice ?? undefined),
+    currentSellingPrice:
+      input.currentSellingPrice === undefined
+        ? existing.currentSellingPrice
+        : (input.currentSellingPrice ?? undefined),
+    compareAtPrice:
+      input.compareAtPrice === undefined
+        ? existing.compareAtPrice
+        : (input.compareAtPrice ?? undefined),
+    promoPrice:
+      input.promoPrice === undefined ? existing.promoPrice : (input.promoPrice ?? undefined),
+  });
 
   const updatedAt = new Date();
   const [updated] = await db.transaction(async (tx) => {
@@ -215,13 +398,27 @@ export async function updateProductService(input: UpdateProductInput) {
       .update(products)
       .set({
         ...nextState,
+        salePrice: pricing.salePrice,
+        listPrice: pricing.listPrice,
+        currentSellingPrice: pricing.currentSellingPrice,
+        compareAtPrice: pricing.compareAtPrice,
+        promoPrice: pricing.promoPrice,
+        promoStartAt:
+          input.promoStartAt === undefined
+            ? existing.promoStartAt
+            : toDate(input.promoStartAt),
+        promoEndAt:
+          input.promoEndAt === undefined ? existing.promoEndAt : toDate(input.promoEndAt),
         updatedAt,
       })
       .where(and(eq(products.id, id), eq(products.organizationId, organizationId)))
       .returning();
 
     const priceChanged =
-      nextState.salePrice !== existing.salePrice ||
+      pricing.salePrice !== existing.salePrice ||
+      pricing.listPrice !== existing.listPrice ||
+      pricing.currentSellingPrice !== existing.currentSellingPrice ||
+      pricing.promoPrice !== existing.promoPrice ||
       nextState.costPrice !== existing.costPrice;
     const activeChanged = nextState.isActive !== existing.isActive;
 
@@ -234,10 +431,16 @@ export async function updateProductService(input: UpdateProductInput) {
         entityId: existing.id,
         beforeData: {
           salePrice: existing.salePrice,
+          listPrice: existing.listPrice,
+          currentSellingPrice: existing.currentSellingPrice,
+          promoPrice: existing.promoPrice,
           costPrice: existing.costPrice,
         },
         afterData: {
-          salePrice: nextState.salePrice,
+          salePrice: pricing.salePrice,
+          listPrice: pricing.listPrice,
+          currentSellingPrice: pricing.currentSellingPrice,
+          promoPrice: pricing.promoPrice,
           costPrice: nextState.costPrice,
         },
         createdAt: updatedAt,

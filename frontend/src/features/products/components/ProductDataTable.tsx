@@ -9,6 +9,8 @@ import {
   Trash2,
 } from "lucide-react";
 import type { Product } from "@/lib/api-client";
+import { EmptyState } from "@/components/empty-state";
+import { StatePanel } from "@/components/state-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,7 +59,7 @@ export function ProductDataTable({
   isBusy = false,
 }: ProductDataTableProps) {
   return (
-    <Card className="border-border/70">
+    <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
       <CardHeader className="flex flex-row items-center justify-between gap-3">
         <div>
           <CardTitle className="text-base">Catalog table</CardTitle>
@@ -71,35 +73,27 @@ export function ProductDataTable({
         {isLoading ? (
           <ProductTableSkeleton />
         ) : errorMessage ? (
-          <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
-            {errorMessage}
-          </div>
+          <StatePanel tone="danger" message={errorMessage} />
         ) : products.length === 0 ? (
-          <div className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-dashed border-border/70 bg-muted/20 px-6 text-center">
-            {hasFilters ? (
-              <PackageSearch className="size-11 text-muted-foreground" />
-            ) : (
-              <ArchiveX className="size-11 text-muted-foreground" />
-            )}
-            <h3 className="mt-4 text-base font-semibold">
-              {hasFilters ? "No matching products" : "No products yet"}
-            </h3>
-            <p className="mt-2 max-w-md text-sm text-muted-foreground">
-              {hasFilters
+          <EmptyState
+            icon={hasFilters ? PackageSearch : ArchiveX}
+            title={hasFilters ? "No matching products" : "No products yet"}
+            description={
+              hasFilters
                 ? "Try changing the search term or reset filters to widen the result set."
-                : "Create the first product to start managing catalog pricing and stock."}
-            </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-              {hasFilters && (
-                <Button variant="outline" onClick={onResetFilters}>
-                  Reset filters
-                </Button>
-              )}
-              <Button onClick={onCreateProduct}>
-                Create product
-              </Button>
-            </div>
-          </div>
+                : "Create the first product to start managing catalog pricing and stock."
+            }
+            action={
+              <>
+                {hasFilters ? (
+                  <Button variant="outline" onClick={onResetFilters}>
+                    Reset filters
+                  </Button>
+                ) : null}
+                <Button onClick={onCreateProduct}>Create product</Button>
+              </>
+            }
+          />
         ) : (
           <div className="overflow-hidden rounded-xl border border-border/70">
             <Table>
@@ -122,13 +116,25 @@ export function ProductDataTable({
                     <TableRow key={product.id}>
                       <TableCell>
                         <div className="flex items-start gap-3">
-                          <div className="rounded-lg border border-border/70 bg-muted/40 p-2">
-                            <Boxes className="size-4 text-muted-foreground" />
-                          </div>
+                          {product.imageUrl ? (
+                            <img
+                              src={product.imageUrl}
+                              alt={product.name}
+                              className="size-10 rounded-lg border border-border/70 object-cover"
+                            />
+                          ) : (
+                            <div className="rounded-lg border border-border/70 bg-muted/40 p-2">
+                              <Boxes className="size-4 text-muted-foreground" />
+                            </div>
+                          )}
                           <div>
                             <p className="font-medium">{product.name}</p>
                             <p className="text-xs text-muted-foreground">
+                              {product.brand ? `${product.brand} • ` : ""}
                               {product.unit ?? "No unit set"}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Min {product.minOrderQty} / step {product.orderQtyStep}
                             </p>
                           </div>
                         </div>
@@ -152,7 +158,14 @@ export function ProductDataTable({
                         {formatCurrency(product.costPrice)}
                       </TableCell>
                       <TableCell className="text-right">
-                        {formatCurrency(product.salePrice)}
+                        <div className="space-y-1">
+                          <p>{formatCurrency(product.currentSellingPrice)}</p>
+                          {product.listPrice > product.currentSellingPrice ? (
+                            <p className="text-xs text-muted-foreground line-through">
+                              {formatCurrency(product.listPrice)}
+                            </p>
+                          ) : null}
+                        </div>
                       </TableCell>
                       <TableCell className="text-right font-medium">
                         {product.currentStock}
@@ -172,6 +185,16 @@ export function ProductDataTable({
                           >
                             {product.isActive ? "Active" : "Inactive"}
                           </Badge>
+                          {product.isPublic ? (
+                            <Badge variant="outline" className="border-sky-500/30 bg-sky-500/5 text-sky-600">
+                              Public
+                            </Badge>
+                          ) : null}
+                          {product.isFeatured ? (
+                            <Badge variant="outline" className="border-amber-500/30 bg-amber-500/5 text-amber-600">
+                              Featured
+                            </Badge>
+                          ) : null}
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
@@ -245,4 +268,3 @@ function ProductTableSkeleton() {
     </div>
   );
 }
-

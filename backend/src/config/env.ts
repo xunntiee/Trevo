@@ -33,11 +33,13 @@ const envSchema = z.object({
   APP_BASE_URL: z.string().url().default("http://localhost:4000"),
   CORS_ORIGINS: z
     .string()
-    .default("http://localhost:5173,http://localhost:5174,http://localhost:5175"),
+    .default(
+      "http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://localhost:5175"
+    ),
   TRUSTED_ORIGINS: z
     .string()
     .default(
-      "http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176"
+      "http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176"
     ),
   PUBLIC_PAYMENT_SECRET: z.string().default("trevo-public-payment-secret"),
   EXTERNAL_API_RATE_LIMIT: z.coerce.number().int().positive().default(120),

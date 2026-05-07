@@ -1,16 +1,16 @@
-﻿@startuml
+@startuml
 left to right direction
 skinparam actorStyle stickman
 
 actor "Customer" as Customer
 
-usecase "Dat hang cong khai theo cua hang" as P0
-usecase "Truy cap trang dat hang cong khai" as P1
+usecase "Place public order theo cua hang" as P0
+usecase "Open public order page" as P1
 usecase "Xem/chon san pham" as P2
 usecase "Nhap thong tin nhan hang" as P3
-usecase "Tao don hang cong khai" as P4
-usecase "Khoi tao thanh toan" as P5
-usecase "Theo doi trang thai thanh toan" as P6
+usecase "Create public order" as P4
+usecase "Initialize payment" as P5
+usecase "Track payment status" as P6
 
 Customer --> P0
 
@@ -22,3 +22,5 @@ P5 ..> P0 : <<extend>>
 P6 ..> P0 : <<extend>>
 
 @enduml
+
+

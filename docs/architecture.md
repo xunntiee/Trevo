@@ -1,68 +1,158 @@
 # Architecture
 
-## Overview
+## System Shape
 
-Trevo is a modular monolith built for a serious demo of retail operations. It uses a React frontend, an Express backend, and PostgreSQL through Drizzle ORM.
+Trevo is a modular monolith:
+- frontend: React SPA
+- backend: Express API
+- database: PostgreSQL through Drizzle ORM
+- auth: Better Auth with organization plugin
 
-## Runtime topology
+This shape is intentional. It keeps the project easy to run, inspect, demo, and defend while still preserving real business boundaries.
 
-### Frontend
-- React + Vite SPA
-- authenticates through Better Auth client
-- sends internal API calls to `/api/v1`
-- sends public store calls to `/api/public`
-- route-level code splitting for major pages
-- shared shell patterns for page headers, empty states, and state panels
+## Runtime Topology
 
-### Backend
-- Express API server
-- Better Auth session + organization plugin
+```text
+Browser
+  -> React/Vite frontend
+  -> Express backend
+  -> PostgreSQL
+```
+
+Public and external flows use the same backend with different entry points:
+- `/api/v1/*`: authenticated internal API
+- `/api/public/*`: public order flow by organization slug
+- `/api/external/*`: API key protected integration API
+- `/api/auth/*`: Better Auth endpoints
+
+## Frontend Architecture
+
+The frontend uses:
+- React 19
+- Vite
+- TypeScript
+- React Router
+- TanStack Query
+- shadcn/ui and Radix primitives
+- Tailwind CSS v4
+- Zod for high-value forms
+- Recharts for dashboard analytics
+
+Important patterns:
+- major pages are lazy-loaded in `frontend/src/App.tsx`
+- internal pages use `DashboardLayout`
+- shared page states live in `components/page-header.tsx`, `empty-state.tsx`, `state-panel.tsx`, and `status-pill.tsx`
+- product management is split under `frontend/src/features/products`
+- system API key manager is shared under `frontend/src/features/system`
+
+Dashboard direction:
+- the dashboard is now a dense operations surface
+- it combines range presets, KPI cards, revenue movement, order cadence, attention queues, stock watchlist, and recent activity
+- dashboard data is currently derived from existing list/summary APIs
+
+## Backend Architecture
+
+The backend uses:
+- Express routers
+- controller/service split per module
+- Drizzle schema and SQL migrations
+- Zod validation middleware
+- centralized error handling
+- request ID and request logging middleware
 - route-level authorization with `authorize(resource, action)`
-- Zod validation at request boundaries
-- audit logging for critical mutations
 
-### Database
-- PostgreSQL
-- Better Auth tables + Trevo domain tables in the same database
-- Drizzle schema is the source of truth
-- SQL migration files live under `backend/drizzle/`
+Module pattern:
 
-## Main application boundaries
+```text
+backend/src/modules/<module>/
+  <module>.route.ts
+  <module>.controller.ts
+  <module>.service.ts
+  <module>.validation.ts
+```
 
-### Auth and organization
-- Better Auth handles user/session/account records
-- organization and member tables define tenant membership
-- `x-organization-id` and `x-user-id` are used by internal API requests
+Core modules:
+- `category`
+- `product`
+- `stock`
+- `customer`
+- `order`
+- `cashflow`
+- `public-order`
+- `api-key`
+- `external`
+- `workspace`
 
-### Product and inventory
-- categories and products are organization-scoped
-- product stock is denormalized into `products.currentStock`
-- stock transaction history remains immutable in `stock_transactions`
-- stock writes update both `stock_transactions` and `products.currentStock` in the same transaction
+## Database Model
 
-### Customers and orders
-- customers are scoped to an organization and can be assigned to members
-- internal orders are created from the POS flow
-- public orders are created without internal auth, based on organization slug
-- order detail reads customer, assignment, items, organization, and audit timeline together
+PostgreSQL stores both Better Auth tables and Trevo domain tables.
+
+Important domain tables:
+- `categories`
+- `products`
+- `stock_transactions`
+- `customers`
+- `orders`
+- `order_items`
+- `incomes`
+- `expenses`
+- `api_keys`
+- `audit_logs`
+
+Multi-tenancy:
+- business tables are scoped by `organization_id`
+- internal API requests must carry organization context
+- public/external flows resolve organization from slug or API key
+
+## Business Boundaries
+
+### Product and stock
+- product stock is denormalized in `products.currentStock`
+- stock history remains immutable in `stock_transactions`
+- stock writes must update both stock transaction history and `currentStock` in one transaction
+
+### Orders
+- internal orders can be tied to customers or guest recipient data
+- status transitions are constrained
+- shipping can trigger stock movement
+- paid orders can create income records
+- owner can view all, member is constrained by own/assigned scope
 
 ### Cashflow
 - incomes and expenses are separate records
-- paid orders map to incomes
-- manual stock-in can map to expenses
-- sync endpoints recover missing records idempotently
+- sync endpoints are idempotent recovery tools
+- paid order to income and stock-in to expense are the core automation paths
+
+### Public order
+- public buyers use `/:orgSlug/order`
+- public orders are organization-scoped without internal auth
+- payment flow is demo/mock oriented
 
 ### External API
-- API keys are stored hashed
+- API keys are hashed
+- raw keys are only shown on creation
 - external requests use `x-api-key`
-- rate limiting is applied per API key in memory
-- `lastUsedAt` is updated after successful use
+- API key can be revoked, expired, IP/origin constrained, and rate-limited
+- `lastUsedAt` is updated on successful usage
 
-## Configuration model
+## Security Model
 
-Trevo is now environment-driven.
+Internal access:
+- `requireOrgContextMiddleware` validates organization/user headers
+- `authorize(resource, action)` resolves membership and role
+- services keep record-level ownership checks where actual record data is needed
 
-### Backend env
+External access:
+- API key auth resolves organization context
+- rate limiting is per key and in-memory
+- optional IP/origin allow-list is supported
+
+Known production gap:
+- in-memory rate limiting must move to Redis or another shared store for multi-instance deployment
+
+## Configuration
+
+Backend env:
 - `DATABASE_URL`
 - `PORT`
 - `APP_BASE_URL`
@@ -71,25 +161,17 @@ Trevo is now environment-driven.
 - `PUBLIC_PAYMENT_SECRET`
 - `EXTERNAL_API_RATE_LIMIT`
 
-### Frontend env
+Frontend env:
 - `VITE_API_BASE_URL`
 
-The backend env loader resolves `.env` both from the repository root and from `backend/.env`, so scripts can be run from either location.
+Docker env:
+- `DB_PASSWORD`
 
-## Demo-oriented architecture decisions
+## Architecture Issues To Improve
 
-These choices are deliberate for demo quality:
-- modular monolith instead of microservices
-- print-friendly invoice page instead of heavy PDF infrastructure
-- in-memory rate limiting instead of Redis
-- deterministic seed/reset scripts instead of random fixture generation
-- route-level code splitting for major frontend pages
-
-## Remaining production-level work
-
-Not yet implemented:
-- shared distributed cache / rate limiter
-- background jobs
-- deployment monitoring and alerting
-- file storage abstraction
-- stronger performance budgets for the frontend vendor bundle
+1. Dashboard data should eventually use dedicated analytics endpoints instead of deriving everything from list responses.
+2. External rate limit state should be shared outside process memory.
+3. API response format should remain strictly enforced as modules grow.
+4. Public payment should be replaced with a real gateway adapter before production.
+5. Product/category/customer/order forms should continue moving toward shared form patterns.
+6. Frontend manual chunking should be added to reduce large bundle warnings.

@@ -5,7 +5,12 @@ import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { PageHeader } from "@/components/page-header";
 import { useApiContext } from "@/hooks/use-api-context";
-import { getApiErrorMessage, listWorkspaceMembers } from "@/lib/api-client";
+import {
+  getApiErrorMessage,
+  listWorkspaceDepartments,
+  listWorkspaceJobRoles,
+  listWorkspaceMembers,
+} from "@/lib/api-client";
 import { organizationInfoFormSchema } from "@/lib/form-schemas";
 import { mergeOrganizationMetadata, parseOrganizationMetadata } from "@/lib/system-metadata";
 import { Badge } from "@/components/ui/badge";
@@ -66,15 +71,49 @@ export default function SystemOrganizationPage() {
     enabled: Boolean(context),
   });
 
+  const departmentsQuery = useQuery({
+    queryKey: ["workspace-departments", context?.organizationId],
+    queryFn: async () => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+      return listWorkspaceDepartments(context);
+    },
+    enabled: Boolean(context),
+  });
+
+  const jobRolesQuery = useQuery({
+    queryKey: ["workspace-job-roles", context?.organizationId],
+    queryFn: async () => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+      return listWorkspaceJobRoles(context);
+    },
+    enabled: Boolean(context),
+  });
+
   const [form, setForm] = useState({
     name: "",
     slug: "",
     logo: "",
+    legalName: "",
+    organizationCode: "",
     taxId: "",
     phone: "",
     email: "",
     address: "",
     website: "",
+    supportPhone: "",
+    supportEmail: "",
+    currencyCode: "VND",
+    locale: "vi-VN",
+    timezone: "Asia/Ho_Chi_Minh",
+    coverImageUrl: "",
+    brandColor: "",
+    storefrontHeadline: "",
+    orderPrefix: "OD",
+    invoicePrefix: "INV",
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -87,11 +126,23 @@ export default function SystemOrganizationPage() {
       name: organization.name ?? "",
       slug: organization.slug ?? "",
       logo: organization.logo ?? "",
+      legalName: metadata.legalName,
+      organizationCode: metadata.organizationCode,
       taxId: metadata.taxId,
       phone: metadata.phone,
       email: metadata.email,
       address: metadata.address,
       website: metadata.website,
+      supportPhone: metadata.supportPhone,
+      supportEmail: metadata.supportEmail,
+      currencyCode: metadata.currencyCode,
+      locale: metadata.locale,
+      timezone: metadata.timezone,
+      coverImageUrl: metadata.coverImageUrl,
+      brandColor: metadata.brandColor,
+      storefrontHeadline: metadata.storefrontHeadline,
+      orderPrefix: metadata.orderPrefix,
+      invoicePrefix: metadata.invoicePrefix,
     });
   }, [organization]);
 
@@ -108,11 +159,23 @@ export default function SystemOrganizationPage() {
           slug: form.slug.trim(),
           logo: form.logo.trim() || undefined,
           metadata: mergeOrganizationMetadata(organization.metadata, {
+            legalName: form.legalName.trim(),
+            organizationCode: form.organizationCode.trim(),
             taxId: form.taxId.trim(),
             phone: form.phone.trim(),
             email: form.email.trim(),
             address: form.address.trim(),
             website: form.website.trim(),
+            supportPhone: form.supportPhone.trim(),
+            supportEmail: form.supportEmail.trim(),
+            currencyCode: form.currencyCode.trim(),
+            locale: form.locale.trim(),
+            timezone: form.timezone.trim(),
+            coverImageUrl: form.coverImageUrl.trim(),
+            brandColor: form.brandColor.trim(),
+            storefrontHeadline: form.storefrontHeadline.trim(),
+            orderPrefix: form.orderPrefix.trim(),
+            invoicePrefix: form.invoicePrefix.trim(),
           }),
         },
       });
@@ -163,6 +226,7 @@ export default function SystemOrganizationPage() {
         <TabsList>
           <TabsTrigger value="info">Thong tin</TabsTrigger>
           <TabsTrigger value="members">Thanh vien</TabsTrigger>
+          <TabsTrigger value="departments">Phong ban</TabsTrigger>
           <TabsTrigger value="roles">Vai tro & quyen</TabsTrigger>
         </TabsList>
 
@@ -181,6 +245,27 @@ export default function SystemOrganizationPage() {
                     onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
                   />
                   {fieldErrors.name ? <p className="text-xs text-destructive">{fieldErrors.name}</p> : null}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-legal-name">Ten phap nhan</Label>
+                  <Input
+                    id="org-legal-name"
+                    value={form.legalName}
+                    onChange={(event) => setForm((current) => ({ ...current, legalName: event.target.value }))}
+                    placeholder="Cong ty TNHH ..."
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="org-code">Ma to chuc</Label>
+                  <Input
+                    id="org-code"
+                    value={form.organizationCode}
+                    onChange={(event) => setForm((current) => ({ ...current, organizationCode: event.target.value }))}
+                    placeholder="TRV-HCM-01"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="org-tax-id">Ma so thue</Label>
@@ -213,6 +298,17 @@ export default function SystemOrganizationPage() {
                 {fieldErrors.logo ? <p className="text-xs text-destructive">{fieldErrors.logo}</p> : null}
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="org-cover-image">Cover image URL</Label>
+                <Input
+                  id="org-cover-image"
+                  value={form.coverImageUrl}
+                  onChange={(event) => setForm((current) => ({ ...current, coverImageUrl: event.target.value }))}
+                  placeholder="https://example.com/workspace-cover.png"
+                />
+                {fieldErrors.coverImageUrl ? <p className="text-xs text-destructive">{fieldErrors.coverImageUrl}</p> : null}
+              </div>
+
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="org-phone">So dien thoai</Label>
@@ -232,6 +328,28 @@ export default function SystemOrganizationPage() {
                     placeholder="Email lien he"
                   />
                   {fieldErrors.email ? <p className="text-xs text-destructive">{fieldErrors.email}</p> : null}
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="org-support-phone">Support phone</Label>
+                  <Input
+                    id="org-support-phone"
+                    value={form.supportPhone}
+                    onChange={(event) => setForm((current) => ({ ...current, supportPhone: event.target.value }))}
+                    placeholder="Hotline cong khai"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-support-email">Support email</Label>
+                  <Input
+                    id="org-support-email"
+                    value={form.supportEmail}
+                    onChange={(event) => setForm((current) => ({ ...current, supportEmail: event.target.value }))}
+                    placeholder="support@company.vn"
+                  />
+                  {fieldErrors.supportEmail ? <p className="text-xs text-destructive">{fieldErrors.supportEmail}</p> : null}
                 </div>
               </div>
 
@@ -268,6 +386,72 @@ export default function SystemOrganizationPage() {
                 </div>
               </div>
 
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="org-currency">Currency</Label>
+                  <Input
+                    id="org-currency"
+                    value={form.currencyCode}
+                    onChange={(event) => setForm((current) => ({ ...current, currencyCode: event.target.value }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-locale">Locale</Label>
+                  <Input
+                    id="org-locale"
+                    value={form.locale}
+                    onChange={(event) => setForm((current) => ({ ...current, locale: event.target.value }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-timezone">Timezone</Label>
+                  <Input
+                    id="org-timezone"
+                    value={form.timezone}
+                    onChange={(event) => setForm((current) => ({ ...current, timezone: event.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="org-brand-color">Brand color</Label>
+                  <Input
+                    id="org-brand-color"
+                    value={form.brandColor}
+                    onChange={(event) => setForm((current) => ({ ...current, brandColor: event.target.value }))}
+                    placeholder="#111827"
+                  />
+                  {fieldErrors.brandColor ? <p className="text-xs text-destructive">{fieldErrors.brandColor}</p> : null}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-order-prefix">Order prefix</Label>
+                  <Input
+                    id="org-order-prefix"
+                    value={form.orderPrefix}
+                    onChange={(event) => setForm((current) => ({ ...current, orderPrefix: event.target.value }))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="org-invoice-prefix">Invoice prefix</Label>
+                  <Input
+                    id="org-invoice-prefix"
+                    value={form.invoicePrefix}
+                    onChange={(event) => setForm((current) => ({ ...current, invoicePrefix: event.target.value }))}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="org-storefront-headline">Storefront headline</Label>
+                <Input
+                  id="org-storefront-headline"
+                  value={form.storefrontHeadline}
+                  onChange={(event) => setForm((current) => ({ ...current, storefrontHeadline: event.target.value }))}
+                  placeholder="Thong diep ngan cho public ordering"
+                />
+              </div>
+
               <div className="flex justify-end">
                 <Button onClick={onSave} disabled={updateMutation.isPending}>
                   {updateMutation.isPending ? "Dang luu..." : "Luu thay doi"}
@@ -298,6 +482,9 @@ export default function SystemOrganizationPage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Thanh vien</TableHead>
+                      <TableHead>Phong ban</TableHead>
+                      <TableHead>Chuc danh</TableHead>
+                      <TableHead>Lien he</TableHead>
                       <TableHead>Vai tro</TableHead>
                       <TableHead className="text-right">Khach hang phu trach</TableHead>
                       <TableHead className="text-right">Don hang phu trach</TableHead>
@@ -310,8 +497,14 @@ export default function SystemOrganizationPage() {
                           <div className="space-y-1">
                             <p className="font-medium">{item.name}</p>
                             <p className="text-sm text-muted-foreground">{item.email}</p>
+                            {item.memberCode ? (
+                              <p className="text-xs text-muted-foreground">{item.memberCode}</p>
+                            ) : null}
                           </div>
                         </TableCell>
+                        <TableCell>{item.departmentName ?? "-"}</TableCell>
+                        <TableCell>{item.jobTitle ?? item.jobRoleName ?? "-"}</TableCell>
+                        <TableCell>{item.phone ?? "-"}</TableCell>
                         <TableCell>
                           <Badge variant={item.role === "owner" ? "default" : "secondary"}>{item.role}</Badge>
                         </TableCell>
@@ -326,36 +519,87 @@ export default function SystemOrganizationPage() {
           </Card>
         </TabsContent>
 
+        <TabsContent value="departments" className="space-y-4">
+          <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+            <CardHeader>
+              <CardTitle className="text-base">Phong ban noi bo</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {departmentsQuery.isError ? (
+                <p className="text-sm text-destructive">{getApiErrorMessage(departmentsQuery.error)}</p>
+              ) : departmentsQuery.isLoading ? (
+                <Skeleton className="h-60 rounded-2xl" />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Phong ban</TableHead>
+                      <TableHead>Ma</TableHead>
+                      <TableHead>Trang thai</TableHead>
+                      <TableHead>Mo ta</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(departmentsQuery.data ?? []).map((department) => (
+                      <TableRow key={department.id}>
+                        <TableCell className="font-medium">{department.name}</TableCell>
+                        <TableCell>{department.code ?? "-"}</TableCell>
+                        <TableCell>
+                          <Badge variant={department.isActive ? "default" : "secondary"}>
+                            {department.isActive ? "active" : "inactive"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{department.description ?? "-"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="roles" className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <RoleCard
-              title="Owner"
-              badge="all"
-              description="Chu workspace co quyen quan tri toan bo he thong noi bo."
-              bullets={[
-                "Quan ly to chuc va thanh vien",
-                "Quan ly danh muc, san pham, kho, cashflow",
-                "Quan ly API key va cau hinh he thong",
-                "Xem va cap nhat moi don hang trong workspace",
-              ]}
-            />
-            <RoleCard
-              title="Member"
-              badge="own/all hybrid"
-              description="Nhan vien noi bo duoc phep thao tac nghiep vu hang ngay."
-              bullets={[
-                "Xem / tao / cap nhat don hang theo own-scope",
-                "Quan ly khach hang theo own-scope",
-                "Xem va thao tac san pham, danh muc, kho",
-                "Khong duoc quan ly API key hoac thay doi to chuc",
-              ]}
-            />
-          </div>
+          <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+            <CardHeader>
+              <CardTitle className="text-base">Vai tro cong viec</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {jobRolesQuery.isError ? (
+                <p className="text-sm text-destructive">{getApiErrorMessage(jobRolesQuery.error)}</p>
+              ) : jobRolesQuery.isLoading ? (
+                <Skeleton className="h-60 rounded-2xl" />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Vai tro</TableHead>
+                      <TableHead>Trang thai</TableHead>
+                      <TableHead>Mo ta</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(jobRolesQuery.data ?? []).map((role) => (
+                      <TableRow key={role.id}>
+                        <TableCell className="font-medium">{role.name}</TableCell>
+                        <TableCell>
+                          <Badge variant={role.isActive ? "default" : "secondary"}>
+                            {role.isActive ? "active" : "inactive"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{role.description ?? "-"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
 
           <Card className="border-border/70 bg-muted/15 shadow-sm shadow-black/[0.02]">
             <CardContent className="p-5 text-sm text-muted-foreground">
-              Trevo hien tai ap dung route-level authorization va own/all scope trong service layer.
-              Public customer va external API la hai actor ngoai he thong, khong di qua luong owner/member.
+              Trevo hien tai da co them tang vai tro cong viec va phong ban cho du lieu noi bo, nhung
+              permission engine van giu owner/member va own/all scope o backend de khong lam vo flow auth dang chay.
             </CardContent>
           </Card>
         </TabsContent>
@@ -388,37 +632,6 @@ function StatCard({
           </div>
         </div>
         <p className="mt-3 text-sm text-muted-foreground">{hint}</p>
-      </CardContent>
-    </Card>
-  );
-}
-
-function RoleCard({
-  title,
-  badge,
-  description,
-  bullets,
-}: {
-  title: string;
-  badge: string;
-  description: string;
-  bullets: string[];
-}) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div>
-          <CardTitle className="text-base">{title}</CardTitle>
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-        </div>
-        <Badge variant="outline">{badge}</Badge>
-      </CardHeader>
-      <CardContent>
-        <ul className="space-y-2 text-sm text-muted-foreground">
-          {bullets.map((item) => (
-            <li key={item}>- {item}</li>
-          ))}
-        </ul>
       </CardContent>
     </Card>
   );

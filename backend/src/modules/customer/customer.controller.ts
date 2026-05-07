@@ -48,10 +48,24 @@ export const createCustomerController: RequestHandler = async (req, res) => {
     organizationId: req.organizationId!,
     userId: req.userId,
     name: body.name,
+    customerCode: body.customerCode ?? undefined,
+    customerType: body.customerType,
+    status: body.status,
     phone: body.phone ?? undefined,
     email: body.email ?? undefined,
     address: body.address ?? undefined,
     notes: body.notes ?? undefined,
+    companyName: body.companyName ?? undefined,
+    taxCode: body.taxCode ?? undefined,
+    contactPerson: body.contactPerson ?? undefined,
+    avatarUrl: body.avatarUrl ?? undefined,
+    sourceChannel: body.sourceChannel ?? undefined,
+    preferredPaymentMethod: body.preferredPaymentMethod ?? undefined,
+    paymentTermsDays: body.paymentTermsDays ?? undefined,
+    creditLimit: body.creditLimit ?? undefined,
+    currentDebt: body.currentDebt ?? undefined,
+    loyaltyTier: body.loyaltyTier ?? undefined,
+    loyaltyPoints: body.loyaltyPoints ?? undefined,
   });
 
   sendSuccess(res, data, { statusCode: 201 });
@@ -61,14 +75,37 @@ export const updateCustomerController: RequestHandler = async (req, res) => {
   const body = req.body as z.infer<typeof updateCustomerBodySchema>;
   const updates: {
     name?: string;
+    customerCode?: string | null;
+    customerType?: "retail" | "wholesale" | "distributor" | "company";
+    status?: "active" | "blocked" | "archived";
     phone?: string | null;
     email?: string | null;
     address?: string | null;
     notes?: string | null;
+    companyName?: string | null;
+    taxCode?: string | null;
+    contactPerson?: string | null;
+    avatarUrl?: string | null;
+    sourceChannel?: string | null;
+    preferredPaymentMethod?: string | null;
+    paymentTermsDays?: number | null;
+    creditLimit?: number | null;
+    currentDebt?: number | null;
+    loyaltyTier?: string | null;
+    loyaltyPoints?: number | null;
   } = {};
 
   if (body.name !== undefined) {
     updates.name = body.name;
+  }
+  if (body.customerCode !== undefined) {
+    updates.customerCode = body.customerCode;
+  }
+  if (body.customerType !== undefined) {
+    updates.customerType = body.customerType;
+  }
+  if (body.status !== undefined) {
+    updates.status = body.status;
   }
   if (body.phone !== undefined) {
     updates.phone = body.phone;
@@ -81,6 +118,39 @@ export const updateCustomerController: RequestHandler = async (req, res) => {
   }
   if (body.notes !== undefined) {
     updates.notes = body.notes;
+  }
+  if (body.companyName !== undefined) {
+    updates.companyName = body.companyName;
+  }
+  if (body.taxCode !== undefined) {
+    updates.taxCode = body.taxCode;
+  }
+  if (body.contactPerson !== undefined) {
+    updates.contactPerson = body.contactPerson;
+  }
+  if (body.avatarUrl !== undefined) {
+    updates.avatarUrl = body.avatarUrl;
+  }
+  if (body.sourceChannel !== undefined) {
+    updates.sourceChannel = body.sourceChannel;
+  }
+  if (body.preferredPaymentMethod !== undefined) {
+    updates.preferredPaymentMethod = body.preferredPaymentMethod;
+  }
+  if (body.paymentTermsDays !== undefined) {
+    updates.paymentTermsDays = body.paymentTermsDays;
+  }
+  if (body.creditLimit !== undefined) {
+    updates.creditLimit = body.creditLimit;
+  }
+  if (body.currentDebt !== undefined) {
+    updates.currentDebt = body.currentDebt;
+  }
+  if (body.loyaltyTier !== undefined) {
+    updates.loyaltyTier = body.loyaltyTier;
+  }
+  if (body.loyaltyPoints !== undefined) {
+    updates.loyaltyPoints = body.loyaltyPoints;
   }
 
   const data = await updateCustomerService({

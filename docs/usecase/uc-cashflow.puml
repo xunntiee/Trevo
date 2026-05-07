@@ -1,17 +1,17 @@
-﻿@startuml
+@startuml
 left to right direction
 skinparam actorStyle stickman
 
 actor "Owner" as Owner
 actor "Member" as Member
 
-usecase "Dang nhap" as L
-usecase "Quan ly thu chi" as F0
-usecase "Xem summary income/expense/net" as F1
-usecase "Xem danh sach incomes" as F2
-usecase "Xem danh sach expenses" as F3
-usecase "Dong bo don da paid -> income" as F4
-usecase "Dong bo stock-in -> expense" as F5
+usecase "Login" as L
+usecase "Manage cashflow" as F0
+usecase "View income/expense/net summary" as F1
+usecase "View income list" as F2
+usecase "View expense list" as F3
+usecase "Sync paid orders to income" as F4
+usecase "Sync stock-in to expense" as F5
 
 Owner --> F0
 Member --> F0
@@ -24,3 +24,5 @@ F0 ..> F4 : <<include>>
 F0 ..> F5 : <<include>>
 
 @enduml
+
+

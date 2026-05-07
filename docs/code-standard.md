@@ -1,79 +1,101 @@
-﻿# Code Standards - Trevo (Cap nhat 2026-05-05)
+# Code Standards
 
-## 1. Stack chot
+## Stack
 
-- Backend: Node.js + TypeScript + Express
-- ORM: Drizzle + PostgreSQL
+- Backend: Node.js, TypeScript, Express
+- ORM/database: Drizzle ORM, PostgreSQL
 - Auth: Better Auth
-- Frontend: React + Vite + React Router + TanStack Query
-- UI: Tailwind + shadcn/ui
+- Frontend: React, Vite, React Router, TanStack Query
+- UI: Tailwind CSS, shadcn/ui, Radix primitives
+- Validation: Zod
 
-## 2. Quy uoc dat ten
+## Naming
 
-- File/folder: `kebab-case`
-- React component: `PascalCase`
-- Variable/function: `camelCase`
-- Constant: `UPPER_SNAKE_CASE`
-- SQL table/column: `snake_case`
+- files and folders: `kebab-case`
+- React components: `PascalCase`
+- variables and functions: `camelCase`
+- constants: `UPPER_SNAKE_CASE`
+- SQL tables and columns: `snake_case`
 
-## 3. Cac layer backend
+## Backend Rules
 
-Moi module theo mau:
+Module shape:
 
 ```text
 module-name/
   module.route.ts
   module.controller.ts
   module.service.ts
+  module.validation.ts
 ```
 
-Nguyen tac:
+Responsibilities:
+- route: mount middleware, authorization, validation, and controller
+- controller: read request context, call service, return response
+- service: own business logic, queries, transactions, and domain errors
+- validation: Zod schemas for params, query, and body
 
-- `route`: dinh nghia endpoint
-- `controller`: parse request, tra response
-- `service`: toan bo business logic
-- Khong dat business logic lon trong controller
+Avoid:
+- large business logic in controllers
+- raw SQL when Drizzle query builder is clear enough
+- multi-table writes outside transactions
+- returning inconsistent response shapes from internal controllers
 
-## 4. API contract
+## API Contract
 
-- Prefix: `/api/v1`
-- JSON request/response
-- Internal headers bat buoc:
-  - `x-organization-id`
-  - `x-user-id`
-- External headers bat buoc:
-  - `x-api-key` hoac `Authorization: Bearer <key>`
+Internal prefix:
+- `/api/v1`
 
-Format loi:
+Required internal headers:
+- `x-organization-id`
+- `x-user-id`
+
+External auth:
+- `x-api-key`
+
+Success shape:
 
 ```json
 {
+  "success": true,
+  "data": {},
+  "meta": {}
+}
+```
+
+Error shape:
+
+```json
+{
+  "success": false,
   "error": {
     "code": "FORBIDDEN",
     "message": "Insufficient permissions",
+    "details": {},
     "requestId": "..."
   }
 }
 ```
 
-## 5. Data rules
+## Data Rules
 
-- Tat ca bang nghiep vu phai co `organization_id`.
-- Ton kho chi tinh tu `stock_transactions`.
-- Side-effect order/cashflow phai idempotent.
-- Trang thai don hang phai check transition hop le truoc khi update.
-- Don guest/no-customer van phai co danh tinh nguoi nhan toi thieu.
-- Don `completed` khong duoc bo qua buoc giao hang va thanh toan.
+- business tables must be scoped by `organization_id`
+- stock transactions are immutable
+- `products.currentStock` must be updated in the same transaction as stock movements
+- paid order to income sync must be idempotent
+- stock-in to expense sync must be idempotent
+- order status transitions must be validated before write
+- completed order cannot bypass payment/shipping requirements
+- internal guest orders must still store recipient information
+- audit important mutations near the transaction that changed data
 
-## 6. RBAC rules (hien tai)
+## RBAC Rules
 
 Roles:
+- `owner`: full organization access
+- `member`: own/assigned access for orders and customers; broader operational access for catalog, stock, and cashflow; no API key management
 
-- `owner`: full access
-- `member`: own on `order/customer`, all on `product/category/stock/cashflow`, no access to `apiKey`
-
-Resource map:
-
+Resources:
 - `order`
 - `customer`
 - `product`
@@ -81,29 +103,39 @@ Resource map:
 - `stock`
 - `cashflow`
 - `apiKey`
+- `workspace`
 
-## 7. Security
+Implementation rules:
+- route-level middleware enforces entry permission
+- service-level checks enforce record ownership
+- do not move domain transition rules into middleware
 
-- API key luu hash, raw key chi tra 1 lan khi create.
-- Ho tro revoke + expire + optional IP/origin allow-list.
-- Rate limit external API theo key.
+## Frontend Rules
 
-## 8. Testing baseline
+- use TanStack Query for server data
+- keep heavy query/mutation logic out of page components where it can be isolated
+- use shared state components for loading, empty, and error states
+- use shadcn primitives before custom UI
+- keep dashboard/business pages dense but readable
+- avoid nested cards and decorative-only UI
+- keep destructive actions behind clear confirmation
+- use Zod for high-value forms
 
-- Build check:
+## Testing Baseline
+
+Run before handoff:
 
 ```bash
 npm run build --prefix backend
 npm run build --prefix frontend
-```
-
-- Integration:
-
-```bash
 npm run test --prefix backend
 ```
 
-## 9. Git + docs
+For docs-only changes, builds are optional but recommended when docs mention current behavior.
 
-- Commit format: `feat:`, `fix:`, `docs:`, `refactor:`
-- Moi thay doi module phai cap nhat docs lien quan trong `docs/`.
+## Documentation Rules
+
+- update docs when architecture, routes, module responsibilities, setup, or demo flow changes
+- keep docs concise and current
+- avoid documenting planned work as completed
+- keep known gaps explicit instead of hiding them

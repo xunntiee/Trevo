@@ -17,6 +17,11 @@ import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
 import {
+  getQuantityRuleError,
+  resolveEffectiveSellingPrice,
+  resolvePriceSource,
+} from "../product/product-pricing";
+import {
   createStockTransactionsTx,
   getCurrentStockByProductIds,
 } from "../stock/stock.shared";
@@ -36,6 +41,8 @@ type CreateOrderInput = {
   userId?: string;
   customerId?: string;
   assignedMemberId?: string;
+  source?: string;
+  salesChannel?: string;
   paymentMethod?: string;
   paymentStatus?: PaymentStatus;
   shippingStatus?: ShippingStatus;
@@ -376,6 +383,8 @@ export async function createOrderService(input: CreateOrderInput) {
     userId,
     customerId,
     assignedMemberId,
+    source,
+    salesChannel,
     paymentMethod,
     paymentStatus,
     shippingStatus,
@@ -405,6 +414,17 @@ export async function createOrderService(input: CreateOrderInput) {
       id: true,
       name: true,
       salePrice: true,
+      listPrice: true,
+      currentSellingPrice: true,
+      promoPrice: true,
+      promoStartAt: true,
+      promoEndAt: true,
+      minOrderQty: true,
+      maxOrderQty: true,
+      orderQtyStep: true,
+      sku: true,
+      unit: true,
+      imageUrl: true,
     },
   });
 
@@ -451,13 +471,27 @@ export async function createOrderService(input: CreateOrderInput) {
       throw new HttpError(400, "Product not found");
     }
 
-    const unitPrice = item.unitPrice ?? product.salePrice ?? 0;
+    const quantityRuleError = getQuantityRuleError(product, item.quantity);
+    if (quantityRuleError) {
+      throw new HttpError(400, `${product.name}: ${quantityRuleError}`);
+    }
+
+    const effectiveSellingPrice = resolveEffectiveSellingPrice(product);
+    const unitPrice = item.unitPrice ?? effectiveSellingPrice;
     const subtotal = unitPrice * item.quantity;
     return {
       productId: item.productId,
       productName: product.name,
+      productSku: product.sku,
+      productUnit: product.unit,
+      productImageUrl: product.imageUrl,
       quantity: item.quantity,
       unitPrice,
+      listPrice: product.listPrice,
+      sellingPrice: effectiveSellingPrice,
+      discountAmount: Math.max((product.listPrice ?? effectiveSellingPrice) - unitPrice, 0),
+      taxAmount: 0,
+      priceSource: item.unitPrice !== undefined ? "manual_override" : resolvePriceSource(product),
       subtotal,
     };
   });
@@ -485,10 +519,16 @@ export async function createOrderService(input: CreateOrderInput) {
       orderNumber,
       status: "pending",
       paymentMethod,
+      source: source ?? "internal_pos",
+      salesChannel:
+        salesChannel ??
+        (source === "external_api" ? "external_api" : "internal_dashboard"),
       paymentStatus: paymentStatus ?? "pending",
       shippingStatus: shippingStatus ?? "pending",
       subtotal,
       discountAmount,
+      itemDiscountTotal: computedItems.reduce((sum, item) => sum + item.discountAmount, 0),
+      taxTotal: 0,
       shippingFee,
       total,
       notes,
@@ -505,12 +545,30 @@ export async function createOrderService(input: CreateOrderInput) {
         orderId,
         productId: item.productId,
         productName: item.productName,
+        productSku: item.productSku,
+        productUnit: item.productUnit,
+        productImageUrl: item.productImageUrl,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
+        listPrice: item.listPrice,
+        sellingPrice: item.sellingPrice,
+        discountAmount: item.discountAmount,
+        taxAmount: item.taxAmount,
+        priceSource: item.priceSource,
         subtotal: item.subtotal,
         createdAt: now,
       }))
     );
+
+    if (customerId) {
+      await tx
+        .update(customers)
+        .set({
+          lastPurchasedAt: now,
+          updatedAt: now,
+        })
+        .where(and(eq(customers.id, customerId), eq(customers.organizationId, organizationId)));
+    }
 
     if ((paymentStatus ?? "pending") === "paid") {
       await createIncomeIfMissingTx(tx, orderId, organizationId, access.userId);

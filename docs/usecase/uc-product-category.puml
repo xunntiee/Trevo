@@ -1,22 +1,22 @@
-﻿@startuml
+@startuml
 left to right direction
 skinparam actorStyle stickman
 
 actor "Owner" as Owner
 actor "Member" as Member
 
-usecase "Dang nhap" as L
+usecase "Login" as L
 
-usecase "Quan ly danh muc" as C0
-usecase "Xem danh sach danh muc" as C1
-usecase "Xem chi tiet danh muc" as C2
+usecase "Manage categories" as C0
+usecase "View category list" as C1
+usecase "View category detail" as C2
 usecase "Them danh muc" as C3
 usecase "Sua danh muc" as C4
 usecase "Xoa danh muc" as C5
 
-usecase "Quan ly san pham" as P0
-usecase "Xem danh sach san pham" as P1
-usecase "Xem chi tiet san pham" as P2
+usecase "Manage products" as P0
+usecase "View product list" as P1
+usecase "View product detail" as P2
 usecase "Them san pham" as P3
 usecase "Sua san pham" as P4
 usecase "Xoa san pham" as P5
@@ -44,3 +44,5 @@ P0 ..> P5 : <<include>>
 P0 ..> P6 : <<include>>
 
 @enduml
+
+

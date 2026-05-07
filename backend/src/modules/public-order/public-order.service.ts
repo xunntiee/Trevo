@@ -11,6 +11,11 @@ import {
 } from "../../db/schema";
 import { env } from "../../config/env";
 import { HttpError } from "../../lib/http-error";
+import {
+  getQuantityRuleError,
+  resolveEffectiveSellingPrice,
+  resolvePriceSource,
+} from "../product/product-pricing";
 
 type PublicOrderItemInput = {
   productId: string;
@@ -177,7 +182,16 @@ export async function listPublicProductsService(orgSlug: string) {
         categoryId: true,
         name: true,
         sku: true,
+        imageUrl: true,
+        listPrice: true,
+        currentSellingPrice: true,
+        promoPrice: true,
+        promoStartAt: true,
+        promoEndAt: true,
         salePrice: true,
+        minOrderQty: true,
+        maxOrderQty: true,
+        orderQtyStep: true,
         unit: true,
       },
       orderBy: [desc(products.createdAt)],
@@ -188,9 +202,16 @@ export async function listPublicProductsService(orgSlug: string) {
   const mappedProducts = productRows.map((item) => ({
     id: item.id,
     name: item.name,
-    salePrice: item.salePrice,
+    salePrice: resolveEffectiveSellingPrice(item),
+    listPrice: item.listPrice,
+    currentSellingPrice: item.currentSellingPrice,
+    promoPrice: item.promoPrice,
     unit: item.unit,
     sku: item.sku,
+    imageUrl: item.imageUrl,
+    minOrderQty: item.minOrderQty,
+    maxOrderQty: item.maxOrderQty,
+    orderQtyStep: item.orderQtyStep,
     categoryId: item.categoryId,
     categoryName: item.categoryId ? (categoryNameById.get(item.categoryId) ?? null) : null,
   }));
@@ -220,7 +241,18 @@ export async function createPublicOrderService(input: CreatePublicOrderInput) {
     columns: {
       id: true,
       name: true,
+      sku: true,
+      unit: true,
+      imageUrl: true,
+      listPrice: true,
+      currentSellingPrice: true,
+      promoPrice: true,
+      promoStartAt: true,
+      promoEndAt: true,
       salePrice: true,
+      minOrderQty: true,
+      maxOrderQty: true,
+      orderQtyStep: true,
     },
   });
 
@@ -239,12 +271,26 @@ export async function createPublicOrderService(input: CreatePublicOrderInput) {
       throw new HttpError(400, `items[${index}].productId is invalid`);
     }
 
-    const subtotal = product.salePrice * item.quantity;
+    const quantityRuleError = getQuantityRuleError(product, item.quantity);
+    if (quantityRuleError) {
+      throw new HttpError(400, `${product.name}: ${quantityRuleError}`);
+    }
+
+    const effectiveSellingPrice = resolveEffectiveSellingPrice(product);
+    const subtotal = effectiveSellingPrice * item.quantity;
     return {
       productId: item.productId,
       productName: product.name,
+      productSku: product.sku,
+      productUnit: product.unit,
+      productImageUrl: product.imageUrl,
       quantity: item.quantity,
-      unitPrice: product.salePrice,
+      unitPrice: effectiveSellingPrice,
+      listPrice: product.listPrice,
+      sellingPrice: effectiveSellingPrice,
+      discountAmount: Math.max((product.listPrice ?? effectiveSellingPrice) - effectiveSellingPrice, 0),
+      taxAmount: 0,
+      priceSource: resolvePriceSource(product),
       subtotal,
     };
   });
@@ -269,8 +315,12 @@ export async function createPublicOrderService(input: CreatePublicOrderInput) {
       paymentStatus: "pending",
       shippingStatus: "pending",
       paymentMethod: "public",
+      source: "public_store",
+      salesChannel: "public_web",
       subtotal,
       discountAmount: 0,
+      itemDiscountTotal: computedItems.reduce((sum, item) => sum + item.discountAmount, 0),
+      taxTotal: 0,
       shippingFee: 0,
       total: subtotal,
       notes: notes || null,
@@ -288,8 +338,16 @@ export async function createPublicOrderService(input: CreatePublicOrderInput) {
         orderId,
         productId: item.productId,
         productName: item.productName,
+        productSku: item.productSku,
+        productUnit: item.productUnit,
+        productImageUrl: item.productImageUrl,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
+        listPrice: item.listPrice,
+        sellingPrice: item.sellingPrice,
+        discountAmount: item.discountAmount,
+        taxAmount: item.taxAmount,
+        priceSource: item.priceSource,
         subtotal: item.subtotal,
         createdAt: now,
       }))

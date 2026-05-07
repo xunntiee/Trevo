@@ -7,19 +7,19 @@ actor "Owner" as Owner
 actor "Member" as Member
 actor "Customer" as Customer
 
-usecase "Dang nhap" as L
-usecase "Quan ly workspace" as UC01
-usecase "Quan ly san pham va danh muc" as UC02
-usecase "Quan ly kho" as UC03
-usecase "Quan ly khach hang" as UC04
-usecase "Chi tiet khach hang" as UC05
-usecase "Quan ly don hang noi bo" as UC06
-usecase "Tao don hang POS" as UC07
-usecase "Quan ly thu chi" as UC08
-usecase "Xem dashboard KPI" as UC09
-usecase "Quan ly API key" as UC10
-usecase "Dat hang cong khai" as UC11
-usecase "Theo doi thanh toan cong khai" as UC12
+usecase "Login" as L
+usecase "Manage workspace" as UC01
+usecase "Manage products and categories" as UC02
+usecase "Manage stock" as UC03
+usecase "Manage customers" as UC04
+usecase "Customer detail" as UC05
+usecase "Manage internal orders" as UC06
+usecase "Create POS order" as UC07
+usecase "Manage cashflow" as UC08
+usecase "View dashboard KPIs" as UC09
+usecase "Manage API keys" as UC10
+usecase "Place public order" as UC11
+usecase "Track public payment" as UC12
 
 Owner --> UC01
 Owner --> UC02
@@ -58,3 +58,5 @@ UC10 ..> L : <<include>>
 UC12 ..> UC11 : <<extend>>
 
 @enduml
+
+

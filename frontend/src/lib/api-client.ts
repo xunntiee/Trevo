@@ -35,10 +35,33 @@ export type Product = {
   name: string;
   sku: string | null;
   barcode: string | null;
+  shortDescription: string | null;
+  description: string | null;
+  internalNote: string | null;
+  brand: string | null;
+  supplierRef: string | null;
   salePrice: number;
+  listPrice: number;
+  currentSellingPrice: number;
+  compareAtPrice: number | null;
+  promoPrice: number | null;
+  promoStartAt: string | null;
+  promoEndAt: string | null;
   costPrice: number;
   currentStock: number;
   unit: string | null;
+  imageUrl: string | null;
+  minOrderQty: number;
+  maxOrderQty: number | null;
+  orderQtyStep: number;
+  packSize: number | null;
+  caseSize: number | null;
+  reorderPoint: number | null;
+  lowStockThreshold: number | null;
+  safetyStock: number | null;
+  taxCode: string | null;
+  isPublic: boolean;
+  isFeatured: boolean;
   isActive: boolean;
   createdBy: string | null;
   createdAt: string;
@@ -68,11 +91,26 @@ export type CashflowSummary = {
 export type Customer = {
   id: string;
   organizationId: string;
+  customerCode: string | null;
   name: string;
+  customerType: "retail" | "wholesale" | "distributor" | "company";
+  status: "active" | "blocked" | "archived";
   phone: string | null;
   email: string | null;
   address: string | null;
   notes: string | null;
+  companyName: string | null;
+  taxCode: string | null;
+  contactPerson: string | null;
+  avatarUrl: string | null;
+  sourceChannel: string | null;
+  preferredPaymentMethod: string | null;
+  paymentTermsDays: number | null;
+  creditLimit: number;
+  currentDebt: number;
+  loyaltyTier: string | null;
+  loyaltyPoints: number;
+  lastPurchasedAt: string | null;
   createdBy: string | null;
   assignedTo: string | null;
   deletedAt: string | null;
@@ -82,6 +120,11 @@ export type Customer = {
 
 export type CustomerDetail = {
   customer: Customer;
+  stats: {
+    orderCount: number;
+    lifetimeValue: number;
+    lastOrderAt: string | null;
+  };
   recentOrders: Array<{
     id: string;
     orderNumber: string;
@@ -151,8 +194,44 @@ export type WorkspaceMember = {
   name: string;
   email: string;
   role: string;
+  avatarUrl?: string | null;
+  memberCode?: string | null;
+  employeeCode?: string | null;
+  jobTitle?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  status?: string | null;
+  departmentId?: string | null;
+  departmentName?: string | null;
+  jobRoleId?: string | null;
+  jobRoleName?: string | null;
+  joinedAt?: string | null;
   assignedOrderCount?: number;
   assignedCustomerCount?: number;
+};
+
+export type WorkspaceDepartment = {
+  id: string;
+  organizationId: string;
+  code: string | null;
+  name: string;
+  description: string | null;
+  parentDepartmentId: string | null;
+  managerMemberId: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type WorkspaceJobRole = {
+  id: string;
+  organizationId: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type PublicStoreProducts = {
@@ -166,8 +245,15 @@ export type PublicStoreProducts = {
     id: string;
     name: string;
     salePrice: number;
+    listPrice: number;
+    currentSellingPrice: number;
+    promoPrice: number | null;
     unit: string | null;
     sku: string | null;
+    imageUrl: string | null;
+    minOrderQty: number;
+    maxOrderQty: number | null;
+    orderQtyStep: number;
     categoryId: string | null;
     categoryName: string | null;
   }>;
@@ -218,8 +304,16 @@ export type OrderItem = {
   orderId: string;
   productId: string;
   productName: string;
+  productSku: string | null;
+  productUnit: string | null;
+  productImageUrl: string | null;
   quantity: number;
   unitPrice: number;
+  listPrice: number;
+  sellingPrice: number;
+  discountAmount: number;
+  taxAmount: number;
+  priceSource: string;
   subtotal: number;
   createdAt: string;
 };
@@ -233,11 +327,19 @@ export type OrderRecord = {
   paymentStatus: "pending" | "paid" | "failed" | "refunded";
   shippingStatus: "pending" | "shipping" | "completed" | "cancelled" | "returned";
   paymentMethod: string | null;
+  source: string;
+  salesChannel: string | null;
   subtotal: number;
   discountAmount: number;
+  itemDiscountTotal: number;
+  taxTotal: number;
   shippingFee: number;
   total: number;
   notes: string | null;
+  packingNotes: string | null;
+  shippingNotes: string | null;
+  cancelReason: string | null;
+  refundReason: string | null;
   isPublicOrder: boolean;
   deliveryInfo: string | null;
   createdBy: string | null;
@@ -402,9 +504,33 @@ export async function createProduct(
     name: string;
     categoryId?: string;
     sku?: string;
+    barcode?: string;
+    shortDescription?: string;
+    description?: string;
+    internalNote?: string;
+    brand?: string;
+    supplierRef?: string;
     salePrice: number;
+    listPrice?: number;
+    currentSellingPrice?: number;
+    compareAtPrice?: number | null;
+    promoPrice?: number | null;
+    promoStartAt?: string | null;
+    promoEndAt?: string | null;
     costPrice: number;
     unit?: string;
+    imageUrl?: string;
+    minOrderQty?: number;
+    maxOrderQty?: number | null;
+    orderQtyStep?: number;
+    packSize?: number | null;
+    caseSize?: number | null;
+    reorderPoint?: number | null;
+    lowStockThreshold?: number | null;
+    safetyStock?: number | null;
+    taxCode?: string;
+    isPublic?: boolean;
+    isFeatured?: boolean;
   },
 ) {
   const response = await api.post<ApiEnvelope<Product>>(
@@ -422,9 +548,33 @@ export async function updateProduct(
     name?: string;
     categoryId?: string | null;
     sku?: string | null;
+    barcode?: string | null;
+    shortDescription?: string | null;
+    description?: string | null;
+    internalNote?: string | null;
+    brand?: string | null;
+    supplierRef?: string | null;
     salePrice?: number;
+    listPrice?: number | null;
+    currentSellingPrice?: number | null;
+    compareAtPrice?: number | null;
+    promoPrice?: number | null;
+    promoStartAt?: string | null;
+    promoEndAt?: string | null;
     costPrice?: number;
     unit?: string | null;
+    imageUrl?: string | null;
+    minOrderQty?: number | null;
+    maxOrderQty?: number | null;
+    orderQtyStep?: number | null;
+    packSize?: number | null;
+    caseSize?: number | null;
+    reorderPoint?: number | null;
+    lowStockThreshold?: number | null;
+    safetyStock?: number | null;
+    taxCode?: string | null;
+    isPublic?: boolean;
+    isFeatured?: boolean;
     isActive?: boolean;
   },
 ) {
@@ -616,10 +766,24 @@ export async function createCustomer(
   context: ApiContext,
   payload: {
     name: string;
+    customerCode?: string;
+    customerType?: "retail" | "wholesale" | "distributor" | "company";
+    status?: "active" | "blocked" | "archived";
     phone?: string;
     email?: string;
     address?: string;
     notes?: string;
+    companyName?: string;
+    taxCode?: string;
+    contactPerson?: string;
+    avatarUrl?: string;
+    sourceChannel?: string;
+    preferredPaymentMethod?: string;
+    paymentTermsDays?: number;
+    creditLimit?: number;
+    currentDebt?: number;
+    loyaltyTier?: string;
+    loyaltyPoints?: number;
   },
 ) {
   const response = await api.post<ApiEnvelope<Customer>>(
@@ -635,10 +799,24 @@ export async function updateCustomer(
   customerId: string,
   payload: {
     name?: string;
+    customerCode?: string | null;
+    customerType?: "retail" | "wholesale" | "distributor" | "company";
+    status?: "active" | "blocked" | "archived";
     phone?: string | null;
     email?: string | null;
     address?: string | null;
     notes?: string | null;
+    companyName?: string | null;
+    taxCode?: string | null;
+    contactPerson?: string | null;
+    avatarUrl?: string | null;
+    sourceChannel?: string | null;
+    preferredPaymentMethod?: string | null;
+    paymentTermsDays?: number | null;
+    creditLimit?: number | null;
+    currentDebt?: number | null;
+    loyaltyTier?: string | null;
+    loyaltyPoints?: number | null;
   },
 ) {
   const response = await api.patch<ApiEnvelope<Customer>>(
@@ -750,6 +928,22 @@ export async function getOrderDetail(context: ApiContext, orderId: string) {
 export async function listWorkspaceMembers(context: ApiContext) {
   const response = await api.get<ApiEnvelope<WorkspaceMember[]>>(
     "/workspace/members",
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function listWorkspaceDepartments(context: ApiContext) {
+  const response = await api.get<ApiEnvelope<WorkspaceDepartment[]>>(
+    "/workspace/departments",
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function listWorkspaceJobRoles(context: ApiContext) {
+  const response = await api.get<ApiEnvelope<WorkspaceJobRole[]>>(
+    "/workspace/job-roles",
     withContext(context),
   );
   return response.data.data;

@@ -29,8 +29,8 @@ services:
       DATABASE_URL: postgresql://trevo:${DB_PASSWORD:-postgres}@postgres:5432/trevo_db
       PORT: 4000
       APP_BASE_URL: http://localhost:4000
-      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
-      TRUSTED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      CORS_ORIGINS: http://localhost:5100,http://localhost:5173,http://127.0.0.1:5173
+      TRUSTED_ORIGINS: http://localhost:5100,http://localhost:5173,http://127.0.0.1:5173
       PUBLIC_PAYMENT_SECRET: trevo-public-payment-secret
       EXTERNAL_API_RATE_LIMIT: 120
     ports:
@@ -54,7 +54,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "5173:5173"
+      - "5100:5100"
     restart: unless-stopped
 
 volumes:

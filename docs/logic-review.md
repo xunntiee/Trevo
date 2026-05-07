@@ -1,280 +1,188 @@
-# Rà soát Logic Trevo
+# Technical Review and Improvement Notes
 
-## 1. Mục tiêu rà soát
+This document records the current engineering assessment of Trevo. It is meant to be direct: what is sound, what is not enough yet, what should be fixed, and what can wait.
 
-Tài liệu này tổng hợp kết quả rà soát toàn bộ Trevo theo 3 góc:
+## Executive Summary
 
-- logic nghiệp vụ hiện tại đã chạy được tới đâu
-- những điểm rủi ro đã được siết lại trong lần chỉnh sửa này
-- những phần còn thiếu và nên bổ sung để dự án hợp lý hơn cho luận văn
+Trevo is no longer a rough thesis scaffold. The current system is credible for a serious demo because it has complete end-to-end flows:
+- owner/member authentication and workspace access
+- catalog and stock management
+- customer and order management
+- internal POS order creation
+- stock and cashflow side effects
+- public ordering
+- external API by API key
+- deterministic demo setup
 
-## 2. Kết luận ngắn
+The project is still not production-ready. The main remaining work is hardening, not adding new modules.
 
-Trevo hiện không còn ở mức "khung nền". Dự án đã có đủ một MVP mini-ERP rút gọn để làm luận văn:
+## Strong Parts
 
-- quản lý danh mục và sản phẩm
-- quản lý kho bằng transaction bất biến
-- quản lý khách hàng
-- quản lý đơn hàng nội bộ
-- đồng bộ thu chi cơ bản
-- dashboard tổng quan
-- đặt hàng công khai theo `orgSlug`
-- tích hợp ngoài bằng API key
+### Product and stock
+- `products.currentStock` avoids expensive stock aggregation in product tables.
+- `stock_transactions` keeps an immutable movement log.
+- manual stock changes run in transactions and create audit logs.
+- product list can show stock without an extra fragile stock-quantity query.
 
-Tuy nhiên, trước lần rà soát này còn một số điểm logic chưa chặt, chủ yếu nằm ở `order`, `public order`, `dashboard`, và `frontend flow`.
+### Orders
+- order list supports search, status filters, payment filters, shipping filters, assignee filters, and customer filters.
+- order detail gives a proper demo surface instead of only list rows.
+- order completion is constrained by payment and shipping state.
+- order shipping can trigger stock movement.
+- paid orders can create income records idempotently.
 
-## 3. Các điểm đã sửa trong lần rà soát này
+### Access control
+- internal routes use organization/user context.
+- `authorize(resource, action)` centralizes route-level permission checks.
+- services still enforce own-scope checks where record data is required.
 
-### 3.1. Logic đơn hàng nội bộ
+### Demo readiness
+- seed/reset scripts create deterministic data.
+- Docker Compose can run the database, backend, and frontend.
+- docs now explain local and Docker setup.
 
-Đã siết lại các quy tắc chính:
+## Issues and Risks
 
-- cho phép chọn đúng `member` phụ trách từ workspace
-- chặn trường hợp gán đơn cho member không thuộc tổ chức
-- đơn tạo nội bộ nhưng không gắn `customer` vẫn phải có người nhận
-- không cho tạo đơn với trạng thái giao hàng đầu vào sai ngữ nghĩa
-- không cho chuyển đơn sang `completed` nếu:
-  - giao hàng chưa `completed`
-  - thanh toán chưa `paid`
+### 1. Dashboard is frontend-derived
+The dashboard computes several analytics from list endpoints. This is acceptable for demo data, but weak for larger datasets.
 
-Ý nghĩa:
+Impact:
+- unnecessary payload size
+- list endpoint limits can distort analytics
+- dashboard performance will degrade as orders grow
 
-- tránh trạng thái "đơn hoàn thành giả"
-- dữ liệu demo khi bảo vệ không bị sai nghiệp vụ
-- sát logic vận hành hơn Ritel
+Recommended fix:
+- add backend dashboard endpoints for revenue trend, top products, top customers, stock risk, and order cadence.
+- keep the current frontend layout, but move aggregation server-side.
 
-### 3.2. Delivery info cho POS nội bộ
+Priority: high after demo polish
 
-Đã chuẩn hóa cách lưu `deliveryInfo` cho đơn tạo từ màn POS nội bộ:
+### 2. Rate limiting is in-memory
+External API rate limiting uses a process-local map.
 
-- tên người nhận
-- số điện thoại
-- địa chỉ giao
-- thời gian nhận dự kiến
+Impact:
+- multiple backend instances will not share counters
+- restart clears all counters
+- not suitable for production abuse control
 
-Ý nghĩa:
+Recommended fix:
+- replace with Redis-backed counters or a managed rate-limit layer.
 
-- đơn không còn phụ thuộc tuyệt đối vào bảng `customers`
-- vẫn hỗ trợ khách lẻ hoặc khách chưa lưu CRM
-- frontend order list và dashboard có dữ liệu hiển thị hợp lý hơn
+Priority: high before production
 
-### 3.3. Tối ưu truy vấn danh sách đơn
+### 3. Payment is demo/mock oriented
+Public payment status is enough for a demo, but not a real gateway model.
 
-Đã sửa logic lấy danh sách đơn để tránh fetch kiểu N+1:
+Impact:
+- no durable payment transaction table
+- no gateway event history
+- limited reconciliation story
 
-- batch lấy `order_items`
-- batch lấy `customer`
-- gắn lại dữ liệu vào từng đơn
+Recommended fix:
+- add `payment_transactions`
+- store provider, external transaction ID, amount, status, raw callback summary, and timestamps.
+- make callbacks idempotent by provider transaction ID.
 
-Ý nghĩa:
+Priority: medium
 
-- list đơn ổn định hơn khi dữ liệu tăng
-- frontend filter và phân trang bớt tốn query
+### 4. Workspace member management is incomplete
+The app can show members, but owner-level member CRUD is not complete.
 
-### 3.4. Public order và payment callback
+Impact:
+- demo can show role separation, but not full workspace administration.
 
-Đã chỉnh flow công khai:
+Recommended fix:
+- add invite member flow
+- add role update where Better Auth organization plugin supports it
+- add revoke/remove member flow with guardrails.
 
-- callback thanh toán không chỉ đổi `paymentStatus`
-- khi thanh toán thành công, đơn cũng được đẩy sang trạng thái hợp lý hơn
+Priority: medium
 
-Ý nghĩa:
+### 5. Frontend bundle still warns
+Vite build passes, but there are large chunk warnings.
 
-- luồng public order nhất quán hơn
-- demo thanh toán không bị tình trạng "đã thanh toán nhưng đơn vẫn như chưa xác nhận"
+Impact:
+- slower initial load
+- poorer production delivery story
 
-### 3.5. Frontend order/customer flow
+Recommended fix:
+- add `manualChunks` for React/vendor, charting, auth, and UI primitives.
+- consider loading Recharts only on dashboard route.
 
-Đã chỉnh các luồng chính ở frontend:
+Priority: medium
 
-- danh sách đơn có search/filter/paging
-- filter người phụ trách dùng danh sách member thật
-- bấm tên khách từ đơn hàng mở được trang chi tiết khách
-- tạo đơn mới đi vào trang POS riêng
-- trang POS có:
-  - chọn khách hoặc khách lẻ
-  - chọn người phụ trách
-  - nhập giao hàng
-  - nhập phí/giảm giá/ghi chú
-  - chọn phương thức và trạng thái thanh toán
+### 6. Soft delete is uneven
+Products and customers have `deletedAt`. Other domain entities rely on status or hard presence.
 
-## 4. Những gì Trevo đang có sau khi rà soát
+Impact:
+- data retention rules are not uniform.
+- audit/history rules need clearer policy.
 
-### Backend
+Recommended fix:
+- document entity lifecycle per table.
+- keep orders immutable/status-driven.
+- keep stock transactions immutable.
+- use soft delete only for mutable master data.
 
-- `category`
-- `product`
-- `stock`
-- `customer`
-- `order`
-- `cashflow`
-- `public-order`
-- `api-key`
-- `external`
-- `workspace`
+Priority: low-medium
 
-### Frontend
+### 7. API envelope consistency must stay enforced
+Many modules now use a consistent success/error shape, but this can regress as endpoints grow.
 
-- dashboard
-- danh mục
-- sản phẩm
-- kho
-- khách hàng
-- chi tiết khách hàng
-- đơn hàng
-- tạo đơn kiểu POS
-- thu chi
-- API key
-- public order
+Recommended fix:
+- add tests for representative error responses.
+- avoid raw `res.json(...)` in new internal controllers except health/simple metadata endpoints.
 
-### Bảo vệ dữ liệu và phân quyền
+Priority: medium
 
-- context tổ chức qua `x-organization-id`
-- context người dùng qua `x-user-id`
-- phân quyền `owner/member`
-- phạm vi `all/own`
-- API key hash + revoke + rate limit + allow-list cơ bản
+### 8. Missing frontend automated tests
+Backend integration tests exist. Frontend behavior is currently protected mostly by TypeScript build.
 
-## 5. Các điểm còn thiếu nhưng chưa phải blocker
+Impact:
+- UI regressions can slip in.
 
-Đây là các phần chưa làm xong, nhưng không làm Trevo "sai". Chúng là phần cần bổ sung để hệ thống chín hơn:
+Recommended fix:
+- add Playwright smoke tests for login, dashboard, products, POS order, order detail, and public order.
 
-### 5.1. Thiếu trang chi tiết đơn hàng
+Priority: medium
 
-Hiện tại đơn hàng mới mạnh ở list + POS create + update status.
+## Logic Adequacy
 
-Thiếu:
+### Good enough for demo
+- stock-in/out and `currentStock`
+- order status/payment/shipping transition checks
+- paid order to income sync
+- public order creation and status tracking
+- external API product listing and order creation
+- owner/member scope separation
 
-- trang detail riêng của đơn
-- timeline thay đổi trạng thái
-- hiển thị đầy đủ thông tin giao hàng và thanh toán
+### Not enough for production
+- payment reconciliation
+- distributed rate limiting
+- order stock reservation before shipping
+- background job retry model
+- warehouse/location support
+- role customization beyond owner/member
 
-### 5.2. Chưa có in hóa đơn / xuất phiếu
+## Recommended Fix Order
 
-Rất nên có cho luận văn vì:
+1. Add dashboard backend aggregation endpoints.
+2. Add frontend manual chunks and bundle budget.
+3. Add Playwright smoke tests for demo-critical flows.
+4. Add payment transaction table and callback idempotency.
+5. Add owner member management CRUD/invite flow.
+6. Move external rate limiting to Redis.
+7. Add CI for backend build, frontend build, and backend tests.
 
-- dễ demo
-- dễ liên hệ nghiệp vụ thực tế
-- tăng tính hoàn thiện
+## What Not To Add Yet
 
-### 5.3. Chưa có UI quản lý thành viên workspace
+Do not prioritize these until the current gaps are handled:
+- RFQ
+- contracts
+- attendance
+- document management
+- manufacturing/BOM
+- full accounting suite
+- microservice decomposition
 
-Backend đã có list member, nhưng Owner chưa có giao diện đủ để:
-
-- xem thành viên
-- phân vai trò
-- kiểm tra ai đang phụ trách khách/đơn
-
-### 5.4. External API mới ở mức tối thiểu
-
-Hiện đã đủ mức proof-of-concept, nhưng chưa đủ "mở rộng tích hợp" nếu muốn nhấn mạnh hướng platform.
-
-Nên thêm:
-
-- xem chi tiết đơn
-- cập nhật trạng thái đơn ở mức kiểm soát
-- tạo hoặc đồng bộ khách hàng
-
-### 5.5. Dashboard còn là KPI cơ bản
-
-Đã có nền tảng, nhưng có thể tốt hơn nếu thêm:
-
-- tỉ lệ hoàn tất giao hàng
-- tỉ lệ thanh toán thành công
-- doanh thu theo người phụ trách
-- khách quay lại mua
-
-## 6. Đề xuất bổ sung hợp lý hơn
-
-Không nên bổ sung dàn trải. Nên ưu tiên theo thứ tự:
-
-### Mức 1: Nên làm ngay
-
-1. Trang chi tiết đơn hàng
-2. Seed dữ liệu demo cố định
-3. Checklist demo bảo vệ
-4. Đồng bộ sơ đồ ERD, use-case, sequence theo code hiện tại
-
-### Mức 2: Nên làm nếu còn thời gian
-
-1. In hóa đơn
-2. UI quản lý thành viên
-3. Mở rộng external API thêm customer/order detail
-
-### Mức 3: Chỉ làm nếu muốn tăng điểm nhấn
-
-1. Reorder point automation
-2. POS mở/đóng ca
-3. Dashboard nâng cao
-
-## 7. Đề xuất kỹ thuật để logic chặt hơn nữa
-
-Nếu muốn nâng chất lượng lên gần Ritel hơn, các cải tiến hợp lý nhất là:
-
-### 7.1. Reservation stock
-
-Hiện Trevo trừ kho khi sang bước giao hàng. Đây là hợp lý cho MVP.
-
-Nếu nâng cấp tiếp:
-
-- khi đơn `confirmed` có thể giữ chỗ tồn kho
-- khi hủy thì giải phóng giữ chỗ
-
-Ưu điểm:
-
-- giảm nguy cơ oversell khi nhiều đơn cùng lúc
-
-### 7.2. Audit log
-
-Nên có bảng hoặc event log cho:
-
-- ai tạo đơn
-- ai đổi trạng thái
-- khi nào thanh toán
-- khi nào hoàn hàng
-
-Ưu điểm:
-
-- báo cáo luận văn chặt hơn
-- dễ giải thích trace nghiệp vụ
-
-### 7.3. Payment log riêng
-
-Hiện mới mạnh ở `paymentStatus`.
-
-Nếu muốn mở rộng thật:
-
-- thêm bảng `payment_transactions`
-- lưu gateway, mã giao dịch, trạng thái callback
-
-Ưu điểm:
-
-- đủ nền cho tích hợp cổng thanh toán thật sau này
-
-## 8. Trạng thái kiểm thử sau chỉnh sửa
-
-Đã kiểm tra:
-
-- build backend: pass
-- build frontend: pass
-- integration test backend: pass
-
-Ghi chú:
-
-- frontend vẫn còn cảnh báo bundle lớn, nên về sau tách route-level code splitting
-
-## 9. Kết luận triển khai
-
-Sau lần rà soát này, Trevo đã hợp lý hơn rõ rệt ở phần logic cốt lõi:
-
-- dữ liệu đơn hàng chặt hơn
-- flow POS nội bộ sát nghiệp vụ hơn
-- public order nhất quán hơn
-- docs phản ánh đúng code hơn
-
-Nếu tiếp tục đúng hướng, bước tiếp theo không còn là "cứu dự án" mà là "đóng gói luận văn":
-
-1. hoàn thiện order detail
-2. làm seed/demo
-3. chốt docs và sơ đồ
-4. bổ sung 1 đến 2 điểm nhấn tùy thời gian
+These modules would expand scope without fixing the remaining reliability gaps.

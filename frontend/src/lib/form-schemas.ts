@@ -24,6 +24,9 @@ function validateCsvEntries(value: string | undefined, predicate: (entry: string
 
 export const customerFormSchema = z.object({
   name: z.string().trim().min(2, "Customer name must be at least 2 characters."),
+  customerCode: optionalTrimmedText,
+  customerType: z.enum(["retail", "wholesale", "distributor", "company"]),
+  status: z.enum(["active", "blocked", "archived"]),
   phone: optionalTrimmedText.refine(
     (value) => !value || value.length >= 5,
     "Phone number must be at least 5 characters."
@@ -34,6 +37,20 @@ export const customerFormSchema = z.object({
   ),
   address: optionalTrimmedText,
   notes: optionalTrimmedText,
+  companyName: optionalTrimmedText,
+  taxCode: optionalTrimmedText,
+  contactPerson: optionalTrimmedText,
+  avatarUrl: optionalTrimmedText.refine(
+    (value) => !value || z.url().safeParse(value).success,
+    "Avatar URL must be valid."
+  ),
+  sourceChannel: optionalTrimmedText,
+  preferredPaymentMethod: optionalTrimmedText,
+  paymentTermsDays: z.number().int().min(0).nullable().optional(),
+  creditLimit: z.number().min(0).nullable().optional(),
+  currentDebt: z.number().min(0).nullable().optional(),
+  loyaltyTier: optionalTrimmedText,
+  loyaltyPoints: z.number().int().min(0).nullable().optional(),
 });
 
 export const apiKeyFormSchema = z.object({
@@ -148,6 +165,8 @@ export const organizationInfoFormSchema = z.object({
       (value) => !value || z.url().safeParse(value).success,
       "Logo must be a valid URL."
     ),
+  legalName: z.string().trim().optional(),
+  organizationCode: z.string().trim().optional(),
   taxId: z.string().trim().optional(),
   phone: z.string().trim().optional(),
   email: z
@@ -161,6 +180,34 @@ export const organizationInfoFormSchema = z.object({
     .trim()
     .optional()
     .refine((value) => !value || z.url().safeParse(value).success, "Website must be a valid URL."),
+  supportPhone: z.string().trim().optional(),
+  supportEmail: z
+    .string()
+    .trim()
+    .optional()
+    .refine((value) => !value || z.email().safeParse(value).success, "Support email must be valid."),
+  currencyCode: z.string().trim().min(3, "Currency code must be at least 3 characters."),
+  locale: z.string().trim().min(2, "Locale is required."),
+  timezone: z.string().trim().min(2, "Timezone is required."),
+  coverImageUrl: z
+    .string()
+    .trim()
+    .optional()
+    .refine(
+      (value) => !value || z.url().safeParse(value).success,
+      "Cover image must be a valid URL."
+    ),
+  brandColor: z
+    .string()
+    .trim()
+    .optional()
+    .refine(
+      (value) => !value || /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(value),
+      "Brand color must be a valid hex color."
+    ),
+  storefrontHeadline: z.string().trim().optional(),
+  orderPrefix: z.string().trim().min(2, "Order prefix is required."),
+  invoicePrefix: z.string().trim().min(2, "Invoice prefix is required."),
 });
 
 export const organizationPaymentFormSchema = z.object({

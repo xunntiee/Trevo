@@ -1,106 +1,143 @@
 # Codebase Guide
 
-## Repository layout
+## Repository Layout
 
 ```text
 Trevo/
   backend/
-    drizzle/
+    drizzle/                 SQL migrations and Drizzle metadata
     src/
-      config/
-      controllers/
-      db/
-      lib/
-      middlewares/
-      modules/
-      routes/
-      scripts/
-      tests/
+      config/                environment parsing
+      controllers/           auth bridge controller
+      db/                    Drizzle database and schema
+      lib/                   shared backend helpers
+      middlewares/           Express middleware
+      modules/               business modules
+      routes/                API router composition
+      scripts/               seed/reset demo scripts
+      tests/                 integration tests
   frontend/
     src/
-      components/
-      features/
-      hooks/
-      layouts/
-      lib/
-      pages/
-  docs/
+      components/            shared UI and app shell
+      features/              feature-specific UI modules
+      hooks/                 shared React hooks
+      layouts/               authenticated layout
+      lib/                   API/auth/form/domain helpers
+      pages/                 route pages
+  docs/                      project documentation
 ```
 
-## Backend highlights
+## Backend Files To Know
 
-### Configuration
-- `backend/src/config/env.ts`
-  - central environment parsing and defaults
+### Runtime
+- `backend/src/app.ts`: Express app, middleware, and router mounting
+- `backend/src/index.ts`: server bootstrap
+- `backend/src/config/env.ts`: environment loading and defaults
+- `backend/src/db/index.ts`: Drizzle database connection
+- `backend/src/db/schema.ts`: source of truth for database tables
 
-### Database
-- `backend/src/db/schema.ts`
-  - Better Auth tables
-  - domain tables for categories, products, stock, customers, orders, cashflow, audit logs, and API keys
-- `backend/drizzle/*.sql`
-  - SQL migrations
+### Shared backend helpers
+- `backend/src/lib/access-control.ts`: RBAC and authorization middleware
+- `backend/src/lib/api-response.ts`: response envelope helpers
+- `backend/src/lib/audit-log.ts`: audit log helper
+- `backend/src/lib/http-error.ts`: typed HTTP errors
+- `backend/src/lib/auth.ts`: Better Auth configuration
+
+### Middleware
+- `request-id.middleware.ts`
+- `request-logger.middleware.ts`
+- `require-org-context.middleware.ts`
+- `validate-request.middleware.ts`
+- `external-api-auth.middleware.ts`
+- `external-rate-limit.middleware.ts`
+- `error.middleware.ts`
+- `not-found.middleware.ts`
 
 ### Business modules
-- `backend/src/modules/product/`
-- `backend/src/modules/category/`
-- `backend/src/modules/stock/`
-- `backend/src/modules/customer/`
-- `backend/src/modules/order/`
-- `backend/src/modules/cashflow/`
-- `backend/src/modules/public-order/`
-- `backend/src/modules/external/`
-- `backend/src/modules/api-key/`
-- `backend/src/modules/workspace/`
+- `product`: product CRUD, active flag, price audit
+- `category`: category CRUD and tree-style UI support
+- `stock`: immutable stock transaction history and `currentStock` updates
+- `customer`: CRM list/detail with ownership scope
+- `order`: list/filter/detail/POS create/status transitions
+- `cashflow`: income/expense records and sync helpers
+- `public-order`: public catalog and order creation/status
+- `api-key`: internal API key lifecycle
+- `external`: API key protected product/order endpoints
+- `workspace`: workspace member visibility
 
-### Demo scripts
-- `backend/src/scripts/seed-demo.ts`
-- `backend/src/scripts/reset-demo.ts`
-- `backend/src/scripts/demo-fixtures.ts`
+## Frontend Files To Know
 
-## Frontend highlights
+### App shell
+- `frontend/src/App.tsx`: route registration and lazy loading
+- `frontend/src/layouts/DashboardLayout.tsx`: authenticated shell
+- `frontend/src/components/app-sidebar.tsx`: sidebar navigation
+- `frontend/src/components/nav-main.tsx`: sidebar group rendering
+- `frontend/src/components/nav-user.tsx`: user menu
+- `frontend/src/components/team-switcher.tsx`: organization switcher
 
-### Shared app shell
-- `frontend/src/layouts/DashboardLayout.tsx`
-- `frontend/src/components/app-sidebar.tsx`
-- `frontend/src/components/page-header.tsx`
-- `frontend/src/components/empty-state.tsx`
-- `frontend/src/components/state-panel.tsx`
-- `frontend/src/components/status-pill.tsx`
+### Shared UI
+- `page-header.tsx`
+- `empty-state.tsx`
+- `state-panel.tsx`
+- `status-pill.tsx`
+- `components/ui/*`: shadcn-style primitives
 
 ### Feature modules
-- `frontend/src/features/products/`
-  - decomposed product management UI and logic
-- `frontend/src/features/system/`
-  - reusable API key manager used by the system settings surface
+- `frontend/src/features/products`
+  - `useProductLogic.ts`
+  - `CategorySidebar.tsx`
+  - `ProductToolbar.tsx`
+  - `ProductDataTable.tsx`
+  - `ProductFormDialog.tsx`
+  - `DeleteConfirmDialog.tsx`
+- `frontend/src/features/system`
+  - `ApiKeysManager.tsx`
 
 ### Key pages
-- `frontend/src/pages/Products.tsx`
-- `frontend/src/pages/Stock.tsx`
-- `frontend/src/pages/Customers.tsx`
-- `frontend/src/pages/CustomerDetail.tsx`
-- `frontend/src/pages/Orders.tsx`
-- `frontend/src/pages/OrderCreatePos.tsx`
-- `frontend/src/pages/OrderDetail.tsx`
-- `frontend/src/pages/OrderInvoice.tsx`
-- `frontend/src/pages/ApiKeys.tsx`
-- `frontend/src/pages/PublicOrder.tsx`
-- `frontend/src/pages/WorkspaceMembers.tsx`
-- `frontend/src/pages/SystemDocuments.tsx`
-- `frontend/src/pages/SystemOrganization.tsx`
-- `frontend/src/pages/SystemSettings.tsx`
-- `frontend/src/pages/SystemAccount.tsx`
+- `Dashboard.tsx`
+- `Products.tsx`
+- `Stock.tsx`
+- `Customers.tsx`
+- `CustomerDetail.tsx`
+- `Orders.tsx`
+- `OrderCreatePos.tsx`
+- `OrderDetail.tsx`
+- `OrderInvoice.tsx`
+- `Cashflow.tsx`
+- `PublicOrder.tsx`
+- `WorkspaceMembers.tsx`
+- `SystemDocuments.tsx`
+- `SystemOrganization.tsx`
+- `SystemSettings.tsx`
+- `SystemAccount.tsx`
 
-### Frontend shared helpers
-- `frontend/src/lib/api-client.ts`
-- `frontend/src/lib/auth-client.ts`
-- `frontend/src/lib/form-schemas.ts`
-- `frontend/src/lib/order-ui.ts`
+## API Routing
 
-## Routing summary
+Internal routes:
+- `/api/v1/products`
+- `/api/v1/categories`
+- `/api/v1/stocks`
+- `/api/v1/customers`
+- `/api/v1/orders`
+- `/api/v1/cashflow`
+- `/api/v1/api-keys`
+- `/api/v1/workspace`
 
-### Internal authenticated routes
+Public routes:
+- `/api/public/:orgSlug/products`
+- `/api/public/:orgSlug/orders`
+- public payment/status endpoints under the same public module
+
+External routes:
+- `/api/external/products`
+- `/api/external/orders`
+
+## Frontend Routes
+
+Authenticated:
 - `/`
 - `/products`
+- `/categories`
 - `/stocks`
 - `/customers`
 - `/customers/:customerId`
@@ -109,25 +146,34 @@ Trevo/
 - `/orders/:orderId`
 - `/orders/:orderId/print`
 - `/cashflow`
-- `/system/api-keys`
 - `/settings/documents`
 - `/settings/organization`
 - `/settings/configuration`
 - `/settings/account`
+- `/settings/members`
+- `/system/api-keys`
 
-### Public routes
+Public:
 - `/:orgSlug/order`
 - `/:orgSlug/order/:orderId`
 
-## Test strategy
+## Testing
 
-- `backend/src/tests/integration.test.ts`
-  - API-level integration coverage for stock, orders, cashflow, audit logs, and external API behavior
+Current automated coverage:
+- backend integration test in `backend/src/tests/integration.test.ts`
+- covers product/category, stock, customer, orders, cashflow sync, audit logs, external API, API key behavior
 
-## Important conventions
+Missing coverage:
+- frontend component tests
+- public order browser flow tests
+- Docker smoke test automation
+- permission matrix regression tests beyond integration coverage
 
-- multi-tenancy is enforced by `organizationId`
-- route-level access uses `authorize(resource, action)`
-- request validation uses Zod
-- successful internal APIs follow the `success/data/meta` envelope
-- serious-demo fixture data is deterministic and documented
+## Conventions
+
+- business tables must stay organization-scoped
+- controllers should parse request and return response, not own business logic
+- services own business rules and transaction boundaries
+- route files attach `authorize(...)` and validation
+- frontend page files should compose UI, not accumulate all mutation/query logic
+- new high-risk mutations should either be transactional or explicitly documented as independent writes

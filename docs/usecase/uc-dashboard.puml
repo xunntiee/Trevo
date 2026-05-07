@@ -1,16 +1,16 @@
-﻿@startuml
+@startuml
 left to right direction
 skinparam actorStyle stickman
 
 actor "Owner" as Owner
 actor "Member" as Member
 
-usecase "Dang nhap" as L
-usecase "Xem dashboard KPI" as D0
-usecase "Xem KPI income/expense/net" as D1
-usecase "Xem trend doanh thu" as D2
-usecase "Xem top san pham" as D3
-usecase "Xem top khach hang" as D4
+usecase "Login" as L
+usecase "View dashboard KPIs" as D0
+usecase "View income/expense/net KPIs" as D1
+usecase "View revenue trend" as D2
+usecase "View top products" as D3
+usecase "View top customers" as D4
 usecase "Loc theo khoang thoi gian" as D5
 
 Owner --> D0
@@ -24,3 +24,5 @@ D0 ..> D4 : <<include>>
 D0 ..> D5 : <<include>>
 
 @enduml
+
+

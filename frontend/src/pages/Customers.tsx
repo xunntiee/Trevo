@@ -91,10 +91,24 @@ export default function CustomersPage() {
   const deferredSearch = useDeferredValue(search);
 
   const [name, setName] = useState("");
+  const [customerCode, setCustomerCode] = useState("");
+  const [customerType, setCustomerType] = useState<"retail" | "wholesale" | "distributor" | "company">("retail");
+  const [status, setStatus] = useState<"active" | "blocked" | "archived">("active");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [taxCode, setTaxCode] = useState("");
+  const [contactPerson, setContactPerson] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [sourceChannel, setSourceChannel] = useState("");
+  const [preferredPaymentMethod, setPreferredPaymentMethod] = useState("");
+  const [paymentTermsDays, setPaymentTermsDays] = useState("");
+  const [creditLimit, setCreditLimit] = useState("");
+  const [currentDebt, setCurrentDebt] = useState("");
+  const [loyaltyTier, setLoyaltyTier] = useState("");
+  const [loyaltyPoints, setLoyaltyPoints] = useState("");
 
   useEffect(() => {
     setPage(1);
@@ -122,10 +136,24 @@ export default function CustomersPage() {
       }
       return createCustomer(context, {
         name: name.trim(),
+        customerCode: customerCode.trim() || undefined,
+        customerType,
+        status,
         phone: phone.trim() || undefined,
         email: email.trim() || undefined,
         address: address.trim() || undefined,
         notes: notes.trim() || undefined,
+        companyName: companyName.trim() || undefined,
+        taxCode: taxCode.trim() || undefined,
+        contactPerson: contactPerson.trim() || undefined,
+        avatarUrl: avatarUrl.trim() || undefined,
+        sourceChannel: sourceChannel.trim() || undefined,
+        preferredPaymentMethod: preferredPaymentMethod.trim() || undefined,
+        paymentTermsDays: paymentTermsDays ? Number(paymentTermsDays) : undefined,
+        creditLimit: creditLimit ? Number(creditLimit) : undefined,
+        currentDebt: currentDebt ? Number(currentDebt) : undefined,
+        loyaltyTier: loyaltyTier.trim() || undefined,
+        loyaltyPoints: loyaltyPoints ? Number(loyaltyPoints) : undefined,
       });
     },
     onSuccess: async () => {
@@ -146,10 +174,24 @@ export default function CustomersPage() {
       }
       return updateCustomer(context, editingCustomer.id, {
         name: name.trim(),
+        customerCode: customerCode.trim() || null,
+        customerType,
+        status,
         phone: phone.trim() || null,
         email: email.trim() || null,
         address: address.trim() || null,
         notes: notes.trim() || null,
+        companyName: companyName.trim() || null,
+        taxCode: taxCode.trim() || null,
+        contactPerson: contactPerson.trim() || null,
+        avatarUrl: avatarUrl.trim() || null,
+        sourceChannel: sourceChannel.trim() || null,
+        preferredPaymentMethod: preferredPaymentMethod.trim() || null,
+        paymentTermsDays: paymentTermsDays ? Number(paymentTermsDays) : null,
+        creditLimit: creditLimit ? Number(creditLimit) : null,
+        currentDebt: currentDebt ? Number(currentDebt) : null,
+        loyaltyTier: loyaltyTier.trim() || null,
+        loyaltyPoints: loyaltyPoints ? Number(loyaltyPoints) : null,
       });
     },
     onSuccess: async () => {
@@ -193,10 +235,24 @@ export default function CustomersPage() {
 
   const resetForm = () => {
     setName("");
+    setCustomerCode("");
+    setCustomerType("retail");
+    setStatus("active");
     setPhone("");
     setEmail("");
     setAddress("");
     setNotes("");
+    setCompanyName("");
+    setTaxCode("");
+    setContactPerson("");
+    setAvatarUrl("");
+    setSourceChannel("");
+    setPreferredPaymentMethod("");
+    setPaymentTermsDays("");
+    setCreditLimit("");
+    setCurrentDebt("");
+    setLoyaltyTier("");
+    setLoyaltyPoints("");
     setFieldErrors({});
   };
 
@@ -209,10 +265,26 @@ export default function CustomersPage() {
   const openEditDialog = (customer: Customer) => {
     setEditingCustomer(customer);
     setName(customer.name);
+    setCustomerCode(customer.customerCode ?? "");
+    setCustomerType(customer.customerType);
+    setStatus(customer.status);
     setPhone(customer.phone ?? "");
     setEmail(customer.email ?? "");
     setAddress(customer.address ?? "");
     setNotes(customer.notes ?? "");
+    setCompanyName(customer.companyName ?? "");
+    setTaxCode(customer.taxCode ?? "");
+    setContactPerson(customer.contactPerson ?? "");
+    setAvatarUrl(customer.avatarUrl ?? "");
+    setSourceChannel(customer.sourceChannel ?? "");
+    setPreferredPaymentMethod(customer.preferredPaymentMethod ?? "");
+    setPaymentTermsDays(
+      customer.paymentTermsDays != null ? `${customer.paymentTermsDays}` : ""
+    );
+    setCreditLimit(customer.creditLimit ? `${customer.creditLimit}` : "");
+    setCurrentDebt(customer.currentDebt ? `${customer.currentDebt}` : "");
+    setLoyaltyTier(customer.loyaltyTier ?? "");
+    setLoyaltyPoints(customer.loyaltyPoints ? `${customer.loyaltyPoints}` : "");
     setFieldErrors({});
     setIsDialogOpen(true);
   };
@@ -222,10 +294,24 @@ export default function CustomersPage() {
 
     const parsed = customerFormSchema.safeParse({
       name,
+      customerCode,
+      customerType,
+      status,
       phone,
       email,
       address,
       notes,
+      companyName,
+      taxCode,
+      contactPerson,
+      avatarUrl,
+      sourceChannel,
+      preferredPaymentMethod,
+      paymentTermsDays: paymentTermsDays ? Number(paymentTermsDays) : null,
+      creditLimit: creditLimit ? Number(creditLimit) : null,
+      currentDebt: currentDebt ? Number(currentDebt) : null,
+      loyaltyTier,
+      loyaltyPoints: loyaltyPoints ? Number(loyaltyPoints) : null,
     });
 
     if (!parsed.success) {
@@ -361,7 +447,8 @@ export default function CustomersPage() {
                           <div className="space-y-1">
                             <p className="font-medium">{customer.name}</p>
                             <p className="text-sm text-muted-foreground">
-                              {customer.notes || "No internal note"}
+                              {customer.customerCode ? `${customer.customerCode} • ` : ""}
+                              {customer.companyName || customer.notes || "No internal note"}
                             </p>
                           </div>
                         </TableCell>
@@ -478,6 +565,25 @@ export default function CustomersPage() {
 
           <form className="space-y-4" onSubmit={onSubmit}>
             <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="customer-code">Customer code</Label>
+                <Input
+                  id="customer-code"
+                  value={customerCode}
+                  onChange={(event) => setCustomerCode(event.target.value)}
+                  placeholder="Internal customer code"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-avatar-url">Avatar URL</Label>
+                <Input
+                  id="customer-avatar-url"
+                  value={avatarUrl}
+                  onChange={(event) => setAvatarUrl(event.target.value)}
+                  placeholder="https://example.com/customer.png"
+                />
+                {fieldErrors.avatarUrl ? <p className="text-xs text-destructive">{fieldErrors.avatarUrl}</p> : null}
+              </div>
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="customer-name">Customer name</Label>
                 <Input
@@ -488,6 +594,33 @@ export default function CustomersPage() {
                   placeholder="Enter the customer or business name"
                 />
                 {fieldErrors.name ? <p className="text-xs text-destructive">{fieldErrors.name}</p> : null}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-type">Customer type</Label>
+                <Select value={customerType} onValueChange={(value) => setCustomerType(value as typeof customerType)}>
+                  <SelectTrigger id="customer-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="retail">Retail</SelectItem>
+                    <SelectItem value="wholesale">Wholesale</SelectItem>
+                    <SelectItem value="distributor">Distributor</SelectItem>
+                    <SelectItem value="company">Company</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-status">Status</Label>
+                <Select value={status} onValueChange={(value) => setStatus(value as typeof status)}>
+                  <SelectTrigger id="customer-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="blocked">Blocked</SelectItem>
+                    <SelectItem value="archived">Archived</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="customer-phone">Phone</Label>
@@ -509,6 +642,42 @@ export default function CustomersPage() {
                 />
                 {fieldErrors.email ? <p className="text-xs text-destructive">{fieldErrors.email}</p> : null}
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-company-name">Company name</Label>
+                <Input
+                  id="customer-company-name"
+                  value={companyName}
+                  onChange={(event) => setCompanyName(event.target.value)}
+                  placeholder="Optional company account"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-contact-person">Contact person</Label>
+                <Input
+                  id="customer-contact-person"
+                  value={contactPerson}
+                  onChange={(event) => setContactPerson(event.target.value)}
+                  placeholder="Primary buyer or contact"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-tax-code">Tax code</Label>
+                <Input
+                  id="customer-tax-code"
+                  value={taxCode}
+                  onChange={(event) => setTaxCode(event.target.value)}
+                  placeholder="Company tax code"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-source-channel">Source channel</Label>
+                <Input
+                  id="customer-source-channel"
+                  value={sourceChannel}
+                  onChange={(event) => setSourceChannel(event.target.value)}
+                  placeholder="Walk-in, Facebook, referral..."
+                />
+              </div>
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="customer-address">Address</Label>
                 <Input
@@ -516,6 +685,68 @@ export default function CustomersPage() {
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
                   placeholder="Billing or delivery address"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-payment-method">Preferred payment method</Label>
+                <Input
+                  id="customer-payment-method"
+                  value={preferredPaymentMethod}
+                  onChange={(event) => setPreferredPaymentMethod(event.target.value)}
+                  placeholder="Cash, transfer, card..."
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-payment-terms">Payment terms (days)</Label>
+                <Input
+                  id="customer-payment-terms"
+                  type="number"
+                  min={0}
+                  value={paymentTermsDays}
+                  onChange={(event) => setPaymentTermsDays(event.target.value)}
+                  placeholder="0"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-credit-limit">Credit limit</Label>
+                <Input
+                  id="customer-credit-limit"
+                  type="number"
+                  min={0}
+                  value={creditLimit}
+                  onChange={(event) => setCreditLimit(event.target.value)}
+                  placeholder="0"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-current-debt">Current debt</Label>
+                <Input
+                  id="customer-current-debt"
+                  type="number"
+                  min={0}
+                  value={currentDebt}
+                  onChange={(event) => setCurrentDebt(event.target.value)}
+                  placeholder="0"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-loyalty-tier">Loyalty tier</Label>
+                <Input
+                  id="customer-loyalty-tier"
+                  value={loyaltyTier}
+                  onChange={(event) => setLoyaltyTier(event.target.value)}
+                  placeholder="Silver, Gold..."
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-loyalty-points">Loyalty points</Label>
+                <Input
+                  id="customer-loyalty-points"
+                  type="number"
+                  min={0}
+                  value={loyaltyPoints}
+                  onChange={(event) => setLoyaltyPoints(event.target.value)}
+                  placeholder="0"
                 />
               </div>
               <div className="space-y-2 md:col-span-2">

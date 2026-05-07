@@ -30,6 +30,8 @@ export const createExternalOrderController: RequestHandler = async (req, res) =>
     userId: req.userId,
     customerId: body.customerId,
     assignedMemberId: body.assignedMemberId,
+    source: "external_api",
+    salesChannel: "external_api",
     paymentMethod: body.paymentMethod,
     paymentStatus: body.paymentStatus,
     shippingStatus: body.shippingStatus,
