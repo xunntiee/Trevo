@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  workspacePermissionResources,
+  type WorkspacePermissionResource,
+} from "@/lib/workspace-permissions";
 
 const optionalTrimmedText = z
   .string()
@@ -236,3 +240,58 @@ export const accountPasswordFormSchema = z
       });
     }
   });
+
+export const workspaceDepartmentFormSchema = z.object({
+  name: z.string().trim().min(2, "Department name must be at least 2 characters."),
+  code: optionalTrimmedText,
+  description: optionalTrimmedText,
+  parentDepartmentId: optionalTrimmedText,
+  managerMemberId: optionalTrimmedText,
+  isActive: z.boolean(),
+});
+
+const workspacePermissionActionSchema = z.object({
+  view: z.boolean(),
+  create: z.boolean(),
+  update: z.boolean(),
+  delete: z.boolean(),
+});
+
+const workspacePermissionMatrixShape = Object.fromEntries(
+  workspacePermissionResources.map((resource) => [resource, workspacePermissionActionSchema]),
+) as Record<WorkspacePermissionResource, typeof workspacePermissionActionSchema>;
+
+export const workspacePermissionMatrixSchema = z.object(workspacePermissionMatrixShape);
+
+export const workspaceJobRoleFormSchema = z.object({
+  name: z.string().trim().min(2, "Job role name must be at least 2 characters."),
+  description: optionalTrimmedText,
+  permissions: workspacePermissionMatrixSchema,
+  isActive: z.boolean(),
+});
+
+export const workspaceMemberProfileFormSchema = z.object({
+  avatarUrl: optionalTrimmedText.refine(
+    (value) => !value || z.url().safeParse(value).success,
+    "Avatar URL must be valid."
+  ),
+  memberCode: optionalTrimmedText,
+  employeeCode: optionalTrimmedText,
+  jobTitle: optionalTrimmedText,
+  phone: optionalTrimmedText.refine(
+    (value) => !value || value.length >= 5,
+    "Phone number must be at least 5 characters."
+  ),
+  address: optionalTrimmedText,
+  status: z.enum(["active", "probation", "on-leave", "inactive"]),
+  departmentId: optionalTrimmedText,
+  jobRoleId: optionalTrimmedText,
+  joinedAt: z
+    .string()
+    .trim()
+    .optional()
+    .refine(
+      (value) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value),
+      "Joined date must be a valid date."
+    ),
+});

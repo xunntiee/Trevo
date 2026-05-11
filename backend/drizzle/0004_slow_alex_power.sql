@@ -1,0 +1,1 @@
+ALTER TABLE "job_roles" ADD COLUMN "permissions" text;

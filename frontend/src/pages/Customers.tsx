@@ -39,6 +39,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useApiContext } from "@/hooks/use-api-context";
+import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
   createCustomer,
   deleteCustomer,
@@ -79,6 +80,11 @@ export default function CustomersPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { context, isPending } = useApiContext();
+  const { can, isPending: accessPending } = useWorkspaceAccess();
+  const canViewCustomers = can("customer", "view");
+  const canCreateCustomers = can("customer", "create");
+  const canEditCustomers = can("customer", "update");
+  const canDeleteCustomers = can("customer", "delete");
 
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -126,7 +132,7 @@ export default function CustomersPage() {
         search: deferredSearch || undefined,
       });
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewCustomers),
   });
 
   const createMutation = useMutation({
@@ -329,7 +335,7 @@ export default function CustomersPage() {
     createMutation.mutate();
   };
 
-  if (isPending || customersQuery.isLoading) {
+  if (isPending || accessPending || customersQuery.isLoading) {
     return <CustomersSkeleton />;
   }
 
@@ -344,6 +350,17 @@ export default function CustomersPage() {
     );
   }
 
+  if (!canViewCustomers) {
+    return (
+      <StatePanel
+        tone="danger"
+        title="Khong co quyen xem khach hang"
+        message="Role hien tai chua duoc cap quyen xem customer module."
+        className="mt-4"
+      />
+    );
+  }
+
   return (
     <div className="space-y-4 py-4">
       <PageHeader
@@ -351,7 +368,7 @@ export default function CustomersPage() {
         title="Customer relationships"
         description="Keep contact data clean so order ownership, delivery information, and CRM history remain reliable during live demos."
         actions={
-          <Button onClick={openCreateDialog}>
+          <Button onClick={openCreateDialog} disabled={!canCreateCustomers}>
             <Plus className="mr-2 size-4" />
             Add customer
           </Button>
@@ -420,7 +437,7 @@ export default function CustomersPage() {
                     Clear search
                   </Button>
                 ) : (
-                  <Button onClick={openCreateDialog}>
+                  <Button onClick={openCreateDialog} disabled={!canCreateCustomers}>
                     <Plus className="mr-2 size-4" />
                     Create customer
                   </Button>
@@ -472,6 +489,7 @@ export default function CustomersPage() {
                               size="icon"
                               title="Edit customer"
                               onClick={() => openEditDialog(customer)}
+                              disabled={!canEditCustomers}
                             >
                               <Edit3 className="size-4" />
                             </Button>
@@ -481,6 +499,7 @@ export default function CustomersPage() {
                               className="text-destructive hover:text-destructive"
                               title="Delete customer"
                               onClick={() => setDeletingCustomer(customer)}
+                              disabled={!canDeleteCustomers}
                             >
                               <Trash2 className="size-4" />
                             </Button>
@@ -764,7 +783,14 @@ export default function CustomersPage() {
               <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+              <Button
+                type="submit"
+                disabled={
+                  createMutation.isPending ||
+                  updateMutation.isPending ||
+                  (editingCustomer ? !canEditCustomers : !canCreateCustomers)
+                }
+              >
                 {createMutation.isPending || updateMutation.isPending ? "Saving..." : "Save customer"}
               </Button>
             </DialogFooter>
@@ -787,7 +813,7 @@ export default function CustomersPage() {
             <Button
               variant="destructive"
               onClick={() => deletingCustomer && deleteMutation.mutate(deletingCustomer.id)}
-              disabled={deleteMutation.isPending}
+              disabled={deleteMutation.isPending || !canDeleteCustomers}
             >
               {deleteMutation.isPending ? "Deleting..." : "Delete customer"}
             </Button>

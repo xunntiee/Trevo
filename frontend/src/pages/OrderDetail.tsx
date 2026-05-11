@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
 import { StatusPill } from "@/components/status-pill";
 import { useApiContext } from "@/hooks/use-api-context";
+import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import { getApiErrorMessage, getOrderDetail, type OrderDetail, updateOrderStatus } from "@/lib/api-client";
 import {
   formatCurrency,
@@ -94,6 +95,9 @@ export default function OrderDetailPage() {
   const queryClient = useQueryClient();
   const { orderId } = useParams();
   const { context, isPending } = useApiContext();
+  const { can, isPending: accessPending } = useWorkspaceAccess();
+  const canViewOrders = can("order", "view");
+  const canUpdateOrders = can("order", "update");
 
   const [status, setStatus] = useState<OrderStatus>("pending");
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("pending");
@@ -108,7 +112,7 @@ export default function OrderDetailPage() {
       }
       return getOrderDetail(context, orderId);
     },
-    enabled: Boolean(context && orderId),
+    enabled: Boolean(context && orderId && canViewOrders),
   });
 
   const order = detailQuery.data;
@@ -152,7 +156,7 @@ export default function OrderDetailPage() {
     setNotes(order.notes ?? "");
   }, [order]);
 
-  if (isPending || detailQuery.isLoading) {
+  if (isPending || accessPending || detailQuery.isLoading) {
     return <OrderDetailSkeleton />;
   }
 
@@ -162,6 +166,17 @@ export default function OrderDetailPage() {
         tone="danger"
         title="Missing workspace context"
         message="Select an organization before opening order detail."
+        className="mt-4"
+      />
+    );
+  }
+
+  if (!canViewOrders) {
+    return (
+      <StatePanel
+        tone="danger"
+        title="Khong co quyen xem don hang"
+        message="Role hien tai chua duoc cap quyen truy cap order detail."
         className="mt-4"
       />
     );
@@ -347,7 +362,11 @@ export default function OrderDetailPage() {
                 />
               </div>
 
-              <Button className="w-full" onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending}>
+              <Button
+                className="w-full"
+                onClick={() => updateMutation.mutate()}
+                disabled={updateMutation.isPending || !canUpdateOrders}
+              >
                 {updateMutation.isPending ? "Saving changes..." : "Save status update"}
               </Button>
             </CardContent>

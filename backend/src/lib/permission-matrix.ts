@@ -1,0 +1,189 @@
+export const permissionResources = [
+  "organization",
+  "member",
+  "department",
+  "jobRole",
+  "category",
+  "product",
+  "stock",
+  "customer",
+  "order",
+  "cashflow",
+  "apiKey",
+] as const;
+
+export const permissionActions = ["view", "create", "update", "delete"] as const;
+
+export type PermissionResource = (typeof permissionResources)[number];
+export type PermissionAction = (typeof permissionActions)[number];
+export type AccessScope = "all" | "own";
+export type StoredPermissionMatrix = Record<
+  PermissionResource,
+  Record<PermissionAction, boolean>
+>;
+export type ScopedPermissionMatrix = Record<
+  PermissionResource,
+  Record<PermissionAction, AccessScope | null>
+>;
+
+function buildMatrix<T>(factory: (resource: PermissionResource, action: PermissionAction) => T) {
+  return Object.fromEntries(
+    permissionResources.map((resource) => [
+      resource,
+      Object.fromEntries(
+        permissionActions.map((action) => [action, factory(resource, action)])
+      ),
+    ])
+  ) as Record<PermissionResource, Record<PermissionAction, T>>;
+}
+
+export function createEmptyStoredPermissionMatrix() {
+  return buildMatrix(() => false);
+}
+
+export function createFullScopedPermissionMatrix(scope: AccessScope = "all") {
+  return buildMatrix(() => scope);
+}
+
+export const legacyMemberScopedPermissions: ScopedPermissionMatrix = {
+  organization: {
+    view: "all",
+    create: null,
+    update: null,
+    delete: null,
+  },
+  member: {
+    view: "all",
+    create: null,
+    update: null,
+    delete: null,
+  },
+  department: {
+    view: "all",
+    create: null,
+    update: null,
+    delete: null,
+  },
+  jobRole: {
+    view: "all",
+    create: null,
+    update: null,
+    delete: null,
+  },
+  category: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
+  product: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
+  stock: {
+    view: "all",
+    create: "all",
+    update: null,
+    delete: null,
+  },
+  customer: {
+    view: "own",
+    create: "own",
+    update: "own",
+    delete: "own",
+  },
+  order: {
+    view: "own",
+    create: "own",
+    update: "own",
+    delete: "own",
+  },
+  cashflow: {
+    view: "all",
+    create: null,
+    update: "all",
+    delete: null,
+  },
+  apiKey: {
+    view: null,
+    create: null,
+    update: null,
+    delete: null,
+  },
+};
+
+export function buildScopedPermissionsFromStored(
+  matrix: StoredPermissionMatrix,
+  scope: AccessScope = "all"
+) {
+  return buildMatrix((resource, action) => (matrix[resource][action] ? scope : null));
+}
+
+export function normalizeStoredPermissionMatrix(raw: unknown) {
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
+
+  const normalized = createEmptyStoredPermissionMatrix();
+
+  for (const resource of permissionResources) {
+    const resourceValue = (raw as Record<string, unknown>)[resource];
+    if (!resourceValue || typeof resourceValue !== "object") {
+      continue;
+    }
+
+    for (const action of permissionActions) {
+      normalized[resource][action] = (resourceValue as Record<string, unknown>)[action] === true;
+    }
+
+    if (
+      normalized[resource].create ||
+      normalized[resource].update ||
+      normalized[resource].delete
+    ) {
+      normalized[resource].view = true;
+    }
+
+    if (!normalized[resource].view) {
+      normalized[resource].create = false;
+      normalized[resource].update = false;
+      normalized[resource].delete = false;
+    }
+  }
+
+  return normalized;
+}
+
+export function parseStoredPermissionMatrix(raw: string | null | undefined) {
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    return normalizeStoredPermissionMatrix(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+export function serializeStoredPermissionMatrix(matrix: StoredPermissionMatrix) {
+  return JSON.stringify(matrix);
+}
+
+export function countEnabledPermissions(matrix: StoredPermissionMatrix) {
+  return permissionResources.reduce(
+    (total, resource) =>
+      total +
+      permissionActions.reduce(
+        (resourceTotal, action) => resourceTotal + (matrix[resource][action] ? 1 : 0),
+        0
+      ),
+    0
+  );
+}
+
+export function scopedPermissionsToStored(matrix: ScopedPermissionMatrix) {
+  return buildMatrix((resource, action) => matrix[resource][action] !== null);
+}

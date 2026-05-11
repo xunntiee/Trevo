@@ -43,6 +43,10 @@ type ProductDataTableProps = {
   onResetFilters: () => void;
   hasFilters: boolean;
   isBusy?: boolean;
+  canCreateProduct: boolean;
+  canEditProduct: boolean;
+  canDeleteProduct: boolean;
+  canToggleProductActive: boolean;
 };
 
 export function ProductDataTable({
@@ -57,6 +61,10 @@ export function ProductDataTable({
   onResetFilters,
   hasFilters,
   isBusy = false,
+  canCreateProduct,
+  canEditProduct,
+  canDeleteProduct,
+  canToggleProductActive,
 }: ProductDataTableProps) {
   return (
     <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
@@ -90,7 +98,7 @@ export function ProductDataTable({
                     Reset filters
                   </Button>
                 ) : null}
-                <Button onClick={onCreateProduct}>Create product</Button>
+                <Button onClick={onCreateProduct} disabled={!canCreateProduct}>Create product</Button>
               </>
             }
           />
@@ -200,32 +208,45 @@ export function ProductDataTable({
                       <TableCell className="text-right">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button size="icon" variant="ghost" disabled={isBusy}>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              disabled={
+                                isBusy ||
+                                (!canEditProduct && !canDeleteProduct && !canToggleProductActive)
+                              }
+                            >
                               <MoreHorizontal className="size-4" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem onClick={() => onEditProduct(product)}>
-                              <PencilLine className="mr-2 size-4" />
-                              Edit product
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => void onToggleProductActive(product)}
-                            >
-                              {product.isActive ? (
-                                <EyeOff className="mr-2 size-4" />
-                              ) : (
-                                <Power className="mr-2 size-4" />
-                              )}
-                              {product.isActive ? "Pause selling" : "Activate product"}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="text-destructive focus:text-destructive"
-                              onClick={() => onDeleteProduct(product)}
-                            >
-                              <Trash2 className="mr-2 size-4" />
-                              Delete product
-                            </DropdownMenuItem>
+                            {canEditProduct ? (
+                              <DropdownMenuItem onClick={() => onEditProduct(product)}>
+                                <PencilLine className="mr-2 size-4" />
+                                Edit product
+                              </DropdownMenuItem>
+                            ) : null}
+                            {canToggleProductActive ? (
+                              <DropdownMenuItem
+                                onClick={() => void onToggleProductActive(product)}
+                              >
+                                {product.isActive ? (
+                                  <EyeOff className="mr-2 size-4" />
+                                ) : (
+                                  <Power className="mr-2 size-4" />
+                                )}
+                                {product.isActive ? "Pause selling" : "Activate product"}
+                              </DropdownMenuItem>
+                            ) : null}
+                            {canDeleteProduct ? (
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onClick={() => onDeleteProduct(product)}
+                              >
+                                <Trash2 className="mr-2 size-4" />
+                                Delete product
+                              </DropdownMenuItem>
+                            ) : null}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>

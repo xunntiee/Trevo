@@ -9,11 +9,20 @@ import { ProductDataTable } from "@/features/products/components/ProductDataTabl
 import { ProductFormDialog } from "@/features/products/components/ProductFormDialog";
 import { ProductToolbar } from "@/features/products/components/ProductToolbar";
 import { useProductLogic } from "@/features/products/hooks/useProductLogic";
+import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 
 export default function ProductsPage() {
   const logic = useProductLogic();
+  const { can, isPending: accessPending } = useWorkspaceAccess();
+  const canViewCatalog = can("product", "view") && can("category", "view");
+  const canCreateCategories = can("category", "create");
+  const canEditCategories = can("category", "update");
+  const canDeleteCategories = can("category", "delete");
+  const canCreateProducts = can("product", "create");
+  const canEditProducts = can("product", "update");
+  const canDeleteProducts = can("product", "delete");
 
-  if (logic.isPending) {
+  if (logic.isPending || accessPending) {
     return <ProductsPageSkeleton />;
   }
 
@@ -28,6 +37,16 @@ export default function ProductsPage() {
             Select an organization before managing products.
           </div>
         }
+      />
+    );
+  }
+
+  if (!canViewCatalog) {
+    return (
+      <StatePanel
+        tone="danger"
+        title="Khong co quyen xem catalog"
+        message="Trang nay can quyen xem danh muc va san pham."
       />
     );
   }
@@ -52,6 +71,9 @@ export default function ProductsPage() {
           isLoading={logic.categoriesQuery.isLoading}
           isSaving={logic.isSavingCategory}
           isDeleting={logic.isDeletingCategory}
+          canCreateCategory={canCreateCategories}
+          canEditCategory={canEditCategories}
+          canDeleteCategory={canDeleteCategories}
           errorMessage={
             logic.categoriesQuery.isError
               ? getApiErrorMessage(logic.categoriesQuery.error)
@@ -69,6 +91,7 @@ export default function ProductsPage() {
             onResetFilters={logic.resetFilters}
             selectedCategoryName={logic.selectedCategoryName}
             productCount={logic.products.length}
+            canCreateProduct={canCreateProducts}
           />
 
           <ProductDataTable
@@ -91,33 +114,41 @@ export default function ProductsPage() {
                 !logic.activeOnly
             )}
             isBusy={logic.isDeletingProduct || logic.isTogglingProductActive}
+            canCreateProduct={canCreateProducts}
+            canEditProduct={canEditProducts}
+            canDeleteProduct={canDeleteProducts}
+            canToggleProductActive={canEditProducts}
           />
         </div>
       </div>
 
-      <ProductFormDialog
-        open={logic.isProductDialogOpen}
-        onOpenChange={logic.closeProductDialog}
-        categories={logic.categories}
-        product={logic.editingProduct}
-        isPending={logic.isSavingProduct}
-        onSubmit={logic.saveProduct}
-      />
+      {canCreateProducts || canEditProducts ? (
+        <ProductFormDialog
+          open={logic.isProductDialogOpen}
+          onOpenChange={logic.closeProductDialog}
+          categories={logic.categories}
+          product={logic.editingProduct}
+          isPending={logic.isSavingProduct}
+          onSubmit={logic.saveProduct}
+        />
+      ) : null}
 
-      <DeleteConfirmDialog
-        open={Boolean(logic.deletingProduct)}
-        onOpenChange={(open) => {
-          if (!open) {
-            logic.setDeletingProduct(null);
-          }
-        }}
-        entityLabel="product"
-        entityName={logic.deletingProduct?.name ?? ""}
-        description="Deleting a product hides it from the active catalog. Trevo keeps the action explicit to reduce accidental destructive changes."
-        confirmActionLabel="Delete product"
-        isPending={logic.isDeletingProduct}
-        onConfirm={logic.confirmDeleteProduct}
-      />
+      {canDeleteProducts ? (
+        <DeleteConfirmDialog
+          open={Boolean(logic.deletingProduct)}
+          onOpenChange={(open) => {
+            if (!open) {
+              logic.setDeletingProduct(null);
+            }
+          }}
+          entityLabel="product"
+          entityName={logic.deletingProduct?.name ?? ""}
+          description="Deleting a product hides it from the active catalog. Trevo keeps the action explicit to reduce accidental destructive changes."
+          confirmActionLabel="Delete product"
+          isPending={logic.isDeletingProduct}
+          onConfirm={logic.confirmDeleteProduct}
+        />
+      ) : null}
     </div>
   );
 }

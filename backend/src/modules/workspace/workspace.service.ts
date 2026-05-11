@@ -10,8 +10,18 @@ import {
   orders,
   user,
 } from "../../db/schema";
-import { resolveAccess, resolveMembership } from "../../lib/access-control";
+import {
+  resolveAccess,
+  resolveEffectiveAccessProfile,
+} from "../../lib/access-control";
 import { HttpError } from "../../lib/http-error";
+import {
+  countEnabledPermissions,
+  createEmptyStoredPermissionMatrix,
+  normalizeStoredPermissionMatrix,
+  parseStoredPermissionMatrix,
+  serializeStoredPermissionMatrix,
+} from "../../lib/permission-matrix";
 
 type CreateDepartmentInput = {
   organizationId: string;
@@ -33,6 +43,7 @@ type CreateJobRoleInput = {
   userId?: string;
   name: string;
   description?: string | null;
+  permissions?: unknown | null;
 };
 
 type UpdateJobRoleInput = CreateJobRoleInput & {
@@ -62,6 +73,25 @@ function toDate(value: string | null | undefined) {
   }
 
   return new Date(value);
+}
+
+function normalizeRolePermissionsInput(value: unknown) {
+  return normalizeStoredPermissionMatrix(value);
+}
+
+function presentJobRole<
+  T extends {
+    permissions: string | null;
+  },
+>(role: T) {
+  const permissions =
+    parseStoredPermissionMatrix(role.permissions) ?? createEmptyStoredPermissionMatrix();
+
+  return {
+    ...role,
+    permissions,
+    enabledPermissionCount: countEnabledPermissions(permissions),
+  };
 }
 
 async function ensureDepartmentBelongsOrg(
@@ -128,7 +158,7 @@ export async function listWorkspaceMembersService(
   organizationId: string,
   userId: string | undefined
 ) {
-  await resolveMembership(organizationId, userId);
+  await resolveAccess(organizationId, userId, "member", "view");
 
   const [rows, orderCounts, customerCounts] = await Promise.all([
     db
@@ -198,7 +228,7 @@ export async function listDepartmentsService(
   organizationId: string,
   userId: string | undefined
 ) {
-  await resolveAccess(organizationId, userId, "workspace", "view");
+  await resolveAccess(organizationId, userId, "department", "view");
 
   return db.query.departments.findMany({
     where: eq(departments.organizationId, organizationId),
@@ -209,7 +239,7 @@ export async function listDepartmentsService(
 export async function createDepartmentService(input: CreateDepartmentInput) {
   const { organizationId, userId, name, code, description, parentDepartmentId, managerMemberId } =
     input;
-  await resolveAccess(organizationId, userId, "workspace", "create");
+  await resolveAccess(organizationId, userId, "department", "create");
 
   await ensureDepartmentBelongsOrg(organizationId, parentDepartmentId);
   await ensureMemberBelongsOrg(organizationId, managerMemberId);
@@ -243,7 +273,7 @@ export async function updateDepartmentService(input: UpdateDepartmentInput) {
     managerMemberId,
     isActive,
   } = input;
-  await resolveAccess(organizationId, userId, "workspace", "update");
+  await resolveAccess(organizationId, userId, "department", "update");
 
   const existing = await db.query.departments.findFirst({
     where: and(eq(departments.id, id), eq(departments.organizationId, organizationId)),
@@ -278,7 +308,7 @@ export async function deleteDepartmentService(
   userId: string | undefined,
   id: string
 ) {
-  await resolveAccess(organizationId, userId, "workspace", "delete");
+  await resolveAccess(organizationId, userId, "department", "delete");
 
   const [updated] = await db
     .update(departments)
@@ -300,17 +330,20 @@ export async function listJobRolesService(
   organizationId: string,
   userId: string | undefined
 ) {
-  await resolveAccess(organizationId, userId, "workspace", "view");
+  await resolveAccess(organizationId, userId, "jobRole", "view");
 
-  return db.query.jobRoles.findMany({
+  const roles = await db.query.jobRoles.findMany({
     where: eq(jobRoles.organizationId, organizationId),
     orderBy: [asc(jobRoles.name)],
   });
+
+  return roles.map(presentJobRole);
 }
 
 export async function createJobRoleService(input: CreateJobRoleInput) {
-  const { organizationId, userId, name, description } = input;
-  await resolveAccess(organizationId, userId, "workspace", "create");
+  const { organizationId, userId, name, description, permissions } = input;
+  await resolveAccess(organizationId, userId, "jobRole", "create");
+  const normalizedPermissions = normalizeRolePermissionsInput(permissions);
 
   const [created] = await db
     .insert(jobRoles)
@@ -319,16 +352,22 @@ export async function createJobRoleService(input: CreateJobRoleInput) {
       organizationId,
       name,
       description: description ?? null,
+      permissions:
+        permissions === undefined
+          ? null
+          : normalizedPermissions
+            ? serializeStoredPermissionMatrix(normalizedPermissions)
+            : null,
       updatedAt: new Date(),
     })
     .returning();
 
-  return created;
+  return presentJobRole(created);
 }
 
 export async function updateJobRoleService(input: UpdateJobRoleInput) {
-  const { organizationId, userId, id, name, description, isActive } = input;
-  await resolveAccess(organizationId, userId, "workspace", "update");
+  const { organizationId, userId, id, name, description, permissions, isActive } = input;
+  await resolveAccess(organizationId, userId, "jobRole", "update");
 
   const existing = await db.query.jobRoles.findFirst({
     where: and(eq(jobRoles.id, id), eq(jobRoles.organizationId, organizationId)),
@@ -338,18 +377,25 @@ export async function updateJobRoleService(input: UpdateJobRoleInput) {
     throw new HttpError(404, "Job role not found");
   }
 
+  const normalizedPermissions = normalizeRolePermissionsInput(permissions);
   const [updated] = await db
     .update(jobRoles)
     .set({
       name,
       description: description ?? null,
+      permissions:
+        permissions === undefined
+          ? existing.permissions
+          : normalizedPermissions
+            ? serializeStoredPermissionMatrix(normalizedPermissions)
+            : null,
       isActive: isActive ?? existing.isActive,
       updatedAt: new Date(),
     })
     .where(and(eq(jobRoles.id, id), eq(jobRoles.organizationId, organizationId)))
     .returning();
 
-  return updated;
+  return presentJobRole(updated);
 }
 
 export async function deleteJobRoleService(
@@ -357,7 +403,7 @@ export async function deleteJobRoleService(
   userId: string | undefined,
   id: string
 ) {
-  await resolveAccess(organizationId, userId, "workspace", "delete");
+  await resolveAccess(organizationId, userId, "jobRole", "delete");
 
   const [updated] = await db
     .update(jobRoles)
@@ -391,7 +437,7 @@ export async function updateMemberProfileService(input: UpdateMemberProfileInput
     jobRoleId,
     joinedAt,
   } = input;
-  await resolveAccess(organizationId, userId, "workspace", "update");
+  await resolveAccess(organizationId, userId, "member", "update");
   await ensureMemberBelongsOrg(organizationId, memberId);
   await ensureDepartmentBelongsOrg(organizationId, departmentId);
   await ensureJobRoleBelongsOrg(organizationId, jobRoleId);
@@ -442,4 +488,22 @@ export async function updateMemberProfileService(input: UpdateMemberProfileInput
     .returning();
 
   return updated;
+}
+
+export async function getWorkspaceAccessService(
+  organizationId: string,
+  userId: string | undefined
+) {
+  const profile = await resolveEffectiveAccessProfile(organizationId, userId);
+
+  return {
+    memberId: profile.memberId,
+    role: profile.role,
+    jobRoleId: profile.jobRoleId,
+    jobRoleName: profile.jobRoleName,
+    isOwner: profile.role === "owner",
+    source: profile.source,
+    permissions: profile.permissions,
+    enabledPermissionCount: countEnabledPermissions(profile.permissions),
+  };
 }

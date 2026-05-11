@@ -25,6 +25,8 @@ copy backend\.env.example backend\.env
 copy frontend\.env.example frontend\.env
 ```
 
+Edit the copied files and replace the placeholder values before you run migrations or start Docker.
+
 Start PostgreSQL:
 
 ```bash

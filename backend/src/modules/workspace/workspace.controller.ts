@@ -6,6 +6,7 @@ import {
   createJobRoleService,
   deleteDepartmentService,
   deleteJobRoleService,
+  getWorkspaceAccessService,
   listDepartmentsService,
   listJobRolesService,
   listWorkspaceMembersService,
@@ -22,6 +23,11 @@ import {
   updateDepartmentBodySchema,
   updateJobRoleBodySchema,
 } from "./workspace.validation";
+
+export const getWorkspaceAccessController: RequestHandler = async (req, res) => {
+  const data = await getWorkspaceAccessService(req.organizationId!, req.userId);
+  sendSuccess(res, data);
+};
 
 export const listWorkspaceMembersController: RequestHandler = async (req, res) => {
   const data = await listWorkspaceMembersService(req.organizationId!, req.userId);
@@ -82,6 +88,7 @@ export const createJobRoleController: RequestHandler = async (req, res) => {
     userId: req.userId,
     name: body.name,
     description: body.description ?? null,
+    permissions: body.permissions,
   });
   sendSuccess(res, data, { statusCode: 201 });
 };
@@ -95,6 +102,7 @@ export const updateJobRoleController: RequestHandler = async (req, res) => {
     id: params.id,
     name: body.name,
     description: body.description ?? null,
+    permissions: body.permissions,
     isActive: body.isActive,
   });
   sendSuccess(res, data);

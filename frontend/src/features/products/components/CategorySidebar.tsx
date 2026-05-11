@@ -50,6 +50,9 @@ type CategorySidebarProps = {
   isSaving?: boolean;
   isDeleting?: boolean;
   errorMessage?: string | null;
+  canCreateCategory: boolean;
+  canEditCategory: boolean;
+  canDeleteCategory: boolean;
 };
 
 type CategoryDialogState = {
@@ -70,6 +73,9 @@ export function CategorySidebar({
   isSaving = false,
   isDeleting = false,
   errorMessage,
+  canCreateCategory,
+  canEditCategory,
+  canDeleteCategory,
 }: CategorySidebarProps) {
   const [dialogState, setDialogState] = useState<CategoryDialogState>({
     open: false,
@@ -178,7 +184,7 @@ export function CategorySidebar({
                   : "Browse and maintain your product taxonomy"}
               </p>
             </div>
-            <Button size="sm" variant="outline" onClick={openCreateDialog}>
+            <Button size="sm" variant="outline" onClick={openCreateDialog} disabled={!canCreateCategory}>
               <FolderPlus className="mr-2 size-4" />
               New
             </Button>
@@ -211,7 +217,7 @@ export function CategorySidebar({
               <p className="mt-1 text-sm text-muted-foreground">
                 Create the first category to keep the catalog organized.
               </p>
-              <Button className="mt-4" size="sm" onClick={openCreateDialog}>
+              <Button className="mt-4" size="sm" onClick={openCreateDialog} disabled={!canCreateCategory}>
                 <FolderPlus className="mr-2 size-4" />
                 Create category
               </Button>
@@ -231,6 +237,8 @@ export function CategorySidebar({
                       setDeletingCategory(category);
                     }
                   }}
+                  canEditCategory={canEditCategory}
+                  canDeleteCategory={canDeleteCategory}
                 />
               ))}
             </div>
@@ -314,7 +322,13 @@ export function CategorySidebar({
             >
               Cancel
             </Button>
-            <Button disabled={isSaving} onClick={() => void handleSubmit()}>
+            <Button
+              disabled={
+                isSaving ||
+                (dialogState.mode === "create" ? !canCreateCategory : !canEditCategory)
+              }
+              onClick={() => void handleSubmit()}
+            >
               {isSaving ? (
                 <>
                   <LoaderCircle className="mr-2 size-4 animate-spin" />
@@ -370,6 +384,8 @@ function CategoryTreeItem({
   onSelectCategory,
   onEditCategory,
   onDeleteCategory,
+  canEditCategory,
+  canDeleteCategory,
   level = 0,
 }: {
   node: CategoryNode;
@@ -377,6 +393,8 @@ function CategoryTreeItem({
   onSelectCategory: (categoryId?: string) => void;
   onEditCategory: (categoryId: string) => void;
   onDeleteCategory: (categoryId: string) => void;
+  canEditCategory: boolean;
+  canDeleteCategory: boolean;
   level?: number;
 }) {
   const hasChildren = node.children.length > 0;
@@ -401,26 +419,32 @@ function CategoryTreeItem({
           <span className="truncate">{node.name}</span>
         </button>
 
-        <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-8"
-            onClick={() => onEditCategory(node.id)}
-          >
-            <PencilLine className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-8 text-destructive hover:text-destructive"
-            onClick={() => onDeleteCategory(node.id)}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        </div>
+        {canEditCategory || canDeleteCategory ? (
+          <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+            {canEditCategory ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-8"
+                onClick={() => onEditCategory(node.id)}
+              >
+                <PencilLine className="size-4" />
+              </Button>
+            ) : null}
+            {canDeleteCategory ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-8 text-destructive hover:text-destructive"
+                onClick={() => onDeleteCategory(node.id)}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {node.children.map((child) => (
@@ -431,6 +455,8 @@ function CategoryTreeItem({
           onSelectCategory={onSelectCategory}
           onEditCategory={onEditCategory}
           onDeleteCategory={onDeleteCategory}
+          canEditCategory={canEditCategory}
+          canDeleteCategory={canDeleteCategory}
           level={level + 1}
         />
       ))}

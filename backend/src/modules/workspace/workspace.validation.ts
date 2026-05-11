@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  permissionResources,
+  type PermissionResource,
+} from "../../lib/permission-matrix";
 
 const optionalText = z
   .string()
@@ -32,14 +36,29 @@ export const updateDepartmentBodySchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+const permissionActionSchema = z.object({
+  view: z.boolean().optional(),
+  create: z.boolean().optional(),
+  update: z.boolean().optional(),
+  delete: z.boolean().optional(),
+});
+
+const permissionMatrixShape = Object.fromEntries(
+  permissionResources.map((resource) => [resource, permissionActionSchema.optional()])
+) as Record<PermissionResource, z.ZodOptional<typeof permissionActionSchema>>;
+
+export const permissionMatrixSchema = z.object(permissionMatrixShape);
+
 export const createJobRoleBodySchema = z.object({
   name: z.string().trim().min(2),
   description: optionalText,
+  permissions: permissionMatrixSchema.optional(),
 });
 
 export const updateJobRoleBodySchema = z.object({
   name: z.string().trim().min(2),
   description: optionalText,
+  permissions: permissionMatrixSchema.optional(),
   isActive: z.boolean().optional(),
 });
 

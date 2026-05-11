@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
 import { useApiContext } from "@/hooks/use-api-context";
+import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
   createOrder,
   getApiErrorMessage,
@@ -72,6 +73,12 @@ function PosSkeleton() {
 export default function OrderCreatePosPage() {
   const navigate = useNavigate();
   const { context, isPending } = useApiContext();
+  const { can, isPending: accessPending } = useWorkspaceAccess();
+  const canCreateOrders = can("order", "create");
+  const canViewProducts = can("product", "view");
+  const canViewCustomers = can("customer", "view");
+  const canViewMembers = can("member", "view");
+  const canUsePos = canCreateOrders && canViewProducts && canViewCustomers && canViewMembers;
 
   const [search, setSearch] = useState("");
   const [customerId, setCustomerId] = useState("guest");
@@ -97,7 +104,7 @@ export default function OrderCreatePosPage() {
       }
       return listProductsWithFilters(context, { search: search.trim() || undefined });
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewProducts),
   });
 
   const customersQuery = useQuery({
@@ -108,7 +115,7 @@ export default function OrderCreatePosPage() {
       }
       return listCustomers(context, { page: 1, limit: 200 });
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewCustomers),
   });
 
   const membersQuery = useQuery({
@@ -119,7 +126,7 @@ export default function OrderCreatePosPage() {
       }
       return listWorkspaceMembers(context);
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewMembers),
   });
 
   useEffect(() => {
@@ -240,7 +247,13 @@ export default function OrderCreatePosPage() {
     createMutation.mutate();
   };
 
-  if (isPending || productsQuery.isLoading || customersQuery.isLoading || membersQuery.isLoading) {
+  if (
+    isPending ||
+    accessPending ||
+    productsQuery.isLoading ||
+    customersQuery.isLoading ||
+    membersQuery.isLoading
+  ) {
     return <PosSkeleton />;
   }
 
@@ -250,6 +263,17 @@ export default function OrderCreatePosPage() {
         tone="danger"
         title="Missing workspace context"
         message="Select an organization before opening the POS order flow."
+        className="mt-4"
+      />
+    );
+  }
+
+  if (!canUsePos) {
+    return (
+      <StatePanel
+        tone="danger"
+        title="Khong du quyen tao don hang POS"
+        message="POS can quyen tao don hang, xem san pham, xem khach hang va xem thanh vien."
         className="mt-4"
       />
     );

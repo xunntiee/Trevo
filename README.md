@@ -60,6 +60,8 @@ copy backend\.env.example backend\.env
 copy frontend\.env.example frontend\.env
 ```
 
+Replace the placeholder values in those copied `.env` files before running the app. The example files are safe-to-publish templates, not deployment-ready secrets.
+
 Start PostgreSQL:
 
 ```bash
@@ -158,6 +160,6 @@ Main remaining work:
 - frontend bundle optimization
 - browser smoke tests
 - payment transaction log
-- full workspace member administration
+- workspace member invitation/removal flow and granular permission matrix
 - Redis/shared rate limiting
 - CI/CD and monitoring

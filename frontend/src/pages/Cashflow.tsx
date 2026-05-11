@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useApiContext } from "@/hooks/use-api-context";
+import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
   getApiErrorMessage,
   getCashflowSummary,
@@ -38,6 +39,9 @@ function CashflowSkeleton() {
 export default function CashflowPage() {
   const queryClient = useQueryClient();
   const { context, isPending } = useApiContext();
+  const { can, isPending: accessPending } = useWorkspaceAccess();
+  const canViewCashflow = can("cashflow", "view");
+  const canSyncCashflow = can("cashflow", "update");
 
   const summaryQuery = useQuery({
     queryKey: ["cashflow-summary", context?.organizationId],
@@ -47,7 +51,7 @@ export default function CashflowPage() {
       }
       return getCashflowSummary(context);
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewCashflow),
   });
 
   const incomesQuery = useQuery({
@@ -58,7 +62,7 @@ export default function CashflowPage() {
       }
       return listIncomes(context);
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewCashflow),
   });
 
   const expensesQuery = useQuery({
@@ -69,7 +73,7 @@ export default function CashflowPage() {
       }
       return listExpenses(context);
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewCashflow),
   });
 
   const syncOrdersMutation = useMutation({
@@ -115,7 +119,13 @@ export default function CashflowPage() {
     [summaryQuery.data],
   );
 
-  if (isPending || summaryQuery.isLoading || incomesQuery.isLoading || expensesQuery.isLoading) {
+  if (
+    isPending ||
+    accessPending ||
+    summaryQuery.isLoading ||
+    incomesQuery.isLoading ||
+    expensesQuery.isLoading
+  ) {
     return <CashflowSkeleton />;
   }
 
@@ -125,6 +135,17 @@ export default function CashflowPage() {
         tone="danger"
         title="Missing workspace context"
         message="Select an organization before reviewing cashflow."
+        className="mt-4"
+      />
+    );
+  }
+
+  if (!canViewCashflow) {
+    return (
+      <StatePanel
+        tone="danger"
+        title="Khong co quyen xem cashflow"
+        message="Role hien tai chua duoc cap quyen truy cap cashflow."
         className="mt-4"
       />
     );
@@ -141,7 +162,7 @@ export default function CashflowPage() {
             <Button
               variant="outline"
               onClick={() => syncOrdersMutation.mutate()}
-              disabled={syncOrdersMutation.isPending}
+              disabled={syncOrdersMutation.isPending || !canSyncCashflow}
             >
               <RefreshCw className="mr-2 size-4" />
               Sync orders
@@ -149,7 +170,7 @@ export default function CashflowPage() {
             <Button
               variant="outline"
               onClick={() => syncStockMutation.mutate()}
-              disabled={syncStockMutation.isPending}
+              disabled={syncStockMutation.isPending || !canSyncCashflow}
             >
               <RefreshCw className="mr-2 size-4" />
               Sync stock-in

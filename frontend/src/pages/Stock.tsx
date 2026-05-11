@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useApiContext } from "@/hooks/use-api-context";
+import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
   createStockTransaction,
   getApiErrorMessage,
@@ -44,6 +45,9 @@ function StockSkeleton() {
 export default function StockPage() {
   const queryClient = useQueryClient();
   const { context, isPending } = useApiContext();
+  const { can, isPending: accessPending } = useWorkspaceAccess();
+  const canViewStock = can("stock", "view") && can("product", "view");
+  const canCreateStockTransactions = can("stock", "create");
   const [productId, setProductId] = useState("");
   const [type, setType] = useState<"in" | "out" | "adjustment">("in");
   const [quantity, setQuantity] = useState("1");
@@ -57,7 +61,7 @@ export default function StockPage() {
       }
       return listProducts(context);
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewStock),
   });
 
   const transactionsQuery = useQuery({
@@ -68,7 +72,7 @@ export default function StockPage() {
       }
       return listStockTransactions(context);
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewStock),
   });
 
   const createMutation = useMutation({
@@ -145,7 +149,7 @@ export default function StockPage() {
     });
   };
 
-  if (isPending || productsQuery.isLoading || transactionsQuery.isLoading) {
+  if (isPending || accessPending || productsQuery.isLoading || transactionsQuery.isLoading) {
     return <StockSkeleton />;
   }
 
@@ -155,6 +159,17 @@ export default function StockPage() {
         tone="danger"
         title="Missing workspace context"
         message="Select an organization before working with stock controls."
+        className="mt-4"
+      />
+    );
+  }
+
+  if (!canViewStock) {
+    return (
+      <StatePanel
+        tone="danger"
+        title="Khong co quyen xem kho"
+        message="Trang kho can quyen xem ton kho va san pham."
         className="mt-4"
       />
     );
@@ -258,7 +273,7 @@ export default function StockPage() {
               </div>
 
               <div className="flex justify-end">
-                <Button type="submit" disabled={createMutation.isPending}>
+                <Button type="submit" disabled={createMutation.isPending || !canCreateStockTransactions}>
                   {createMutation.isPending ? "Saving..." : "Create transaction"}
                 </Button>
               </div>

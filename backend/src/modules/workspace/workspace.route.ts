@@ -7,6 +7,7 @@ import {
   createJobRoleController,
   deleteDepartmentController,
   deleteJobRoleController,
+  getWorkspaceAccessController,
   listDepartmentsController,
   listJobRolesController,
   listWorkspaceMembersController,
@@ -26,60 +27,61 @@ import {
 
 const workspaceRouter = Router();
 
+workspaceRouter.get("/access", asyncHandler(getWorkspaceAccessController));
 workspaceRouter.get(
   "/members",
-  authorize("workspace", "view"),
+  authorize("member", "view"),
   asyncHandler(listWorkspaceMembersController)
 );
 workspaceRouter.get(
   "/departments",
-  authorize("workspace", "view"),
+  authorize("department", "view"),
   asyncHandler(listDepartmentsController)
 );
 workspaceRouter.post(
   "/departments",
-  authorize("workspace", "create"),
+  authorize("department", "create"),
   validateRequest({ body: createDepartmentBodySchema }),
   asyncHandler(createDepartmentController)
 );
 workspaceRouter.patch(
   "/departments/:id",
-  authorize("workspace", "update"),
+  authorize("department", "update"),
   validateRequest({ params: departmentIdParamsSchema, body: updateDepartmentBodySchema }),
   asyncHandler(updateDepartmentController)
 );
 workspaceRouter.delete(
   "/departments/:id",
-  authorize("workspace", "delete"),
+  authorize("department", "delete"),
   validateRequest({ params: departmentIdParamsSchema }),
   asyncHandler(deleteDepartmentController)
 );
 workspaceRouter.get(
   "/job-roles",
-  authorize("workspace", "view"),
+  authorize("jobRole", "view"),
   asyncHandler(listJobRolesController)
 );
 workspaceRouter.post(
   "/job-roles",
-  authorize("workspace", "create"),
+  authorize("jobRole", "create"),
   validateRequest({ body: createJobRoleBodySchema }),
   asyncHandler(createJobRoleController)
 );
 workspaceRouter.patch(
   "/job-roles/:id",
-  authorize("workspace", "update"),
+  authorize("jobRole", "update"),
   validateRequest({ params: departmentIdParamsSchema, body: updateJobRoleBodySchema }),
   asyncHandler(updateJobRoleController)
 );
 workspaceRouter.delete(
   "/job-roles/:id",
-  authorize("workspace", "delete"),
+  authorize("jobRole", "delete"),
   validateRequest({ params: departmentIdParamsSchema }),
   asyncHandler(deleteJobRoleController)
 );
 workspaceRouter.patch(
   "/members/:memberId/profile",
-  authorize("workspace", "update"),
+  authorize("member", "update"),
   validateRequest({ params: memberProfileParamsSchema, body: memberProfileBodySchema }),
   asyncHandler(updateMemberProfileController)
 );

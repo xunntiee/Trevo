@@ -36,6 +36,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useApiContext } from "@/hooks/use-api-context";
+import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
   getApiErrorMessage,
   listOrders,
@@ -81,6 +82,11 @@ export default function OrdersPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { context, isPending } = useApiContext();
+  const { can, isPending: accessPending } = useWorkspaceAccess();
+  const canViewOrders = can("order", "view");
+  const canCreateOrders = can("order", "create");
+  const canUpdateOrders = can("order", "update");
+  const canViewMembers = can("member", "view");
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<(typeof statusOptions)[number]>("all");
@@ -110,7 +116,7 @@ export default function OrdersPage() {
       }
       return listWorkspaceMembers(context);
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewMembers),
   });
 
   const ordersQuery = useQuery({
@@ -143,7 +149,7 @@ export default function OrdersPage() {
             : undefined,
       });
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewOrders),
   });
 
   const updateMutation = useMutation({
@@ -234,7 +240,7 @@ export default function OrdersPage() {
   const canCancelOrder = (order: OrderRecord) =>
     order.status !== "cancelled" && order.status !== "completed";
 
-  if (isPending) {
+  if (isPending || accessPending) {
     return <OrdersSkeleton />;
   }
 
@@ -249,6 +255,17 @@ export default function OrdersPage() {
     );
   }
 
+  if (!canViewOrders) {
+    return (
+      <StatePanel
+        tone="danger"
+        title="Khong co quyen xem don hang"
+        message="Role hien tai chua duoc cap quyen xem module orders."
+        className="mt-4"
+      />
+    );
+  }
+
   return (
     <div className="space-y-4 py-4">
       <PageHeader
@@ -256,7 +273,7 @@ export default function OrdersPage() {
         title="Order operations"
         description="Review internal orders, track payment and shipping, and move quickly from list view into detail or invoice workflows."
         actions={
-          <Button onClick={() => navigate("/orders/new")}>
+          <Button onClick={() => navigate("/orders/new")} disabled={!canCreateOrders}>
             <Plus className="mr-2 size-4" />
             Create order
           </Button>
@@ -399,7 +416,7 @@ export default function OrdersPage() {
                     Clear filters
                   </Button>
                 ) : (
-                  <Button onClick={() => navigate("/orders/new")}>
+                  <Button onClick={() => navigate("/orders/new")} disabled={!canCreateOrders}>
                     <Plus className="mr-2 size-4" />
                     Create order
                   </Button>
@@ -486,16 +503,20 @@ export default function OrdersPage() {
                                   <Copy className="size-4" />
                                   Copy order number
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => openEditDialog(order)}>
-                                  Update status
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  disabled={!canCancelOrder(order) || cancelMutation.isPending}
-                                  className="text-destructive focus:text-destructive"
-                                  onClick={() => cancelMutation.mutate(order)}
-                                >
-                                  Cancel order
-                                </DropdownMenuItem>
+                                {canUpdateOrders ? (
+                                  <DropdownMenuItem onClick={() => openEditDialog(order)}>
+                                    Update status
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canUpdateOrders ? (
+                                  <DropdownMenuItem
+                                    disabled={!canCancelOrder(order) || cancelMutation.isPending}
+                                    className="text-destructive focus:text-destructive"
+                                    onClick={() => cancelMutation.mutate(order)}
+                                  >
+                                    Cancel order
+                                  </DropdownMenuItem>
+                                ) : null}
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </div>
@@ -634,7 +655,7 @@ export default function OrdersPage() {
             <Button variant="outline" onClick={() => setEditingOrder(null)}>
               Cancel
             </Button>
-            <Button onClick={handleUpdate} disabled={updateMutation.isPending}>
+            <Button onClick={handleUpdate} disabled={updateMutation.isPending || !canUpdateOrders}>
               {updateMutation.isPending ? "Saving..." : "Save update"}
             </Button>
           </DialogFooter>

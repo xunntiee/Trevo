@@ -29,6 +29,13 @@
       "when": 1778141880532,
       "tag": "0003_needy_shooting_star",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1778218669298,
+      "tag": "0004_slow_alex_power",
+      "breakpoints": true
     }
   ]
 }

@@ -163,8 +163,8 @@ export default function WorkspaceMembersPage() {
           <div className="space-y-1 text-sm text-muted-foreground">
             <p className="font-medium text-foreground">Demo note</p>
             <p>
-              This page focuses on visibility, not full member administration. It is enough for a serious
-              demo because it shows who owns the workspace, who handles customers, and who carries order workload.
+              This page remains a quick summary view. Detailed editing for member profiles, departments,
+              and job roles now lives in System Organization.
             </p>
           </div>
         </CardContent>

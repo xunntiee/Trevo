@@ -1,141 +1,149 @@
 import type { RequestHandler } from "express";
 import { and, eq } from "drizzle-orm";
 import { db } from "../db";
-import { member } from "../db/schema";
+import { jobRoles, member, memberProfiles } from "../db/schema";
+import {
+  buildScopedPermissionsFromStored,
+  createFullScopedPermissionMatrix,
+  legacyMemberScopedPermissions,
+  parseStoredPermissionMatrix,
+  permissionActions,
+  permissionResources,
+  scopedPermissionsToStored,
+  type AccessScope,
+  type PermissionAction,
+  type PermissionResource,
+  type ScopedPermissionMatrix,
+  type StoredPermissionMatrix,
+} from "./permission-matrix";
 import { HttpError } from "./http-error";
 
-export type Resource =
-  | "order"
-  | "customer"
-  | "product"
-  | "category"
-  | "stock"
-  | "cashflow"
-  | "apiKey"
-  | "workspace";
-export type Action = "view" | "create" | "update" | "delete";
-export type AccessScope = "all" | "own";
+export type Resource = PermissionResource;
+export type Action = PermissionAction;
+
 export type AccessContext = {
   userId: string;
   memberId: string;
   role: string;
+  jobRoleId: string | null;
+  jobRoleName: string | null;
   scope: AccessScope;
   resource: Resource;
   action: Action;
 };
 
-type PermissionMap = Record<Resource, Record<Action, AccessScope | null>>;
-
-const ownerPermissions: PermissionMap = {
-  order: {
-    view: "all",
-    create: "all",
-    update: "all",
-    delete: "all",
-  },
-  customer: {
-    view: "all",
-    create: "all",
-    update: "all",
-    delete: "all",
-  },
-  product: {
-    view: "all",
-    create: "all",
-    update: "all",
-    delete: "all",
-  },
-  category: {
-    view: "all",
-    create: "all",
-    update: "all",
-    delete: "all",
-  },
-  stock: {
-    view: "all",
-    create: "all",
-    update: "all",
-    delete: "all",
-  },
-  cashflow: {
-    view: "all",
-    create: "all",
-    update: "all",
-    delete: "all",
-  },
-  apiKey: {
-    view: "all",
-    create: "all",
-    update: "all",
-    delete: "all",
-  },
-  workspace: {
-    view: "all",
-    create: "all",
-    update: "all",
-    delete: "all",
-  },
+export type MembershipRecord = {
+  memberId: string;
+  userId: string;
+  role: string;
+  jobRoleId: string | null;
+  jobRoleName: string | null;
+  jobRoleIsActive: boolean | null;
+  jobRolePermissions: string | null;
 };
 
-const memberPermissions: PermissionMap = {
-  order: {
-    view: "own",
-    create: "own",
-    update: "own",
-    delete: "own",
-  },
-  customer: {
-    view: "own",
-    create: "own",
-    update: "own",
-    delete: "own",
-  },
-  product: {
-    view: "all",
-    create: "all",
-    update: "all",
-    delete: "all",
-  },
-  category: {
-    view: "all",
-    create: "all",
-    update: "all",
-    delete: "all",
-  },
-  stock: {
-    view: "all",
-    create: "all",
-    update: "all",
-    delete: "all",
-  },
-  cashflow: {
-    view: "all",
-    create: "all",
-    update: "all",
-    delete: "all",
-  },
-  apiKey: {
-    view: null,
-    create: null,
-    update: null,
-    delete: null,
-  },
-  workspace: {
-    view: "all",
-    create: null,
-    update: null,
-    delete: null,
-  },
+export type EffectiveAccessProfile = {
+  userId: string;
+  memberId: string;
+  role: string;
+  jobRoleId: string | null;
+  jobRoleName: string | null;
+  source: "owner" | "jobRole" | "legacy";
+  scopes: ScopedPermissionMatrix;
+  permissions: StoredPermissionMatrix;
 };
 
-function getPermissionsByRole(role: string): PermissionMap | null {
-  if (role === "owner") {
-    return ownerPermissions;
+function createStoredPermissionsFromScopes(scopes: ScopedPermissionMatrix) {
+  return scopedPermissionsToStored(scopes);
+}
+
+function resolveEffectivePermissions(
+  membership: MembershipRecord
+): Pick<EffectiveAccessProfile, "source" | "scopes" | "permissions"> {
+  if (membership.role === "owner") {
+    const scopes = createFullScopedPermissionMatrix("all");
+    return {
+      source: "owner",
+      scopes,
+      permissions: createStoredPermissionsFromScopes(scopes),
+    };
   }
-  if (role === "member") {
-    return memberPermissions;
+
+  if (membership.role !== "member") {
+    throw new HttpError(403, `Unsupported role: ${membership.role}`);
   }
-  return null;
+
+  const configuredPermissions =
+    membership.jobRoleIsActive === true
+      ? parseStoredPermissionMatrix(membership.jobRolePermissions)
+      : null;
+
+  if (configuredPermissions) {
+    return {
+      source: "jobRole",
+      scopes: buildScopedPermissionsFromStored(configuredPermissions, "all"),
+      permissions: configuredPermissions,
+    };
+  }
+
+  return {
+    source: "legacy",
+    scopes: legacyMemberScopedPermissions,
+    permissions: createStoredPermissionsFromScopes(legacyMemberScopedPermissions),
+  };
+}
+
+export async function resolveMembership(
+  organizationId: string,
+  userId: string | undefined
+): Promise<MembershipRecord> {
+  if (!userId) {
+    throw new HttpError(401, "Missing user context. Pass header x-user-id.");
+  }
+
+  const rows = await db
+    .select({
+      memberId: member.id,
+      userId: member.userId,
+      role: member.role,
+      jobRoleId: memberProfiles.jobRoleId,
+      jobRoleName: jobRoles.name,
+      jobRoleIsActive: jobRoles.isActive,
+      jobRolePermissions: jobRoles.permissions,
+    })
+    .from(member)
+    .leftJoin(memberProfiles, eq(memberProfiles.memberId, member.id))
+    .leftJoin(jobRoles, eq(jobRoles.id, memberProfiles.jobRoleId))
+    .where(
+      and(eq(member.organizationId, organizationId), eq(member.userId, userId))
+    )
+    .limit(1);
+
+  const membership = rows[0];
+  if (!membership) {
+    throw new HttpError(403, "User is not a member of this organization");
+  }
+
+  return membership;
+}
+
+export async function resolveEffectiveAccessProfile(
+  organizationId: string,
+  userId: string | undefined
+): Promise<EffectiveAccessProfile> {
+  const membership = await resolveMembership(organizationId, userId);
+  const effective = resolveEffectivePermissions(membership);
+
+  return {
+    userId: membership.userId,
+    memberId: membership.memberId,
+    role: membership.role,
+    jobRoleId: membership.jobRoleId,
+    jobRoleName: membership.jobRoleName,
+    source: effective.source,
+    scopes: effective.scopes,
+    permissions: effective.permissions,
+  };
 }
 
 export async function resolveAccess(
@@ -144,30 +152,19 @@ export async function resolveAccess(
   resource: Resource,
   action: Action
 ): Promise<Omit<AccessContext, "resource" | "action">> {
-  if (!userId) {
-    throw new HttpError(401, "Missing user context. Pass header x-user-id.");
-  }
+  const profile = await resolveEffectiveAccessProfile(organizationId, userId);
+  const scope = profile.scopes[resource][action];
 
-  const membership = await resolveMembership(organizationId, userId);
-
-  if (!membership) {
-    throw new HttpError(403, "User is not a member of this organization");
-  }
-
-  const permissions = getPermissionsByRole(membership.role);
-  if (!permissions) {
-    throw new HttpError(403, `Unsupported role: ${membership.role}`);
-  }
-
-  const scope = permissions[resource][action];
   if (!scope) {
     throw new HttpError(403, "Insufficient permissions");
   }
 
   return {
-    userId,
-    memberId: membership.id,
-    role: membership.role,
+    userId: profile.userId,
+    memberId: profile.memberId,
+    role: profile.role,
+    jobRoleId: profile.jobRoleId,
+    jobRoleName: profile.jobRoleName,
     scope,
   };
 }
@@ -203,33 +200,6 @@ export function authorize(resource: Resource, action: Action): RequestHandler {
   };
 }
 
-export async function resolveMembership(
-  organizationId: string,
-  userId: string | undefined
-) {
-  if (!userId) {
-    throw new HttpError(401, "Missing user context. Pass header x-user-id.");
-  }
-
-  const membership = await db.query.member.findFirst({
-    where: and(
-      eq(member.organizationId, organizationId),
-      eq(member.userId, userId)
-    ),
-    columns: {
-      id: true,
-      role: true,
-      userId: true,
-    },
-  });
-
-  if (!membership) {
-    throw new HttpError(403, "User is not a member of this organization");
-  }
-
-  return membership;
-}
-
 export function assertOwnScope(
   scope: AccessScope,
   record: { createdBy: string | null; assignedTo: string | null },
@@ -248,3 +218,8 @@ export function assertOwnScope(
     throw new HttpError(403, `You only have own-scope access for ${resourceLabel}`);
   }
 }
+
+export const accessControlMetadata = {
+  permissionResources,
+  permissionActions,
+};

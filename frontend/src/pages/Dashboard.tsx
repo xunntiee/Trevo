@@ -39,6 +39,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useApiContext } from "@/hooks/use-api-context";
+import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import { authClient } from "@/lib/auth-client";
 import {
   getCashflowSummaryWithRange,
@@ -541,11 +542,17 @@ function DashboardSkeleton() {
 
 export default function DashboardPage() {
   const { context, isPending } = useApiContext();
+  const { can, isPending: accessPending } = useWorkspaceAccess();
   const [focus, setFocus] = useState<DashboardFocus>("sales");
   const [period, setPeriod] = useState<PeriodPreset>("month");
   const [chartMetric, setChartMetric] = useState<ChartMetric>("revenue");
   const windowRange = useMemo(() => buildWindowRange(period), [period]);
   const { data: activeOrganization } = authClient.useActiveOrganization();
+  const canViewDashboard =
+    can("order", "view") &&
+    can("customer", "view") &&
+    can("product", "view") &&
+    can("cashflow", "view");
 
   useEffect(() => {
     setChartMetric(CHART_OPTIONS[focus][0].key);
@@ -559,7 +566,7 @@ export default function DashboardPage() {
       }
       return fetchAllOrders(context);
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewDashboard),
   });
 
   const customersQuery = useQuery({
@@ -570,7 +577,7 @@ export default function DashboardPage() {
       }
       return fetchAllCustomers(context);
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewDashboard),
   });
 
   const productsQuery = useQuery({
@@ -581,7 +588,7 @@ export default function DashboardPage() {
       }
       return listProducts(context);
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewDashboard),
   });
 
   const currentCashflowQuery = useQuery({
@@ -601,7 +608,7 @@ export default function DashboardPage() {
         to: windowRange.activeEnd.toISOString(),
       });
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewDashboard),
   });
 
   const previousCashflowQuery = useQuery({
@@ -621,10 +628,10 @@ export default function DashboardPage() {
         to: windowRange.previousEnd.toISOString(),
       });
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewDashboard),
   });
 
-  if (isPending) {
+  if (isPending || accessPending) {
     return <DashboardSkeleton />;
   }
 
@@ -634,6 +641,17 @@ export default function DashboardPage() {
         tone="danger"
         title="Missing workspace context"
         message="Select an organization before reviewing dashboard metrics."
+        className="mt-4"
+      />
+    );
+  }
+
+  if (!canViewDashboard) {
+    return (
+      <StatePanel
+        tone="danger"
+        title="Khong co quyen xem dashboard"
+        message="Dashboard can quyen xem don hang, khach hang, san pham va cashflow de tong hop du lieu."
         className="mt-4"
       />
     );

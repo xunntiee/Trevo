@@ -1,4 +1,10 @@
 import axios from "axios";
+import {
+  countEnabledWorkspacePermissions,
+  normalizeWorkspacePermissionMatrix,
+  type WorkspaceAccessSummary,
+  type WorkspacePermissionMatrix,
+} from "@/lib/workspace-permissions";
 
 export type ApiContext = {
   organizationId: string;
@@ -228,11 +234,44 @@ export type WorkspaceJobRole = {
   organizationId: string;
   name: string;
   description: string | null;
+  permissions: WorkspacePermissionMatrix;
+  enabledPermissionCount: number;
   isSystem: boolean;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
 };
+
+export type WorkspaceDepartmentPayload = {
+  name: string;
+  code?: string | null;
+  description?: string | null;
+  parentDepartmentId?: string | null;
+  managerMemberId?: string | null;
+  isActive?: boolean;
+};
+
+export type WorkspaceJobRolePayload = {
+  name: string;
+  description?: string | null;
+  permissions?: WorkspacePermissionMatrix;
+  isActive?: boolean;
+};
+
+export type WorkspaceMemberProfilePayload = {
+  avatarUrl?: string | null;
+  memberCode?: string | null;
+  employeeCode?: string | null;
+  jobTitle?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  status?: string | null;
+  departmentId?: string | null;
+  jobRoleId?: string | null;
+  joinedAt?: string | null;
+};
+
+export type WorkspaceAccess = WorkspaceAccessSummary;
 
 export type PublicStoreProducts = {
   organization: {
@@ -933,6 +972,22 @@ export async function listWorkspaceMembers(context: ApiContext) {
   return response.data.data;
 }
 
+export async function getWorkspaceAccess(context: ApiContext) {
+  const response = await api.get<ApiEnvelope<WorkspaceAccess>>(
+    "/workspace/access",
+    withContext(context),
+  );
+  return {
+    ...response.data.data,
+    permissions: normalizeWorkspacePermissionMatrix(response.data.data.permissions),
+    enabledPermissionCount:
+      response.data.data.enabledPermissionCount ??
+      countEnabledWorkspacePermissions(
+        normalizeWorkspacePermissionMatrix(response.data.data.permissions),
+      ),
+  };
+}
+
 export async function listWorkspaceDepartments(context: ApiContext) {
   const response = await api.get<ApiEnvelope<WorkspaceDepartment[]>>(
     "/workspace/departments",
@@ -944,6 +999,113 @@ export async function listWorkspaceDepartments(context: ApiContext) {
 export async function listWorkspaceJobRoles(context: ApiContext) {
   const response = await api.get<ApiEnvelope<WorkspaceJobRole[]>>(
     "/workspace/job-roles",
+    withContext(context),
+  );
+  return response.data.data.map((role) => ({
+    ...role,
+    permissions: normalizeWorkspacePermissionMatrix(role.permissions),
+    enabledPermissionCount:
+      role.enabledPermissionCount ??
+      countEnabledWorkspacePermissions(normalizeWorkspacePermissionMatrix(role.permissions)),
+  }));
+}
+
+export async function createWorkspaceDepartment(
+  context: ApiContext,
+  payload: WorkspaceDepartmentPayload,
+) {
+  const response = await api.post<ApiEnvelope<WorkspaceDepartment>>(
+    "/workspace/departments",
+    payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function updateWorkspaceDepartment(
+  context: ApiContext,
+  departmentId: string,
+  payload: WorkspaceDepartmentPayload,
+) {
+  const response = await api.patch<ApiEnvelope<WorkspaceDepartment>>(
+    `/workspace/departments/${departmentId}`,
+    payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function deleteWorkspaceDepartment(
+  context: ApiContext,
+  departmentId: string,
+) {
+  const response = await api.delete<ApiEnvelope<{ deleted: boolean }>>(
+    `/workspace/departments/${departmentId}`,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function createWorkspaceJobRole(
+  context: ApiContext,
+  payload: WorkspaceJobRolePayload,
+) {
+  const response = await api.post<ApiEnvelope<WorkspaceJobRole>>(
+    "/workspace/job-roles",
+    payload,
+    withContext(context),
+  );
+  return {
+    ...response.data.data,
+    permissions: normalizeWorkspacePermissionMatrix(response.data.data.permissions),
+    enabledPermissionCount:
+      response.data.data.enabledPermissionCount ??
+      countEnabledWorkspacePermissions(
+        normalizeWorkspacePermissionMatrix(response.data.data.permissions),
+      ),
+  };
+}
+
+export async function updateWorkspaceJobRole(
+  context: ApiContext,
+  jobRoleId: string,
+  payload: WorkspaceJobRolePayload,
+) {
+  const response = await api.patch<ApiEnvelope<WorkspaceJobRole>>(
+    `/workspace/job-roles/${jobRoleId}`,
+    payload,
+    withContext(context),
+  );
+  return {
+    ...response.data.data,
+    permissions: normalizeWorkspacePermissionMatrix(response.data.data.permissions),
+    enabledPermissionCount:
+      response.data.data.enabledPermissionCount ??
+      countEnabledWorkspacePermissions(
+        normalizeWorkspacePermissionMatrix(response.data.data.permissions),
+      ),
+  };
+}
+
+export async function deleteWorkspaceJobRole(
+  context: ApiContext,
+  jobRoleId: string,
+) {
+  const response = await api.delete<ApiEnvelope<{ deleted: boolean }>>(
+    `/workspace/job-roles/${jobRoleId}`,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function updateWorkspaceMemberProfile(
+  context: ApiContext,
+  memberId: string,
+  payload: WorkspaceMemberProfilePayload,
+) {
+  const response = await api.patch<ApiEnvelope<WorkspaceMember>>(
+    `/workspace/members/${memberId}/profile`,
+    payload,
     withContext(context),
   );
   return response.data.data;

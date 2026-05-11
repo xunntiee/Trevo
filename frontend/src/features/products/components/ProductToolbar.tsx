@@ -13,6 +13,7 @@ type ProductToolbarProps = {
   onResetFilters: () => void;
   selectedCategoryName?: string | null;
   productCount: number;
+  canCreateProduct: boolean;
 };
 
 export function ProductToolbar({
@@ -24,6 +25,7 @@ export function ProductToolbar({
   onResetFilters,
   selectedCategoryName,
   productCount,
+  canCreateProduct,
 }: ProductToolbarProps) {
   return (
     <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
@@ -43,7 +45,7 @@ export function ProductToolbar({
               <FilterX className="mr-2 size-4" />
               Reset filters
             </Button>
-            <Button onClick={onCreateProduct}>
+            <Button onClick={onCreateProduct} disabled={!canCreateProduct}>
               <Plus className="mr-2 size-4" />
               New product
             </Button>

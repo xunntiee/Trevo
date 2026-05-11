@@ -63,7 +63,7 @@ Trevo/
 - `public-order`: public catalog and order creation/status
 - `api-key`: internal API key lifecycle
 - `external`: API key protected product/order endpoints
-- `workspace`: workspace member visibility
+- `workspace`: member, department, and job role services; frontend now covers profile/structure admin, but membership lifecycle is still limited
 
 ## Frontend Files To Know
 

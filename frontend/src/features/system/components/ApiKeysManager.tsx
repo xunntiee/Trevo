@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useApiContext } from "@/hooks/use-api-context";
+import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
   createApiKey,
   getApiErrorMessage,
@@ -54,12 +55,17 @@ export function ApiKeysManager({
 }: ApiKeysManagerProps) {
   const queryClient = useQueryClient();
   const { context, isPending } = useApiContext();
+  const { can, isPending: accessPending } = useWorkspaceAccess();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [name, setName] = useState("");
   const [allowedIps, setAllowedIps] = useState("");
   const [allowedOrigins, setAllowedOrigins] = useState("");
   const [rawKey, setRawKey] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const canViewApiKeys = can("apiKey", "view") || can("apiKey", "create") || can("apiKey", "update");
+  const canCreateApiKeys = can("apiKey", "create");
+  const canRevokeApiKeys = can("apiKey", "update");
 
   const keysQuery = useQuery({
     queryKey: ["api-keys", context?.organizationId],
@@ -69,7 +75,7 @@ export function ApiKeysManager({
       }
       return listApiKeys(context);
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewApiKeys),
   });
 
   const createMutation = useMutation({
@@ -149,7 +155,7 @@ export function ApiKeysManager({
     toast.success("API key copied");
   };
 
-  if (isPending || keysQuery.isLoading) {
+  if (isPending || accessPending || keysQuery.isLoading) {
     return <Skeleton className="h-72 rounded-2xl" />;
   }
 
@@ -163,6 +169,16 @@ export function ApiKeysManager({
     );
   }
 
+  if (!canViewApiKeys) {
+    return (
+      <Card>
+        <CardContent className="p-6 text-sm text-muted-foreground">
+          Role hien tai chua duoc cap quyen xem API keys.
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <>
       <Card>
@@ -171,7 +187,7 @@ export function ApiKeysManager({
             <CardTitle className="text-base">{title}</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">{description}</p>
           </div>
-          <Button onClick={() => setIsDialogOpen(true)}>
+          <Button onClick={() => setIsDialogOpen(true)} disabled={!canCreateApiKeys}>
             <KeyRound className="mr-1 size-4" />
             Create key
           </Button>
@@ -188,7 +204,7 @@ export function ApiKeysManager({
               <p className="mt-2 text-sm text-muted-foreground">
                 Create one key so the external API flow can be demonstrated with a real integration credential.
               </p>
-              <Button className="mt-4" onClick={() => setIsDialogOpen(true)}>
+              <Button className="mt-4" onClick={() => setIsDialogOpen(true)} disabled={!canCreateApiKeys}>
                 <KeyRound className="mr-2 size-4" />
                 Create API key
               </Button>
@@ -228,7 +244,7 @@ export function ApiKeysManager({
                         size="icon"
                         className="text-destructive hover:text-destructive"
                         onClick={() => revokeMutation.mutate(item.id)}
-                        disabled={revokeMutation.isPending}
+                        disabled={revokeMutation.isPending || !canRevokeApiKeys}
                       >
                         <Trash2 className="size-4" />
                       </Button>
@@ -295,7 +311,7 @@ export function ApiKeysManager({
               <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={createMutation.isPending}>
+              <Button type="submit" disabled={createMutation.isPending || !canCreateApiKeys}>
                 {createMutation.isPending ? "Creating..." : "Create"}
               </Button>
             </DialogFooter>

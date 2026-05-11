@@ -125,6 +125,60 @@ async function main() {
     });
     assert(workspaceMembers.length >= 2);
 
+    const roleMember = await createMemberUser(ownerMembership.organizationId, "role");
+    const roleMemberHeaders = {
+      "x-organization-id": ownerMembership.organizationId,
+      "x-user-id": roleMember.userId,
+    };
+    const apiRole = await request(baseUrl, "POST", "/api/v1/workspace/job-roles", {
+      headers: ownerHeaders,
+      body: {
+        name: `IT-API-ROLE-${unique}`,
+        description: "Can manage API keys only",
+        permissions: {
+          apiKey: {
+            view: true,
+            create: true,
+            update: true,
+          },
+        },
+      },
+    });
+    assert(apiRole.id);
+    assert.equal(apiRole.enabledPermissionCount, 3);
+
+    await request(
+      baseUrl,
+      "PATCH",
+      `/api/v1/workspace/members/${roleMember.memberId}/profile`,
+      {
+        headers: ownerHeaders,
+        body: {
+          jobRoleId: apiRole.id,
+        },
+      }
+    );
+
+    const roleAccess = await request(baseUrl, "GET", "/api/v1/workspace/access", {
+      headers: roleMemberHeaders,
+    });
+    assert.equal(roleAccess.source, "jobRole");
+    assert.equal(roleAccess.permissions.apiKey.create, true);
+    assert.equal(roleAccess.permissions.customer.view, false);
+
+    const roleApiKey = await request(baseUrl, "POST", "/api/v1/api-keys", {
+      headers: roleMemberHeaders,
+      body: {
+        name: `IT-ROLE-KEY-${unique}`,
+      },
+    });
+    assert(roleApiKey.id);
+
+    const roleCustomerForbidden = await requestRaw(baseUrl, "GET", "/api/v1/customers", {
+      headers: roleMemberHeaders,
+    });
+    assert.equal(roleCustomerForbidden.status, 403);
+
     const memberOrder = await request(baseUrl, "POST", "/api/v1/orders", {
       headers: memberHeaders,
       body: {
@@ -428,6 +482,36 @@ async function ensureMemberUser(organizationId: string) {
   });
 
   return userId;
+}
+
+async function createMemberUser(
+  organizationId: string,
+  label: string
+) {
+  const userId = `it-member-${label}-${randomUUID()}`;
+  const memberId = `it-member-row-${label}-${randomUUID()}`;
+  await db.insert(user).values({
+    id: userId,
+    name: `Integration Member ${label}`,
+    email: `${userId}@example.com`,
+    emailVerified: true,
+    image: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
+  await db.insert(member).values({
+    id: memberId,
+    organizationId,
+    userId,
+    role: "member",
+    createdAt: new Date(),
+  });
+
+  return {
+    memberId,
+    userId,
+  };
 }
 
 async function request(
