@@ -90,12 +90,20 @@ export default function ProductsPage() {
             onCreateProduct={logic.openCreateProductDialog}
             onResetFilters={logic.resetFilters}
             selectedCategoryName={logic.selectedCategoryName}
-            productCount={logic.products.length}
+            productCount={logic.pagination.total}
             canCreateProduct={canCreateProducts}
           />
 
           <ProductDataTable
             products={logic.products}
+            pagination={logic.pagination}
+            page={logic.page}
+            limit={logic.limit}
+            onPageChange={logic.setPage}
+            onLimitChange={(nextLimit) => {
+              logic.setLimit(nextLimit);
+              logic.setPage(1);
+            }}
             categoryNameById={logic.categoryNameById}
             isLoading={logic.productsQuery.isLoading}
             errorMessage={

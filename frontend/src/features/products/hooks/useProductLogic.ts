@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useApiContext } from "@/hooks/use-api-context";
@@ -9,7 +9,7 @@ import {
   deleteProduct,
   getApiErrorMessage,
   listCategories,
-  listProductsWithFilters,
+  listProductsPaginated,
   type Category,
   type Product,
   updateCategory,
@@ -48,14 +48,24 @@ type CategoryFormValues = {
   parentCategoryId?: string | null;
 };
 
-type ProductQuerySnapshot = Array<[readonly unknown[], Product[] | undefined]>;
+type ProductListQueryData = {
+  data: Product[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+};
+
+type ProductQuerySnapshot = Array<[readonly unknown[], ProductListQueryData | undefined]>;
 
 function useProductCacheTools(organizationId: string | undefined) {
   const queryClient = useQueryClient();
   const baseKey = ["products", organizationId] as const;
 
   function snapshotQueries() {
-    return queryClient.getQueriesData<Product[]>({
+    return queryClient.getQueriesData<ProductListQueryData>({
       queryKey: baseKey,
     }) as ProductQuerySnapshot;
   }
@@ -67,10 +77,13 @@ function useProductCacheTools(organizationId: string | undefined) {
   }
 
   function patchQueries(
-    updater: (products: Product[] | undefined, queryKey: readonly unknown[]) => Product[] | undefined
+    updater: (
+      products: ProductListQueryData | undefined,
+      queryKey: readonly unknown[]
+    ) => ProductListQueryData | undefined
   ) {
     for (const [queryKey, data] of snapshotQueries()) {
-      queryClient.setQueryData<Product[]>(
+      queryClient.setQueryData<ProductListQueryData>(
         queryKey,
         updater(data, queryKey)
       );
@@ -94,11 +107,17 @@ export function useProductLogic() {
   const [searchKeyword, setSearchKeyword] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>();
   const [activeOnly, setActiveOnly] = useState(true);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [isProductDialogOpen, setIsProductDialogOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
 
   const deferredSearch = useDeferredValue(searchKeyword);
+
+  useEffect(() => {
+    setPage(1);
+  }, [deferredSearch, selectedCategoryId, activeOnly]);
 
   const categoriesQuery = useQuery({
     queryKey: ["categories", context?.organizationId],
@@ -118,20 +137,32 @@ export function useProductLogic() {
       deferredSearch,
       selectedCategoryId ?? "all",
       activeOnly,
+      page,
+      limit,
     ],
     queryFn: async () => {
       if (!context) {
         throw new Error("Missing workspace context");
       }
 
-      return listProductsWithFilters(context, {
+      return listProductsPaginated(context, {
         search: deferredSearch || undefined,
         categoryId: selectedCategoryId,
         includeInactive: !activeOnly,
+        page,
+        limit,
       });
     },
     enabled: Boolean(context),
   });
+
+  const products = productsQuery.data?.data ?? [];
+  const pagination = productsQuery.data?.pagination ?? {
+    page,
+    limit,
+    total: 0,
+    totalPages: 1,
+  };
 
   const categoryNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -236,7 +267,12 @@ export function useProductLogic() {
       const snapshots = snapshotQueries();
 
       patchQueries((products) =>
-        products?.filter((item) => item.id !== product.id) ?? products
+        products
+          ? {
+              ...products,
+              data: products.data.filter((item) => item.id !== product.id),
+            }
+          : products
       );
 
       return { snapshots };
@@ -269,13 +305,13 @@ export function useProductLogic() {
       const snapshots = snapshotQueries();
       const nextActive = !product.isActive;
 
-      patchQueries((products, queryKey) => {
-        if (!products) {
-          return products;
+      patchQueries((response, queryKey) => {
+        if (!response) {
+          return response;
         }
 
         const activeOnlyFilter = queryKey[4];
-        const nextProducts = products
+        const nextProducts = response.data
           .map((item) =>
             item.id === product.id ? { ...item, isActive: nextActive } : item
           )
@@ -286,7 +322,10 @@ export function useProductLogic() {
             return true;
           });
 
-        return nextProducts;
+        return {
+          ...response,
+          data: nextProducts,
+        };
       });
 
       return { snapshots, nextActive };
@@ -421,6 +460,7 @@ export function useProductLogic() {
     setSearchKeyword("");
     setSelectedCategoryId(undefined);
     setActiveOnly(true);
+    setPage(1);
   }
 
   return {
@@ -434,7 +474,12 @@ export function useProductLogic() {
     setSelectedCategoryId,
     resetFilters,
     categories: categoriesQuery.data ?? [],
-    products: productsQuery.data ?? [],
+    products,
+    pagination,
+    page,
+    setPage,
+    limit,
+    setLimit,
     categoriesQuery,
     productsQuery,
     categoryTree,

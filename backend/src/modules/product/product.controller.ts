@@ -23,8 +23,14 @@ export const listProductsController: RequestHandler = async (req, res) => {
     search: query.search,
     categoryId: query.categoryId,
     includeInactive: query.includeInactive === "true" || query.includeInactive === "1",
+    page: query.page,
+    limit: query.limit,
   });
-  sendSuccess(res, data);
+  sendSuccess(res, data.data, {
+    meta: {
+      pagination: data.pagination,
+    },
+  });
 };
 
 export const getProductByIdController: RequestHandler = async (req, res) => {

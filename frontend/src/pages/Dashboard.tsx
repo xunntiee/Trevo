@@ -638,9 +638,8 @@ export default function DashboardPage() {
       ) : null}
 
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="space-y-1">
-          <p className="text-sm text-muted-foreground">Dashboard</p>
-          <h1 className="text-3xl font-semibold tracking-tight">Tổng quan</h1>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Tổng quan</h1>
         </div>
 
         <div className="flex flex-col gap-3 xl:items-end">
@@ -684,8 +683,8 @@ export default function DashboardPage() {
           <CardHeader className="space-y-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div className="space-y-2">
-                <CardTitle className="text-2xl">Biểu đồ phát triển</CardTitle>
-                <CardDescription className="text-base">
+                <CardTitle className="text-lg">Biểu đồ phát triển</CardTitle>
+                <CardDescription className="text-sm">
                   Theo dõi biến động và xu hướng theo thời gian
                 </CardDescription>
               </div>
@@ -780,8 +779,8 @@ export default function DashboardPage() {
         <div className="grid gap-4">
           <Card className="border-border shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-2xl">Khách chi tiêu cao</CardTitle>
-              <CardDescription className="text-base">
+              <CardTitle className="text-lg">Khách chi tiêu cao</CardTitle>
+              <CardDescription className="text-sm">
                 Top 5 khách hàng theo doanh thu
               </CardDescription>
             </CardHeader>
@@ -820,8 +819,8 @@ export default function DashboardPage() {
 
           <Card className="border-border shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-2xl">Sản phẩm bán chạy</CardTitle>
-              <CardDescription className="text-base">
+              <CardTitle className="text-lg">Sản phẩm bán chạy</CardTitle>
+              <CardDescription className="text-sm">
                 Top 5 sản phẩm theo số lượng bán
               </CardDescription>
             </CardHeader>
@@ -906,7 +905,7 @@ function SummaryCard({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-2">
             <p className="text-[15px] font-medium text-foreground">{title}</p>
-            <p className="break-words text-[clamp(2rem,3vw,3rem)] font-semibold leading-tight tracking-tight text-foreground">
+            <p className="text-[clamp(1.25rem,2vw,1.75rem)] font-semibold leading-tight tracking-tight text-foreground">
               {value}
             </p>
           </div>

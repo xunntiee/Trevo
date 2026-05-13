@@ -68,7 +68,7 @@ export function ProductToolbar({
               checked={activeOnly}
               onCheckedChange={(checked) => onActiveOnlyChange(checked === true)}
             />
-            Chỉ hiển thị sản phẩm đang bán
+            Đang bán
           </label>
         </div>
       </CardContent>

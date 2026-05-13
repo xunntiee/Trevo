@@ -33,6 +33,16 @@ import { formatCurrency, getStockStatus } from "../utils";
 
 type ProductDataTableProps = {
   products: Product[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+  page: number;
+  limit: number;
+  onPageChange: (page: number) => void;
+  onLimitChange: (limit: number) => void;
   categoryNameById: Map<string, string>;
   isLoading?: boolean;
   errorMessage?: string | null;
@@ -51,6 +61,11 @@ type ProductDataTableProps = {
 
 export function ProductDataTable({
   products,
+  pagination,
+  page,
+  limit,
+  onPageChange,
+  onLimitChange,
   categoryNameById,
   isLoading = false,
   errorMessage,
@@ -103,7 +118,8 @@ export function ProductDataTable({
             }
           />
         ) : (
-          <div className="overflow-hidden rounded-xl border border-border/70">
+          <>
+            <div className="overflow-hidden rounded-xl border border-border/70">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -254,8 +270,49 @@ export function ProductDataTable({
                   );
                 })}
               </TableBody>
-            </Table>
-          </div>
+              </Table>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
+              Hiển thị {products.length} / {pagination.total} sản phẩm
+            </p>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">Hàng</span>
+              <select
+                value={String(limit)}
+                onChange={(event) => onLimitChange(Number.parseInt(event.target.value, 10))}
+                className="h-9 rounded-lg border border-border bg-background px-3 text-sm"
+              >
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+              </select>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => onPageChange(Math.max(page - 1, 1))}
+              >
+                Trước
+              </Button>
+              <span className="text-sm text-muted-foreground">
+                Trang {pagination.page} / {pagination.totalPages || 1}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page >= (pagination.totalPages || 1)}
+                onClick={() => onPageChange(page + 1)}
+              >
+                Tiếp
+              </Button>
+            </div>
+            </div>
+          </>
         )}
       </CardContent>
     </Card>

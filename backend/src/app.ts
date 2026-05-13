@@ -20,14 +20,6 @@ app.use(
   cors({
     origin: env.corsOrigins,
     credentials: true,
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-      "Accept",
-      "x-organization-id",
-      "x-user-id",
-      "x-api-key",
-    ],
   })
 );
 app.use(express.json({ limit: "100kb" }));

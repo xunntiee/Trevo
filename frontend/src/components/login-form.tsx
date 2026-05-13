@@ -32,6 +32,11 @@ export function LoginForm({
       }
     } catch (err) {
       console.error(err);
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Không thể kết nối đến máy chủ đăng nhập",
+      );
     } finally {
       setLoading(false);
     }

@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import type { z } from "zod";
 import { sendSuccess } from "../../lib/api-response";
 import {
   getCashflowSummaryService,
@@ -7,12 +8,15 @@ import {
   syncOrdersToIncomesService,
   syncStockInToExpensesService,
 } from "./cashflow.service";
+import {
+  cashflowSummaryQuerySchema,
+  listCashflowQuerySchema,
+} from "./cashflow.validation";
 
 export const getCashflowSummaryController: RequestHandler = async (req, res) => {
-  const fromRaw = typeof req.query.from === "string" ? req.query.from : undefined;
-  const toRaw = typeof req.query.to === "string" ? req.query.to : undefined;
-  const from = fromRaw ? new Date(fromRaw) : undefined;
-  const to = toRaw ? new Date(toRaw) : undefined;
+  const query = req.query as z.infer<typeof cashflowSummaryQuerySchema>;
+  const from = query.from ? new Date(query.from) : undefined;
+  const to = query.to ? new Date(query.to) : undefined;
   const result = await getCashflowSummaryService({
     organizationId: req.organizationId!,
     userId: req.userId,
@@ -33,15 +37,15 @@ export const syncStockInToExpensesController: RequestHandler = async (req, res) 
 };
 
 export const listIncomesController: RequestHandler = async (req, res) => {
-  const page =
-    typeof req.query.page === "string" ? Number.parseInt(req.query.page, 10) : 1;
-  const limit =
-    typeof req.query.limit === "string" ? Number.parseInt(req.query.limit, 10) : 20;
+  const query = req.query as z.infer<typeof listCashflowQuerySchema>;
   const result = await listIncomesService({
     organizationId: req.organizationId!,
     userId: req.userId,
-    page,
-    limit,
+    page: query.page,
+    limit: query.limit,
+    search: query.search,
+    categoryId: query.categoryId,
+    status: query.status,
   });
   sendSuccess(res, result.data, {
     meta: {
@@ -51,15 +55,15 @@ export const listIncomesController: RequestHandler = async (req, res) => {
 };
 
 export const listExpensesController: RequestHandler = async (req, res) => {
-  const page =
-    typeof req.query.page === "string" ? Number.parseInt(req.query.page, 10) : 1;
-  const limit =
-    typeof req.query.limit === "string" ? Number.parseInt(req.query.limit, 10) : 20;
+  const query = req.query as z.infer<typeof listCashflowQuerySchema>;
   const result = await listExpensesService({
     organizationId: req.organizationId!,
     userId: req.userId,
-    page,
-    limit,
+    page: query.page,
+    limit: query.limit,
+    search: query.search,
+    categoryId: query.categoryId,
+    status: query.status,
   });
   sendSuccess(res, result.data, {
     meta: {

@@ -21,6 +21,8 @@ export const listProductsQuerySchema = z.object({
   includeInactive: z
     .union([z.literal("true"), z.literal("1"), z.literal("false"), z.literal("0")])
     .optional(),
+  page: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().positive().max(100).optional(),
 });
 
 export const createProductBodySchema = z.object({

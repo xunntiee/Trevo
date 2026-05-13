@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db } from "../../db";
 import { expenses, incomes, orders, products, stockTransactions } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
@@ -16,7 +16,25 @@ type ListCashflowInput = {
   userId?: string;
   page?: number;
   limit?: number;
+  search?: string;
+  categoryId?: string;
+  status?: "all" | "pending" | "completed";
 };
+
+const INCOME_CATEGORY_LABELS: Record<string, string> = {
+  orders: "Đơn hàng",
+  other: "Khác",
+};
+
+const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
+  stock_in: "Nhập kho",
+  other: "Khác",
+};
+
+function getCashflowCategoryLabel(categoryId: string, kind: "income" | "expense") {
+  const labels = kind === "income" ? INCOME_CATEGORY_LABELS : EXPENSE_CATEGORY_LABELS;
+  return labels[categoryId] ?? categoryId;
+}
 
 function applyDateRange(conditions: any[], column: any, from?: Date, to?: Date) {
   if (from && to) {
@@ -172,61 +190,101 @@ export async function syncStockInToExpensesService(organizationId: string, userI
 }
 
 export async function listIncomesService(input: ListCashflowInput) {
-  const { organizationId, userId, page = 1, limit = 20 } = input;
+  const { organizationId, userId, page = 1, limit = 20, search, categoryId, status } = input;
   await resolveAccess(organizationId, userId, "cashflow", "view");
   const safePage = Number.isFinite(page) && page > 0 ? page : 1;
   const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.min(limit, 100) : 20;
   const offset = (safePage - 1) * safeLimit;
+  const conditions = [eq(incomes.organizationId, organizationId)];
 
-  const data = await db.query.incomes.findMany({
-    where: eq(incomes.organizationId, organizationId),
-    orderBy: [desc(incomes.createdAt)],
-    limit: safeLimit,
-    offset,
-  });
+  if (search) {
+    conditions.push(ilike(incomes.name, `%${search}%`));
+  }
 
-  const [{ total }] = await db
-    .select({ total: sql<number>`count(*)` })
-    .from(incomes)
-    .where(eq(incomes.organizationId, organizationId));
+  if (categoryId) {
+    conditions.push(eq(incomes.categoryId, categoryId));
+  }
+
+  if (status === "pending") {
+    conditions.push(isNull(incomes.receivedDate));
+  } else if (status === "completed") {
+    conditions.push(isNotNull(incomes.receivedDate));
+  }
+
+  const [data, countRows] = await Promise.all([
+    db.query.incomes.findMany({
+      where: and(...conditions),
+      orderBy: [desc(incomes.createdAt)],
+      limit: safeLimit,
+      offset,
+    }),
+    db
+      .select({ total: sql<number>`count(*)` })
+      .from(incomes)
+      .where(and(...conditions)),
+  ]);
+  const total = Number(countRows[0]?.total ?? 0);
 
   return {
-    data,
+    data: data.map((item) => ({
+      ...item,
+      categoryName: getCashflowCategoryLabel(item.categoryId, "income"),
+    })),
     pagination: {
       page: safePage,
       limit: safeLimit,
-      total: Number(total),
-      totalPages: Math.ceil(Number(total) / safeLimit),
+      total,
+      totalPages: Math.ceil(total / safeLimit),
     },
   };
 }
 
 export async function listExpensesService(input: ListCashflowInput) {
-  const { organizationId, userId, page = 1, limit = 20 } = input;
+  const { organizationId, userId, page = 1, limit = 20, search, categoryId, status } = input;
   await resolveAccess(organizationId, userId, "cashflow", "view");
   const safePage = Number.isFinite(page) && page > 0 ? page : 1;
   const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.min(limit, 100) : 20;
   const offset = (safePage - 1) * safeLimit;
+  const conditions = [eq(expenses.organizationId, organizationId)];
 
-  const data = await db.query.expenses.findMany({
-    where: eq(expenses.organizationId, organizationId),
-    orderBy: [desc(expenses.createdAt)],
-    limit: safeLimit,
-    offset,
-  });
+  if (search) {
+    conditions.push(ilike(expenses.name, `%${search}%`));
+  }
 
-  const [{ total }] = await db
-    .select({ total: sql<number>`count(*)` })
-    .from(expenses)
-    .where(eq(expenses.organizationId, organizationId));
+  if (categoryId) {
+    conditions.push(eq(expenses.categoryId, categoryId));
+  }
+
+  if (status === "pending") {
+    conditions.push(isNull(expenses.completedDate));
+  } else if (status === "completed") {
+    conditions.push(isNotNull(expenses.completedDate));
+  }
+
+  const [data, countRows] = await Promise.all([
+    db.query.expenses.findMany({
+      where: and(...conditions),
+      orderBy: [desc(expenses.createdAt)],
+      limit: safeLimit,
+      offset,
+    }),
+    db
+      .select({ total: sql<number>`count(*)` })
+      .from(expenses)
+      .where(and(...conditions)),
+  ]);
+  const total = Number(countRows[0]?.total ?? 0);
 
   return {
-    data,
+    data: data.map((item) => ({
+      ...item,
+      categoryName: getCashflowCategoryLabel(item.categoryId, "expense"),
+    })),
     pagination: {
       page: safePage,
       limit: safeLimit,
-      total: Number(total),
-      totalPages: Math.ceil(Number(total) / safeLimit),
+      total,
+      totalPages: Math.ceil(total / safeLimit),
     },
   };
 }

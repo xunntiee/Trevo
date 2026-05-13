@@ -147,6 +147,7 @@ export type IncomeRecord = {
   organizationId: string;
   name: string;
   categoryId: string;
+  categoryName?: string;
   referenceId: string | null;
   amount: number;
   expectedDate: string;
@@ -162,6 +163,7 @@ export type ExpenseRecord = {
   organizationId: string;
   name: string;
   categoryId: string;
+  categoryName?: string;
   referenceId: string | null;
   amount: number;
   dueDate: string;
@@ -537,6 +539,39 @@ export async function listProductsWithFilters(
   return response.data.data;
 }
 
+export async function listProductsPaginated(
+  context: ApiContext,
+  filters?: {
+    search?: string;
+    categoryId?: string;
+    includeInactive?: boolean;
+    page?: number;
+    limit?: number;
+  },
+) {
+  const response = await api.get<
+    ApiEnvelope<Product[], { pagination: PaginatedResponse<Product>["pagination"] }>
+  >("/products", {
+    ...withContext(context),
+    params: {
+      search: filters?.search || undefined,
+      categoryId: filters?.categoryId || undefined,
+      includeInactive: filters?.includeInactive ? "true" : undefined,
+      page: filters?.page,
+      limit: filters?.limit,
+    },
+  });
+  return {
+    data: response.data.data,
+    pagination: response.data.meta?.pagination ?? {
+      page: filters?.page ?? 1,
+      limit: filters?.limit ?? 20,
+      total: response.data.data.length,
+      totalPages: 1,
+    },
+  };
+}
+
 export async function createProduct(
   context: ApiContext,
   payload: {
@@ -650,18 +685,32 @@ export async function getStockQuantities(
   return response.data.data;
 }
 
-export async function listStockTransactions(context: ApiContext) {
+export async function listStockTransactions(
+  context: ApiContext,
+  params?: {
+    page?: number;
+    limit?: number;
+    productId?: string;
+  },
+) {
   const response = await api.get<
     ApiEnvelope<StockTransaction[], { pagination: StockTransactionsResponse["pagination"] }>
   >(
     "/stocks/transactions",
-    withContext(context),
+    {
+      ...withContext(context),
+      params: {
+        page: params?.page,
+        limit: params?.limit,
+        productId: params?.productId,
+      },
+    },
   );
   return {
     data: response.data.data,
     pagination: response.data.meta?.pagination ?? {
-      page: 1,
-      limit: 20,
+      page: params?.page ?? 1,
+      limit: params?.limit ?? 20,
       total: response.data.data.length,
       totalPages: 1,
     },
@@ -707,36 +756,72 @@ export async function getCashflowSummaryWithRange(
   return response.data.data;
 }
 
-export async function listIncomes(context: ApiContext) {
+export async function listIncomes(
+  context: ApiContext,
+  params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    categoryId?: string;
+    status?: "all" | "pending" | "completed";
+  },
+) {
   const response = await api.get<
     ApiEnvelope<IncomeRecord[], { pagination: PaginatedResponse<IncomeRecord>["pagination"] }>
   >(
     "/cashflow/incomes",
-    withContext(context),
+    {
+      ...withContext(context),
+      params: {
+        page: params?.page,
+        limit: params?.limit,
+        search: params?.search || undefined,
+        categoryId: params?.categoryId || undefined,
+        status: params?.status && params.status !== "all" ? params.status : undefined,
+      },
+    },
   );
   return {
     data: response.data.data,
     pagination: response.data.meta?.pagination ?? {
-      page: 1,
-      limit: 20,
+      page: params?.page ?? 1,
+      limit: params?.limit ?? 20,
       total: response.data.data.length,
       totalPages: 1,
     },
   };
 }
 
-export async function listExpenses(context: ApiContext) {
+export async function listExpenses(
+  context: ApiContext,
+  params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    categoryId?: string;
+    status?: "all" | "pending" | "completed";
+  },
+) {
   const response = await api.get<
     ApiEnvelope<ExpenseRecord[], { pagination: PaginatedResponse<ExpenseRecord>["pagination"] }>
   >(
     "/cashflow/expenses",
-    withContext(context),
+    {
+      ...withContext(context),
+      params: {
+        page: params?.page,
+        limit: params?.limit,
+        search: params?.search || undefined,
+        categoryId: params?.categoryId || undefined,
+        status: params?.status && params.status !== "all" ? params.status : undefined,
+      },
+    },
   );
   return {
     data: response.data.data,
     pagination: response.data.meta?.pagination ?? {
-      page: 1,
-      limit: 20,
+      page: params?.page ?? 1,
+      limit: params?.limit ?? 20,
       total: response.data.data.length,
       totalPages: 1,
     },

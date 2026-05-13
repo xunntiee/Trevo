@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, ilike, isNull, ne, or } from "drizzle-orm";
+import { and, eq, ilike, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "../../db";
 import { categories, products } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
@@ -12,6 +12,8 @@ type ListProductsInput = {
   search?: string;
   categoryId?: string;
   includeInactive?: boolean;
+  page?: number;
+  limit?: number;
 };
 
 type CreateProductInput = {
@@ -157,9 +159,12 @@ async function ensureUniqueSku(
 }
 
 export async function listProductsService(input: ListProductsInput) {
-  const { organizationId, userId, search, categoryId, includeInactive } = input;
+  const { organizationId, userId, search, categoryId, includeInactive, page = 1, limit = 20 } = input;
   await resolveAccess(organizationId, userId, "product", "view");
   const conditions = [eq(products.organizationId, organizationId), isNull(products.deletedAt)];
+  const safePage = Number.isFinite(page) && page > 0 ? page : 1;
+  const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.min(limit, 100) : 20;
+  const offset = (safePage - 1) * safeLimit;
 
   if (!includeInactive) {
     conditions.push(eq(products.isActive, true));
@@ -182,10 +187,30 @@ export async function listProductsService(input: ListProductsInput) {
     }
   }
 
-  return db.query.products.findMany({
-    where: and(...conditions),
-    orderBy: (table, { desc }) => [desc(table.createdAt)],
-  });
+  const [data, countRows] = await Promise.all([
+    db.query.products.findMany({
+      where: and(...conditions),
+      orderBy: (table, { desc }) => [desc(table.createdAt)],
+      limit: safeLimit,
+      offset,
+    }),
+    db
+      .select({ total: sql<number>`count(*)` })
+      .from(products)
+      .where(and(...conditions)),
+  ]);
+
+  const total = Number(countRows[0]?.total ?? 0);
+
+  return {
+    data,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages: Math.ceil(total / safeLimit),
+    },
+  };
 }
 
 export async function getProductByIdService(

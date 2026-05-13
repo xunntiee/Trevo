@@ -1,6 +1,13 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpFromLine, Boxes, PackageSearch, SlidersHorizontal } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Boxes,
+  PackageSearch,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
@@ -27,6 +34,7 @@ import {
   getApiErrorMessage,
   listProducts,
   listStockTransactions,
+  type Product,
 } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/order-ui";
 
@@ -36,10 +44,20 @@ function StockSkeleton() {
       <Skeleton className="h-36 rounded-3xl" />
       <div className="grid gap-4 xl:grid-cols-[0.92fr_1.08fr]">
         <Skeleton className="h-[460px] rounded-2xl" />
-        <Skeleton className="h-[460px] rounded-2xl" />
+        <Skeleton className="h-[520px] rounded-2xl" />
       </div>
     </div>
   );
+}
+
+function getInventoryLabel(product: Product) {
+  if (product.currentStock <= 0) {
+    return { value: "cancelled" as const, label: "Hết hàng" };
+  }
+  if (product.currentStock <= (product.lowStockThreshold ?? 10)) {
+    return { value: "pending" as const, label: "Tồn thấp" };
+  }
+  return { value: "confirmed" as const, label: "Đủ hàng" };
 }
 
 export default function StockPage() {
@@ -52,9 +70,18 @@ export default function StockPage() {
   const [type, setType] = useState<"in" | "out" | "adjustment">("in");
   const [quantity, setQuantity] = useState("1");
   const [notes, setNotes] = useState("");
+  const [stockSearch, setStockSearch] = useState("");
+  const [stockStatusFilter, setStockStatusFilter] = useState<"all" | "low" | "out">("all");
+  const [stockPage, setStockPage] = useState(1);
+  const [stockLimit, setStockLimit] = useState(10);
+  const [transactionProductFilter, setTransactionProductFilter] = useState("all");
+  const [transactionPage, setTransactionPage] = useState(1);
+  const [transactionLimit, setTransactionLimit] = useState(10);
+
+  const deferredStockSearch = useDeferredValue(stockSearch);
 
   const productsQuery = useQuery({
-    queryKey: ["products", context?.organizationId],
+    queryKey: ["stock-products", context?.organizationId],
     queryFn: async () => {
       if (!context) {
         throw new Error("Missing workspace context");
@@ -65,12 +92,22 @@ export default function StockPage() {
   });
 
   const transactionsQuery = useQuery({
-    queryKey: ["stock-transactions", context?.organizationId],
+    queryKey: [
+      "stock-transactions",
+      context?.organizationId,
+      transactionPage,
+      transactionLimit,
+      transactionProductFilter,
+    ],
     queryFn: async () => {
       if (!context) {
         throw new Error("Missing workspace context");
       }
-      return listStockTransactions(context);
+      return listStockTransactions(context, {
+        page: transactionPage,
+        limit: transactionLimit,
+        productId: transactionProductFilter !== "all" ? transactionProductFilter : undefined,
+      });
     },
     enabled: Boolean(context && canViewStock),
   });
@@ -96,6 +133,9 @@ export default function StockPage() {
           queryKey: ["products", context?.organizationId],
         }),
         queryClient.invalidateQueries({
+          queryKey: ["stock-products", context?.organizationId],
+        }),
+        queryClient.invalidateQueries({
           queryKey: ["stock-transactions", context?.organizationId],
         }),
       ]);
@@ -104,6 +144,14 @@ export default function StockPage() {
       toast.error(getApiErrorMessage(error));
     },
   });
+
+  useEffect(() => {
+    setStockPage(1);
+  }, [deferredStockSearch, stockStatusFilter]);
+
+  useEffect(() => {
+    setTransactionPage(1);
+  }, [transactionProductFilter]);
 
   const productNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -118,9 +166,51 @@ export default function StockPage() {
     [productsQuery.data],
   );
   const lowStockCount = useMemo(
-    () => (productsQuery.data ?? []).filter((product) => product.currentStock <= 10).length,
+    () =>
+      (productsQuery.data ?? []).filter(
+        (product) => product.currentStock <= (product.lowStockThreshold ?? 10),
+      ).length,
     [productsQuery.data],
   );
+
+  const filteredProducts = useMemo(() => {
+    const normalized = deferredStockSearch.trim().toLowerCase();
+    return (productsQuery.data ?? []).filter((product) => {
+      const matchesSearch =
+        !normalized ||
+        product.name.toLowerCase().includes(normalized) ||
+        (product.sku ?? "").toLowerCase().includes(normalized) ||
+        (product.barcode ?? "").toLowerCase().includes(normalized);
+
+      if (!matchesSearch) {
+        return false;
+      }
+
+      if (stockStatusFilter === "low") {
+        return product.currentStock <= (product.lowStockThreshold ?? 10);
+      }
+
+      if (stockStatusFilter === "out") {
+        return product.currentStock <= 0;
+      }
+
+      return true;
+    });
+  }, [deferredStockSearch, productsQuery.data, stockStatusFilter]);
+
+  const stockPagination = useMemo(() => {
+    const total = filteredProducts.length;
+    const totalPages = Math.max(1, Math.ceil(total / stockLimit));
+    const safePage = Math.min(stockPage, totalPages);
+    const offset = (safePage - 1) * stockLimit;
+    return {
+      page: safePage,
+      limit: stockLimit,
+      total,
+      totalPages,
+      items: filteredProducts.slice(offset, offset + stockLimit),
+    };
+  }, [filteredProducts, stockLimit, stockPage]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -200,7 +290,7 @@ export default function StockPage() {
           icon={SlidersHorizontal}
           label="Cảnh báo tồn thấp"
           value={String(lowStockCount)}
-          hint="Sản phẩm có số lượng tồn kho bằng hoặc dưới ngưỡng cảnh báo 10 đơn vị"
+          hint="Sản phẩm có số lượng tồn kho bằng hoặc dưới ngưỡng cảnh báo"
         />
       </div>
 
@@ -283,64 +373,154 @@ export default function StockPage() {
 
         <div className="space-y-4">
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
-            <CardHeader>
-              <CardTitle className="text-base">Tồn kho hiện tại</CardTitle>
+            <CardHeader className="space-y-4">
+              <div>
+                <CardTitle className="text-base">Tồn kho hiện tại</CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Tìm nhanh sản phẩm, lọc tồn thấp hoặc hết hàng, rồi phân trang giống các màn quản lý khác.
+                </p>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={stockSearch}
+                    onChange={(event) => setStockSearch(event.target.value)}
+                    placeholder="Tìm theo tên, SKU hoặc mã vạch"
+                    className="pl-9"
+                  />
+                </div>
+
+                <Select
+                  value={stockStatusFilter}
+                  onValueChange={(value) => setStockStatusFilter(value as "all" | "low" | "out")}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Lọc tồn kho" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tất cả trạng thái</SelectItem>
+                    <SelectItem value="low">Tồn thấp</SelectItem>
+                    <SelectItem value="out">Hết hàng</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </CardHeader>
             <CardContent>
               {productsQuery.isError ? (
                 <StatePanel tone="danger" message={getApiErrorMessage(productsQuery.error)} />
-              ) : (productsQuery.data ?? []).length === 0 ? (
+              ) : filteredProducts.length === 0 ? (
                 <EmptyState
                   icon={PackageSearch}
-                  title="Chưa có sản phẩm"
-                  description="Tạo sản phẩm trước để hệ thống kho có dữ liệu theo dõi."
+                  title="Không có sản phẩm phù hợp"
+                  description="Thử nới điều kiện tìm kiếm hoặc đổi bộ lọc trạng thái tồn kho."
                   className="min-h-[220px]"
                 />
               ) : (
-                <div className="overflow-hidden rounded-2xl border border-border/70">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Sản phẩm</TableHead>
-                        <TableHead className="text-right">Số lượng</TableHead>
-                        <TableHead>Trạng thái</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(productsQuery.data ?? []).map((product) => (
-                        <TableRow key={product.id}>
-                          <TableCell className="font-medium">{product.name}</TableCell>
-                          <TableCell className="text-right">{product.currentStock}</TableCell>
-                          <TableCell>
-                            <StatusPill
-                              value={
-                                product.currentStock <= 0
-                                  ? "cancelled"
-                                  : product.currentStock <= 10
-                                    ? "pending"
-                                    : "confirmed"
-                              }
-                              label={
-                                product.currentStock <= 0
-                                  ? "Hết hàng"
-                                  : product.currentStock <= 10
-                                    ? "Tồn thấp"
-                                    : "Đủ hàng"
-                              }
-                            />
-                          </TableCell>
+                <>
+                  <div className="overflow-hidden rounded-2xl border border-border/70">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Sản phẩm</TableHead>
+                          <TableHead className="text-right">Số lượng</TableHead>
+                          <TableHead>Trạng thái</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                      </TableHeader>
+                      <TableBody>
+                        {stockPagination.items.map((product) => {
+                          const stockStatus = getInventoryLabel(product);
+                          return (
+                            <TableRow key={product.id}>
+                              <TableCell className="font-medium">{product.name}</TableCell>
+                              <TableCell className="text-right">{product.currentStock}</TableCell>
+                              <TableCell>
+                                <StatusPill value={stockStatus.value} label={stockStatus.label} />
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm text-muted-foreground">
+                      Hiển thị {stockPagination.items.length} / {stockPagination.total} sản phẩm
+                    </p>
+
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="stock-limit" className="text-xs text-muted-foreground">
+                        Hàng
+                      </Label>
+                      <Select
+                        value={String(stockLimit)}
+                        onValueChange={(value) => {
+                          setStockLimit(Number.parseInt(value, 10));
+                          setStockPage(1);
+                        }}
+                      >
+                        <SelectTrigger id="stock-limit" className="w-[84px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="10">10</SelectItem>
+                          <SelectItem value="20">20</SelectItem>
+                          <SelectItem value="50">50</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={stockPagination.page <= 1}
+                        onClick={() => setStockPage((prev) => Math.max(prev - 1, 1))}
+                      >
+                        Trước
+                      </Button>
+                      <span className="text-sm text-muted-foreground">
+                        Trang {stockPagination.page} / {stockPagination.totalPages}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={stockPagination.page >= stockPagination.totalPages}
+                        onClick={() => setStockPage((prev) => prev + 1)}
+                      >
+                        Tiếp
+                      </Button>
+                    </div>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
 
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
-            <CardHeader>
-              <CardTitle className="text-base">Giao dịch gần đây</CardTitle>
+            <CardHeader className="space-y-4">
+              <div>
+                <CardTitle className="text-base">Giao dịch gần đây</CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Theo dõi lịch sử giao dịch kho theo từng sản phẩm và phân trang theo số lượng bản ghi.
+                </p>
+              </div>
+
+              <Select value={transactionProductFilter} onValueChange={setTransactionProductFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Lọc theo sản phẩm" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả sản phẩm</SelectItem>
+                  {(productsQuery.data ?? []).map((product) => (
+                    <SelectItem key={product.id} value={product.id}>
+                      {product.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </CardHeader>
             <CardContent>
               {transactionsQuery.isError ? (
@@ -353,47 +533,99 @@ export default function StockPage() {
                   className="min-h-[220px]"
                 />
               ) : (
-                <div className="overflow-hidden rounded-2xl border border-border/70">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Sản phẩm</TableHead>
-                        <TableHead>Loại</TableHead>
-                        <TableHead className="text-right">SL</TableHead>
-                        <TableHead>Ngày tạo</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(transactionsQuery.data?.data ?? []).map((transaction) => (
-                        <TableRow key={transaction.id}>
-                          <TableCell className="font-medium">
-                            {productNameById.get(transaction.productId) ?? transaction.productId}
-                          </TableCell>
-                          <TableCell>
-                            <StatusPill
-                              value={
-                                transaction.type === "out"
-                                  ? "cancelled"
-                                  : transaction.type === "adjustment"
-                                    ? "shipping"
-                                    : "confirmed"
-                              }
-                              label={
-                                transaction.type === "in"
-                                  ? "Nhập kho"
-                                  : transaction.type === "out"
-                                    ? "Xuất kho"
-                                    : "Điều chỉnh"
-                              }
-                            />
-                          </TableCell>
-                          <TableCell className="text-right">{transaction.quantity}</TableCell>
-                          <TableCell>{formatDateTime(transaction.createdAt)}</TableCell>
+                <>
+                  <div className="overflow-hidden rounded-2xl border border-border/70">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Sản phẩm</TableHead>
+                          <TableHead>Loại</TableHead>
+                          <TableHead className="text-right">SL</TableHead>
+                          <TableHead>Ngày tạo</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                      </TableHeader>
+                      <TableBody>
+                        {(transactionsQuery.data?.data ?? []).map((transaction) => (
+                          <TableRow key={transaction.id}>
+                            <TableCell className="font-medium">
+                              {productNameById.get(transaction.productId) ?? transaction.productId}
+                            </TableCell>
+                            <TableCell>
+                              <StatusPill
+                                value={
+                                  transaction.type === "out"
+                                    ? "cancelled"
+                                    : transaction.type === "adjustment"
+                                      ? "shipping"
+                                      : "confirmed"
+                                }
+                                label={
+                                  transaction.type === "in"
+                                    ? "Nhập kho"
+                                    : transaction.type === "out"
+                                      ? "Xuất kho"
+                                      : "Điều chỉnh"
+                                }
+                              />
+                            </TableCell>
+                            <TableCell className="text-right">{transaction.quantity}</TableCell>
+                            <TableCell>{formatDateTime(transaction.createdAt)}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm text-muted-foreground">
+                      Hiển thị {transactionsQuery.data?.data.length ?? 0} / {transactionsQuery.data?.pagination.total ?? 0} giao dịch
+                    </p>
+
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="stock-transaction-limit" className="text-xs text-muted-foreground">
+                        Hàng
+                      </Label>
+                      <Select
+                        value={String(transactionLimit)}
+                        onValueChange={(value) => {
+                          setTransactionLimit(Number.parseInt(value, 10));
+                          setTransactionPage(1);
+                        }}
+                      >
+                        <SelectTrigger id="stock-transaction-limit" className="w-[84px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="10">10</SelectItem>
+                          <SelectItem value="20">20</SelectItem>
+                          <SelectItem value="50">50</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={transactionPage <= 1}
+                        onClick={() => setTransactionPage((prev) => Math.max(prev - 1, 1))}
+                      >
+                        Trước
+                      </Button>
+                      <span className="text-sm text-muted-foreground">
+                        Trang {transactionsQuery.data?.pagination.page ?? transactionPage} / {transactionsQuery.data?.pagination.totalPages ?? 1}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={transactionPage >= (transactionsQuery.data?.pagination.totalPages ?? 1)}
+                        onClick={() => setTransactionPage((prev) => prev + 1)}
+                      >
+                        Tiếp
+                      </Button>
+                    </div>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
