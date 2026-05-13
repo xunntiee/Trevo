@@ -38,6 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useNavigate } from "react-router-dom";
 import { useApiContext } from "@/hooks/use-api-context";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import { authClient } from "@/lib/auth-client";
@@ -73,6 +74,7 @@ type StatCardData = {
   value: string;
   delta: string;
   icon: typeof CircleDollarSign;
+  href?: string;
 };
 
 type ChartOption = {
@@ -354,30 +356,35 @@ function buildSalesCards(
       value: formatCurrency(current.revenue),
       delta: formatPercentDelta(current.revenue, previous.revenue),
       icon: CircleDollarSign,
+      href: "/orders?paymentStatus=paid",
     },
     {
       title: "Sản phẩm đã bán",
       value: formatInteger(current.unitsSold),
       delta: formatCountDelta(current.unitsSold, previous.unitsSold),
       icon: Package2,
+      href: "/products",
     },
     {
       title: "Tổng đơn",
       value: formatInteger(current.orderCount),
       delta: formatCountDelta(current.orderCount, previous.orderCount),
       icon: ReceiptText,
+      href: "/orders",
     },
     {
       title: "Đang xử lý",
       value: formatInteger(current.processingOrders),
       delta: "— Theo dõi đơn chưa hoàn tất",
       icon: Truck,
+      href: "/orders?status=pending",
     },
     {
       title: "Khách mới",
       value: formatInteger(current.newCustomers),
       delta: formatCountDelta(current.newCustomers, previous.newCustomers),
       icon: UserRoundPlus,
+      href: "/customers",
     },
   ];
 }
@@ -394,30 +401,35 @@ function buildCashflowCards(
       value: formatCurrency(current.paidRevenue),
       delta: formatPercentDelta(current.paidRevenue, previous.paidRevenue),
       icon: CircleDollarSign,
+      href: "/cashflow",
     },
     {
       title: "Tổng chi",
       value: formatCurrency(cashflowCurrent.expense),
       delta: formatPercentDelta(cashflowCurrent.expense, cashflowPrevious.expense),
       icon: Package2,
+      href: "/cashflow",
     },
     {
       title: "Dòng tiền thuần",
       value: formatCurrency(cashflowCurrent.net),
       delta: formatPercentDelta(cashflowCurrent.net, cashflowPrevious.net),
       icon: ReceiptText,
+      href: "/cashflow",
     },
     {
       title: "Đang xử lý",
       value: formatInteger(current.pendingPaymentCount),
       delta: formatCountDelta(current.pendingPaymentCount, previous.pendingPaymentCount),
       icon: Truck,
+      href: "/orders?paymentStatus=pending",
     },
     {
       title: "Hoàn / huỷ",
       value: formatCurrency(current.refundAmount),
       delta: formatPercentDelta(current.refundAmount, previous.refundAmount),
       icon: UserRoundPlus,
+      href: "/orders?paymentStatus=refunded",
     },
   ];
 }
@@ -432,30 +444,35 @@ function buildCustomerCards(
       value: formatInteger(current.newCustomers),
       delta: formatCountDelta(current.newCustomers, previous.newCustomers),
       icon: UserRoundPlus,
+      href: "/customers",
     },
     {
       title: "Khách hoạt động",
       value: formatInteger(current.activeCustomers),
       delta: formatCountDelta(current.activeCustomers, previous.activeCustomers),
       icon: CircleDollarSign,
+      href: "/customers",
     },
     {
       title: "Khách quay lại",
       value: formatInteger(current.repeatCustomers),
       delta: formatCountDelta(current.repeatCustomers, previous.repeatCustomers),
       icon: ReceiptText,
+      href: "/customers",
     },
     {
       title: "Chi tiêu TB",
       value: formatCurrency(current.averageCustomerSpend),
       delta: formatPercentDelta(current.averageCustomerSpend, previous.averageCustomerSpend),
       icon: Package2,
+      href: "/customers",
     },
     {
       title: "Tổng đơn",
       value: formatInteger(current.orderCount),
       delta: formatCountDelta(current.orderCount, previous.orderCount),
       icon: Truck,
+      href: "/orders",
     },
   ];
 }
@@ -465,6 +482,7 @@ function buildCustomerCards(
 // ---------------------------------------------------------------------------
 
 export default function DashboardPage() {
+  const navigate = useNavigate();
   const { context, isPending } = useApiContext();
   const { can, isPending: accessPending } = useWorkspaceAccess();
   const [focus, setFocus] = useState<DashboardFocus>("sales");
@@ -656,6 +674,7 @@ export default function DashboardPage() {
             value={card.value}
             delta={card.delta}
             icon={card.icon}
+            onClick={card.href ? () => navigate(card.href!) : undefined}
           />
         ))}
       </div>
@@ -784,8 +803,12 @@ export default function DashboardPage() {
                   </TableHeader>
                   <TableBody>
                     {topSpenders.map((row) => (
-                      <TableRow key={row.key}>
-                        <TableCell className="font-medium">{row.name}</TableCell>
+                      <TableRow
+                        key={row.key}
+                        className="cursor-pointer transition-colors hover:bg-muted/30"
+                        onClick={() => navigate(`/customers/${row.key}`)}
+                      >
+                        <TableCell className="font-medium underline-offset-2">{row.name}</TableCell>
                         <TableCell className="text-right">{formatCurrency(row.revenue)}</TableCell>
                       </TableRow>
                     ))}
@@ -851,21 +874,43 @@ function SummaryCard({
   value,
   delta,
   icon: Icon,
+  onClick,
 }: {
   title: string;
   value: string;
   delta: string;
   icon: typeof CircleDollarSign;
+  onClick?: () => void;
 }) {
   return (
-    <Card className="border-border shadow-sm shadow-black/[0.02]">
+    <Card
+      className={cn(
+        "overflow-hidden border-border shadow-sm shadow-black/[0.02]",
+        onClick && "cursor-pointer transition-colors hover:bg-muted/20",
+      )}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+    >
       <CardContent className="space-y-4 p-5">
         <div className="flex items-start justify-between gap-3">
-          <div className="space-y-2">
+          <div className="min-w-0 flex-1 space-y-2">
             <p className="text-[15px] font-medium text-foreground">{title}</p>
-            <p className="text-4xl font-semibold tracking-tight text-foreground">{value}</p>
+            <p className="break-words text-[clamp(2rem,3vw,3rem)] font-semibold leading-tight tracking-tight text-foreground">
+              {value}
+            </p>
           </div>
-          <div className="rounded-xl border border-border bg-background p-2.5">
+          <div className="shrink-0 rounded-xl border border-border bg-background p-2.5">
             <Icon className="size-5 text-muted-foreground" />
           </div>
         </div>

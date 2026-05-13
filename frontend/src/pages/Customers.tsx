@@ -571,7 +571,7 @@ export default function CustomersPage() {
           }
         }}
       >
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editingCustomer ? "Sửa khách hàng" : "Tạo khách hàng"}</DialogTitle>
             <DialogDescription>
