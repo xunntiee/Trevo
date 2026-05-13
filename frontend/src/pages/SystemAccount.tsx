@@ -73,7 +73,7 @@ export default function SystemAccountPage() {
       return data;
     },
     onSuccess: () => {
-      toast.success("Profile updated");
+      toast.success("Đã cập nhật hồ sơ");
       setProfileErrors({});
     },
     onError: (error) => {
@@ -94,7 +94,7 @@ export default function SystemAccountPage() {
       }
     },
     onSuccess: () => {
-      toast.success("Password updated");
+      toast.success("Đã cập nhật mật khẩu");
       setPasswordErrors({});
       setPasswordForm({
         currentPassword: "",
@@ -122,7 +122,7 @@ export default function SystemAccountPage() {
       }
     },
     onSuccess: () => {
-      toast.success("You left the current organization");
+      toast.success("Đã rời khỏi tổ chức");
       setLeaveOpen(false);
       navigate("/");
     },
@@ -156,38 +156,38 @@ export default function SystemAccountPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="System"
-        title="Account and access"
-        description="Update your display profile, rotate credentials, and manage your membership inside the active workspace."
+        eyebrow="Hệ thống"
+        title="Tài khoản và truy cập"
+        description="Cập nhật hồ sơ hiển thị, xoay vòng thông tin đăng nhập và quản lý tư cách thành viên trong tổ chức."
       />
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Thong tin ca nhan</CardTitle>
+          <CardTitle className="text-base">Thông tin cá nhân</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="account-name">Ho va ten</Label>
+              <Label htmlFor="account-name">Họ và tên</Label>
               <Input
                 id="account-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Ten hien thi"
+                placeholder="Tên hiển thị"
               />
               {profileErrors.name ? <p className="text-xs text-destructive">{profileErrors.name}</p> : null}
             </div>
             <div className="space-y-2">
               <Label htmlFor="account-email">Email</Label>
               <Input id="account-email" value={session?.user?.email ?? ""} disabled />
-              <p className="text-xs text-muted-foreground">Email khong the thay doi trong pham vi demo hien tai.</p>
+              <p className="text-xs text-muted-foreground">Email không thể thay đổi trong phạm vi demo hiện tại.</p>
             </div>
           </div>
 
           <div className="flex justify-end">
             <Button onClick={onSaveProfile} disabled={profileMutation.isPending}>
               <UserRound className="mr-2 size-4" />
-              {profileMutation.isPending ? "Dang luu..." : "Luu thay doi"}
+              {profileMutation.isPending ? "Đang lưu..." : "Lưu thay đổi"}
             </Button>
           </div>
         </CardContent>
@@ -195,11 +195,11 @@ export default function SystemAccountPage() {
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Bao mat</CardTitle>
+          <CardTitle className="text-base">Bảo mật</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="current-password">Mat khau hien tai</Label>
+            <Label htmlFor="current-password">Mật khẩu hiện tại</Label>
             <Input
               id="current-password"
               type="password"
@@ -214,7 +214,7 @@ export default function SystemAccountPage() {
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="new-password">Mat khau moi</Label>
+              <Label htmlFor="new-password">Mật khẩu mới</Label>
               <Input
                 id="new-password"
                 type="password"
@@ -228,7 +228,7 @@ export default function SystemAccountPage() {
               ) : null}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="confirm-password">Xac nhan mat khau moi</Label>
+              <Label htmlFor="confirm-password">Xác nhận mật khẩu mới</Label>
               <Input
                 id="confirm-password"
                 type="password"
@@ -246,7 +246,7 @@ export default function SystemAccountPage() {
           <div className="flex justify-end">
             <Button onClick={onChangePassword} disabled={passwordMutation.isPending}>
               <KeyRound className="mr-2 size-4" />
-              {passwordMutation.isPending ? "Dang cap nhat..." : "Doi mat khau"}
+              {passwordMutation.isPending ? "Đang cập nhật..." : "Đổi mật khẩu"}
             </Button>
           </div>
         </CardContent>
@@ -254,19 +254,19 @@ export default function SystemAccountPage() {
 
       <Card className="border-destructive/20 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base text-destructive">Roi to chuc</CardTitle>
+          <CardTitle className="text-base text-destructive">Rời tổ chức</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="rounded-2xl bg-destructive/5 p-4 text-sm text-muted-foreground">
-            Roi khoi workspace hien tai se xoa quyen truy cap cua ban voi tat ca tai nguyen thuoc to chuc nay.
+            Rời khỏi tổ chức hiện tại sẽ xóa quyền truy cập của bạn với tất cả tài nguyên thuộc tổ chức này.
           </div>
           <p className="text-sm">
-            To chuc hien tai: <span className="font-semibold">{organization?.name ?? "-"}</span>
+            Tổ chức hiện tại: <span className="font-semibold">{organization?.name ?? "-"}</span>
           </p>
           <div className="flex justify-start">
             <Button variant="destructive" onClick={() => setLeaveOpen(true)}>
               <ArrowLeftRight className="mr-2 size-4" />
-              Roi to chuc
+              Rời tổ chức
             </Button>
           </div>
         </CardContent>
@@ -275,21 +275,21 @@ export default function SystemAccountPage() {
       <Dialog open={leaveOpen} onOpenChange={setLeaveOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Roi workspace hien tai?</DialogTitle>
+            <DialogTitle>Rời tổ chức hiện tại?</DialogTitle>
             <DialogDescription>
-              Neu ban la owner duy nhat, Better Auth se chan thao tac nay de bao toan quyen quan tri.
+              Nếu bạn là chủ sở hữu duy nhất, hệ thống sẽ chặn thao tác này để bảo toàn quyền quản trị.
             </DialogDescription>
           </DialogHeader>
           <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-muted-foreground">
             <ShieldAlert className="mb-2 size-4 text-destructive" />
-            Ban se mat quyen truy cap vao khach hang, don hang, kho, cashflow va toan bo cau hinh he thong cua to chuc nay.
+            Bạn sẽ mất quyền truy cập vào khách hàng, đơn hàng, kho, dòng tiền và toàn bộ cấu hình hệ thống của tổ chức này.
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setLeaveOpen(false)}>
-              Huy
+              Huỷ
             </Button>
             <Button variant="destructive" onClick={() => leaveMutation.mutate()} disabled={leaveMutation.isPending}>
-              {leaveMutation.isPending ? "Dang xu ly..." : "Xac nhan roi to chuc"}
+              {leaveMutation.isPending ? "Đang xử lý..." : "Xác nhận rời tổ chức"}
             </Button>
           </DialogFooter>
         </DialogContent>

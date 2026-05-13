@@ -142,9 +142,9 @@ export function JobRoleFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>{jobRole ? "Cap nhat vai tro" : "Them vai tro moi"}</DialogTitle>
+          <DialogTitle>{jobRole ? "Cập nhật vai trò" : "Thêm vai trò mới"}</DialogTitle>
           <DialogDescription>
-            Tick quyen nao thi role do se su dung duoc chuc nang tuong ung trong Trevo.
+            Tick quyền nào thì vai trò đó sẽ sử dụng được chức năng tương ứng trong Trevo.
           </DialogDescription>
         </DialogHeader>
 
@@ -152,12 +152,12 @@ export function JobRoleFormDialog({
           <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="job-role-name">Ten vai tro</Label>
+                <Label htmlFor="job-role-name">Tên vai trò</Label>
                 <Input
                   id="job-role-name"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Vi du: Quan ly khu vuc, Nhan vien kho..."
+                  placeholder="Ví dụ: Quản lý khu vực, Nhân viên kho..."
                 />
                 {fieldErrors.name ? (
                   <p className="text-xs text-destructive">{fieldErrors.name}</p>
@@ -165,20 +165,20 @@ export function JobRoleFormDialog({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="job-role-description">Mo ta</Label>
+                <Label htmlFor="job-role-description">Mô tả</Label>
                 <Textarea
                   id="job-role-description"
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
-                  placeholder="Mo ta trach nhiem, pham vi cong viec, muc tieu..."
+                  placeholder="Mô tả trách nhiệm, phạm vi công việc, mục tiêu..."
                 />
               </div>
             </div>
 
             <div className="rounded-2xl border border-border/70 bg-muted/15 p-4">
-              <p className="text-sm font-medium">Tom tat quyen</p>
+              <p className="text-sm font-medium">Tóm tắt quyền</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                {enabledPermissionCount} quyen dang bat
+                {enabledPermissionCount} quyền đang bật
               </p>
 
               <Separator className="my-4" />
@@ -190,9 +190,9 @@ export function JobRoleFormDialog({
                   onCheckedChange={(checked) => setIsActive(checked === true)}
                 />
                 <div>
-                  <Label htmlFor="job-role-active">Vai tro dang hoat dong</Label>
+                  <Label htmlFor="job-role-active">Vai trò đang hoạt động</Label>
                   <p className="text-xs text-muted-foreground">
-                    Tat di neu khong muon tiep tuc gan role nay cho thanh vien.
+                    Tắt đi nếu không muốn tiếp tục gán vai trò này cho thành viên.
                   </p>
                 </div>
               </div>
@@ -201,9 +201,9 @@ export function JobRoleFormDialog({
 
           <div className="space-y-4">
             <div>
-              <Label>Phan quyen</Label>
+              <Label>Phân quyền</Label>
               <p className="mt-1 text-sm text-muted-foreground">
-                Cac quyen duoi day duoc dung truc tiep de mo khoa menu, page va action.
+                Các quyền dưới đây được dùng trực tiếp để mở khoá menu, trang và thao tác.
               </p>
             </div>
 
@@ -255,18 +255,18 @@ export function JobRoleFormDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Huy
+            Huỷ
           </Button>
           <Button disabled={isPending} onClick={() => void handleSubmit()}>
             {isPending ? (
               <>
                 <LoaderCircle className="mr-2 size-4 animate-spin" />
-                Dang luu...
+                Đang lưu...
               </>
             ) : jobRole ? (
-              "Luu vai tro"
+              "Lưu vai trò"
             ) : (
-              "Tao vai tro"
+              "Tạo vai trò"
             )}
           </Button>
         </DialogFooter>

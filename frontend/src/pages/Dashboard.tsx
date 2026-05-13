@@ -42,16 +42,16 @@ import { useApiContext } from "@/hooks/use-api-context";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import { authClient } from "@/lib/auth-client";
 import {
-  getCashflowSummaryWithRange,
-  listCustomers,
-  listOrders,
-  listProducts,
+  getDashboardChart,
+  getDashboardSummary,
+  getDashboardTopCustomers,
+  getDashboardTopProducts,
 } from "@/lib/api-client";
 import type {
-  ApiContext,
-  Customer,
-  OrderRecord,
-  Product,
+  DashboardChartRow,
+  DashboardSummaryMetrics,
+  DashboardTopCustomer,
+  DashboardTopProduct,
 } from "@/lib/api-client";
 import { formatCurrency } from "@/lib/order-ui";
 import { cn } from "@/lib/utils";
@@ -67,32 +67,6 @@ type ChartMetric =
   | "cashOut"
   | "cashNet"
   | "buyers";
-
-type TopCustomerRow = {
-  key: string;
-  name: string;
-  revenue: number;
-  orders: number;
-};
-
-type TopProductRow = {
-  key: string;
-  name: string;
-  quantity: number;
-  revenue: number;
-};
-
-type ChartRow = {
-  label: string;
-  revenue: number;
-  profit: number;
-  orders: number;
-  newCustomers: number;
-  cashIn: number;
-  cashOut: number;
-  cashNet: number;
-  buyers: number;
-};
 
 type StatCardData = {
   title: string;
@@ -140,6 +114,10 @@ const CHART_OPTIONS: Record<DashboardFocus, ChartOption[]> = {
     { key: "orders", label: "Đơn hàng", color: "#9ca3af", formatter: formatInteger },
   ],
 };
+
+// ---------------------------------------------------------------------------
+// Date helpers
+// ---------------------------------------------------------------------------
 
 function startOfDay(date: Date) {
   const next = new Date(date);
@@ -274,6 +252,10 @@ function buildWindowRange(preset: PeriodPreset) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Format helpers
+// ---------------------------------------------------------------------------
+
 function formatInteger(value: number) {
   return new Intl.NumberFormat("vi-VN", {
     maximumFractionDigits: 0,
@@ -294,7 +276,7 @@ function formatAxisCurrency(value: number) {
 }
 
 function formatDateLabel(date: Date) {
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat("vi-VN", {
     month: "long",
     day: "2-digit",
     year: "numeric",
@@ -328,191 +310,9 @@ function formatCountDelta(current: number, previous: number) {
   return `${prefix}${formatInteger(delta)} so với kỳ trước`;
 }
 
-function isWithinRange(value: string, start: Date, end: Date) {
-  const target = new Date(value).getTime();
-  return target >= start.getTime() && target <= end.getTime();
-}
-
-function getCustomerKey(order: OrderRecord) {
-  return order.customerId || order.customer?.name || "Khach le";
-}
-
-function getCustomerName(order: OrderRecord) {
-  return order.customer?.name || "Khách lẻ";
-}
-
-function isSuccessfulOrder(order: OrderRecord) {
-  return (
-    order.status !== "cancelled" &&
-    order.paymentStatus !== "refunded" &&
-    order.shippingStatus !== "returned"
-  );
-}
-
-function isRefundedOrder(order: OrderRecord) {
-  return (
-    order.paymentStatus === "refunded" ||
-    order.status === "cancelled" ||
-    order.shippingStatus === "returned"
-  );
-}
-
-async function fetchAllOrders(context: ApiContext) {
-  const firstPage = await listOrders(context, { page: 1, limit: 100 });
-  const rows = [...firstPage.data];
-
-  for (let page = 2; page <= firstPage.pagination.totalPages; page += 1) {
-    const nextPage = await listOrders(context, { page, limit: 100 });
-    rows.push(...nextPage.data);
-  }
-
-  return rows;
-}
-
-async function fetchAllCustomers(context: ApiContext) {
-  const firstPage = await listCustomers(context, { page: 1, limit: 100 });
-  const rows = [...firstPage.data];
-
-  for (let page = 2; page <= firstPage.pagination.totalPages; page += 1) {
-    const nextPage = await listCustomers(context, { page, limit: 100 });
-    rows.push(...nextPage.data);
-  }
-
-  return rows;
-}
-
-function buildTopCustomersByRevenue(orders: OrderRecord[]) {
-  const grouped = new Map<string, TopCustomerRow>();
-
-  for (const order of orders) {
-    const key = getCustomerKey(order);
-    const current = grouped.get(key) ?? {
-      key,
-      name: getCustomerName(order),
-      revenue: 0,
-      orders: 0,
-    };
-
-    current.revenue += order.total;
-    current.orders += 1;
-    grouped.set(key, current);
-  }
-
-  return [...grouped.values()].sort((left, right) => right.revenue - left.revenue).slice(0, 5);
-}
-
-function buildTopProductsByQuantity(orders: OrderRecord[]) {
-  const grouped = new Map<string, TopProductRow>();
-
-  for (const order of orders) {
-    for (const item of order.items) {
-      const key = item.productId || item.productName;
-      const current = grouped.get(key) ?? {
-        key,
-        name: item.productName,
-        quantity: 0,
-        revenue: 0,
-      };
-
-      current.quantity += item.quantity;
-      current.revenue += item.subtotal;
-      grouped.set(key, current);
-    }
-  }
-
-  return [...grouped.values()]
-    .sort((left, right) => right.quantity - left.quantity || right.revenue - left.revenue)
-    .slice(0, 5);
-}
-
-function buildChartRows(
-  displayStart: Date,
-  displayEnd: Date,
-  successfulOrders: OrderRecord[],
-  refundedOrders: OrderRecord[],
-  customers: Customer[],
-  products: Product[],
-) {
-  const productCostMap = new Map(products.map((product) => [product.id, product.costPrice]));
-  const rows: ChartRow[] = [];
-  const rowIndexByKey = new Map<string, number>();
-  const buyersByDay = new Map<string, Set<string>>();
-
-  for (
-    let cursor = startOfDay(displayStart);
-    cursor.getTime() <= displayEnd.getTime();
-    cursor = addDays(cursor, 1)
-  ) {
-    const key = cursor.toISOString().slice(0, 10);
-    rowIndexByKey.set(key, rows.length);
-    rows.push({
-      label: formatShortDate(cursor),
-      revenue: 0,
-      profit: 0,
-      orders: 0,
-      newCustomers: 0,
-      cashIn: 0,
-      cashOut: 0,
-      cashNet: 0,
-      buyers: 0,
-    });
-    buyersByDay.set(key, new Set());
-  }
-
-  for (const order of successfulOrders) {
-    const key = order.createdAt.slice(0, 10);
-    const rowIndex = rowIndexByKey.get(key);
-    if (rowIndex === undefined) {
-      continue;
-    }
-
-    rows[rowIndex].revenue += order.total;
-    rows[rowIndex].orders += 1;
-    rows[rowIndex].cashIn += order.paymentStatus === "paid" ? order.total : 0;
-
-    let estimatedProfit = 0;
-    for (const item of order.items) {
-      const costPrice = productCostMap.get(item.productId) ?? 0;
-      estimatedProfit += item.subtotal - costPrice * item.quantity;
-    }
-    rows[rowIndex].profit += estimatedProfit;
-    buyersByDay.get(key)?.add(getCustomerKey(order));
-  }
-
-  for (const order of refundedOrders) {
-    const key = order.updatedAt.slice(0, 10);
-    const rowIndex = rowIndexByKey.get(key);
-    if (rowIndex === undefined) {
-      continue;
-    }
-
-    rows[rowIndex].cashOut += order.total;
-  }
-
-  for (const customer of customers) {
-    const key = customer.createdAt.slice(0, 10);
-    const rowIndex = rowIndexByKey.get(key);
-    if (rowIndex === undefined) {
-      continue;
-    }
-
-    rows[rowIndex].newCustomers += 1;
-  }
-
-  for (const [key, buyers] of buyersByDay.entries()) {
-    const rowIndex = rowIndexByKey.get(key);
-    if (rowIndex === undefined) {
-      continue;
-    }
-    rows[rowIndex].buyers = buyers.size;
-  }
-
-  for (const row of rows) {
-    row.cashNet = row.cashIn - row.cashOut;
-  }
-
-  return rows;
-}
+// ---------------------------------------------------------------------------
+// Skeleton
+// ---------------------------------------------------------------------------
 
 function DashboardSkeleton() {
   return (
@@ -540,6 +340,130 @@ function DashboardSkeleton() {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Summary card builders
+// ---------------------------------------------------------------------------
+
+function buildSalesCards(
+  current: DashboardSummaryMetrics,
+  previous: DashboardSummaryMetrics,
+): StatCardData[] {
+  return [
+    {
+      title: "Tổng doanh thu",
+      value: formatCurrency(current.revenue),
+      delta: formatPercentDelta(current.revenue, previous.revenue),
+      icon: CircleDollarSign,
+    },
+    {
+      title: "Sản phẩm đã bán",
+      value: formatInteger(current.unitsSold),
+      delta: formatCountDelta(current.unitsSold, previous.unitsSold),
+      icon: Package2,
+    },
+    {
+      title: "Tổng đơn",
+      value: formatInteger(current.orderCount),
+      delta: formatCountDelta(current.orderCount, previous.orderCount),
+      icon: ReceiptText,
+    },
+    {
+      title: "Đang xử lý",
+      value: formatInteger(current.processingOrders),
+      delta: "— Theo dõi đơn chưa hoàn tất",
+      icon: Truck,
+    },
+    {
+      title: "Khách mới",
+      value: formatInteger(current.newCustomers),
+      delta: formatCountDelta(current.newCustomers, previous.newCustomers),
+      icon: UserRoundPlus,
+    },
+  ];
+}
+
+function buildCashflowCards(
+  current: DashboardSummaryMetrics,
+  previous: DashboardSummaryMetrics,
+  cashflowCurrent: { income: number; expense: number; net: number },
+  cashflowPrevious: { income: number; expense: number; net: number },
+): StatCardData[] {
+  return [
+    {
+      title: "Tiền vào",
+      value: formatCurrency(current.paidRevenue),
+      delta: formatPercentDelta(current.paidRevenue, previous.paidRevenue),
+      icon: CircleDollarSign,
+    },
+    {
+      title: "Tổng chi",
+      value: formatCurrency(cashflowCurrent.expense),
+      delta: formatPercentDelta(cashflowCurrent.expense, cashflowPrevious.expense),
+      icon: Package2,
+    },
+    {
+      title: "Dòng tiền thuần",
+      value: formatCurrency(cashflowCurrent.net),
+      delta: formatPercentDelta(cashflowCurrent.net, cashflowPrevious.net),
+      icon: ReceiptText,
+    },
+    {
+      title: "Đang xử lý",
+      value: formatInteger(current.pendingPaymentCount),
+      delta: formatCountDelta(current.pendingPaymentCount, previous.pendingPaymentCount),
+      icon: Truck,
+    },
+    {
+      title: "Hoàn / huỷ",
+      value: formatCurrency(current.refundAmount),
+      delta: formatPercentDelta(current.refundAmount, previous.refundAmount),
+      icon: UserRoundPlus,
+    },
+  ];
+}
+
+function buildCustomerCards(
+  current: DashboardSummaryMetrics,
+  previous: DashboardSummaryMetrics,
+): StatCardData[] {
+  return [
+    {
+      title: "Khách mới",
+      value: formatInteger(current.newCustomers),
+      delta: formatCountDelta(current.newCustomers, previous.newCustomers),
+      icon: UserRoundPlus,
+    },
+    {
+      title: "Khách hoạt động",
+      value: formatInteger(current.activeCustomers),
+      delta: formatCountDelta(current.activeCustomers, previous.activeCustomers),
+      icon: CircleDollarSign,
+    },
+    {
+      title: "Khách quay lại",
+      value: formatInteger(current.repeatCustomers),
+      delta: formatCountDelta(current.repeatCustomers, previous.repeatCustomers),
+      icon: ReceiptText,
+    },
+    {
+      title: "Chi tiêu TB",
+      value: formatCurrency(current.averageCustomerSpend),
+      delta: formatPercentDelta(current.averageCustomerSpend, previous.averageCustomerSpend),
+      icon: Package2,
+    },
+    {
+      title: "Tổng đơn",
+      value: formatInteger(current.orderCount),
+      delta: formatCountDelta(current.orderCount, previous.orderCount),
+      icon: Truck,
+    },
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// Main page
+// ---------------------------------------------------------------------------
+
 export default function DashboardPage() {
   const { context, isPending } = useApiContext();
   const { can, isPending: accessPending } = useWorkspaceAccess();
@@ -558,78 +482,55 @@ export default function DashboardPage() {
     setChartMetric(CHART_OPTIONS[focus][0].key);
   }, [focus]);
 
-  const ordersQuery = useQuery({
-    queryKey: ["dashboard-orders", context?.organizationId],
-    queryFn: async () => {
-      if (!context) {
-        throw new Error("Missing workspace context");
-      }
-      return fetchAllOrders(context);
-    },
+  const fromIso = windowRange.displayStart.toISOString();
+  const toIso = windowRange.activeEnd.toISOString();
+  const displayEndIso = windowRange.displayEnd.toISOString();
+  const previousFromIso = windowRange.previousStart.toISOString();
+  const previousToIso = windowRange.previousEnd.toISOString();
+
+  const summaryQuery = useQuery({
+    queryKey: ["dashboard-summary", context?.organizationId, fromIso, toIso, previousFromIso, previousToIso],
+    queryFn: () =>
+      getDashboardSummary(context!, {
+        from: fromIso,
+        to: toIso,
+        previousFrom: previousFromIso,
+        previousTo: previousToIso,
+      }),
     enabled: Boolean(context && canViewDashboard),
   });
 
-  const customersQuery = useQuery({
-    queryKey: ["dashboard-customers", context?.organizationId],
-    queryFn: async () => {
-      if (!context) {
-        throw new Error("Missing workspace context");
-      }
-      return fetchAllCustomers(context);
-    },
+  const chartQuery = useQuery({
+    queryKey: ["dashboard-chart", context?.organizationId, fromIso, displayEndIso],
+    queryFn: () =>
+      getDashboardChart(context!, {
+        from: fromIso,
+        to: displayEndIso,
+      }),
     enabled: Boolean(context && canViewDashboard),
   });
 
-  const productsQuery = useQuery({
-    queryKey: ["dashboard-products", context?.organizationId],
-    queryFn: async () => {
-      if (!context) {
-        throw new Error("Missing workspace context");
-      }
-      return listProducts(context);
-    },
+  const topCustomersQuery = useQuery({
+    queryKey: ["dashboard-top-customers", context?.organizationId, fromIso, toIso],
+    queryFn: () =>
+      getDashboardTopCustomers(context!, { from: fromIso, to: toIso }),
     enabled: Boolean(context && canViewDashboard),
   });
 
-  const currentCashflowQuery = useQuery({
-    queryKey: [
-      "dashboard-cashflow",
-      context?.organizationId,
-      period,
-      windowRange.displayStart.toISOString(),
-      windowRange.activeEnd.toISOString(),
-    ],
-    queryFn: async () => {
-      if (!context) {
-        throw new Error("Missing workspace context");
-      }
-      return getCashflowSummaryWithRange(context, {
-        from: windowRange.displayStart.toISOString(),
-        to: windowRange.activeEnd.toISOString(),
-      });
-    },
+  const topProductsQuery = useQuery({
+    queryKey: ["dashboard-top-products", context?.organizationId, fromIso, toIso],
+    queryFn: () =>
+      getDashboardTopProducts(context!, { from: fromIso, to: toIso }),
     enabled: Boolean(context && canViewDashboard),
   });
 
-  const previousCashflowQuery = useQuery({
-    queryKey: [
-      "dashboard-cashflow-previous",
-      context?.organizationId,
-      period,
-      windowRange.previousStart.toISOString(),
-      windowRange.previousEnd.toISOString(),
-    ],
-    queryFn: async () => {
-      if (!context) {
-        throw new Error("Missing workspace context");
-      }
-      return getCashflowSummaryWithRange(context, {
-        from: windowRange.previousStart.toISOString(),
-        to: windowRange.previousEnd.toISOString(),
-      });
-    },
-    enabled: Boolean(context && canViewDashboard),
-  });
+  const chartRows = useMemo(() => {
+    if (!chartQuery.data) return [];
+    return chartQuery.data.map((row: DashboardChartRow) => ({
+      ...row,
+      label: formatShortDate(new Date(row.date + "T00:00:00")),
+    }));
+  }, [chartQuery.data]);
 
   if (isPending || accessPending) {
     return <DashboardSkeleton />;
@@ -639,8 +540,8 @@ export default function DashboardPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Missing workspace context"
-        message="Select an organization before reviewing dashboard metrics."
+        title="Thiếu ngữ cảnh không gian làm việc"
+        message="Vui lòng chọn tổ chức trước khi xem tổng quan."
         className="mt-4"
       />
     );
@@ -650,252 +551,62 @@ export default function DashboardPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Khong co quyen xem dashboard"
-        message="Dashboard can quyen xem don hang, khach hang, san pham va cashflow de tong hop du lieu."
+        title="Không có quyền xem tổng quan"
+        message="Tổng quan cần quyền xem đơn hàng, khách hàng, sản phẩm và dòng tiền để tổng hợp dữ liệu."
         className="mt-4"
       />
     );
   }
 
   if (
-    ordersQuery.isLoading ||
-    customersQuery.isLoading ||
-    productsQuery.isLoading ||
-    currentCashflowQuery.isLoading ||
-    previousCashflowQuery.isLoading
+    summaryQuery.isLoading ||
+    chartQuery.isLoading ||
+    topCustomersQuery.isLoading ||
+    topProductsQuery.isLoading
   ) {
     return <DashboardSkeleton />;
   }
 
   const hasError =
-    ordersQuery.isError ||
-    customersQuery.isError ||
-    productsQuery.isError ||
-    currentCashflowQuery.isError ||
-    previousCashflowQuery.isError;
+    summaryQuery.isError ||
+    chartQuery.isError ||
+    topCustomersQuery.isError ||
+    topProductsQuery.isError;
 
-  const allOrders = ordersQuery.data ?? [];
-  const allCustomers = customersQuery.data ?? [];
-  const allProducts = productsQuery.data ?? [];
-
-  const currentOrders = allOrders.filter((order) =>
-    isWithinRange(order.createdAt, windowRange.displayStart, windowRange.activeEnd),
-  );
-  const previousOrders = allOrders.filter((order) =>
-    isWithinRange(order.createdAt, windowRange.previousStart, windowRange.previousEnd),
-  );
-
-  const successfulCurrentOrders = currentOrders.filter(isSuccessfulOrder);
-  const successfulPreviousOrders = previousOrders.filter(isSuccessfulOrder);
-  const refundedCurrentOrders = currentOrders.filter(isRefundedOrder);
-  const refundedPreviousOrders = previousOrders.filter(isRefundedOrder);
-
-  const currentCustomers = allCustomers.filter((customer) =>
-    isWithinRange(customer.createdAt, windowRange.displayStart, windowRange.activeEnd),
-  );
-  const previousCustomers = allCustomers.filter((customer) =>
-    isWithinRange(customer.createdAt, windowRange.previousStart, windowRange.previousEnd),
-  );
-
-  const currentRevenue = successfulCurrentOrders.reduce((sum, order) => sum + order.total, 0);
-  const previousRevenue = successfulPreviousOrders.reduce((sum, order) => sum + order.total, 0);
-
-  const currentUnitsSold = successfulCurrentOrders.reduce(
-    (sum, order) => sum + order.items.reduce((itemSum, item) => itemSum + item.quantity, 0),
-    0,
-  );
-  const previousUnitsSold = successfulPreviousOrders.reduce(
-    (sum, order) => sum + order.items.reduce((itemSum, item) => itemSum + item.quantity, 0),
-    0,
-  );
-
-  const currentOrderCount = currentOrders.length;
-  const previousOrderCount = previousOrders.length;
-
-  const currentProcessingCount = currentOrders.filter(
-    (order) =>
-      order.status !== "completed" &&
-      order.status !== "cancelled" &&
-      order.shippingStatus !== "completed",
-  ).length;
-
-  const currentNewCustomers = currentCustomers.length;
-  const previousNewCustomers = previousCustomers.length;
-
-  const currentPaidRevenue = successfulCurrentOrders
-    .filter((order) => order.paymentStatus === "paid")
-    .reduce((sum, order) => sum + order.total, 0);
-  const previousPaidRevenue = successfulPreviousOrders
-    .filter((order) => order.paymentStatus === "paid")
-    .reduce((sum, order) => sum + order.total, 0);
-
-  const currentRefundAmount = refundedCurrentOrders.reduce((sum, order) => sum + order.total, 0);
-  const previousRefundAmount = refundedPreviousOrders.reduce((sum, order) => sum + order.total, 0);
-
-  const currentPendingPaymentCount = currentOrders.filter(
-    (order) => order.paymentStatus === "pending",
-  ).length;
-  const previousPendingPaymentCount = previousOrders.filter(
-    (order) => order.paymentStatus === "pending",
-  ).length;
-
-  const currentCustomerKeys = new Set(successfulCurrentOrders.map(getCustomerKey));
-  const previousCustomerKeys = new Set(successfulPreviousOrders.map(getCustomerKey));
-  const currentActiveCustomers = currentCustomerKeys.size;
-  const previousActiveCustomers = previousCustomerKeys.size;
-
-  const currentCustomerOrderCounts = new Map<string, number>();
-  for (const order of successfulCurrentOrders) {
-    const key = getCustomerKey(order);
-    currentCustomerOrderCounts.set(key, (currentCustomerOrderCounts.get(key) ?? 0) + 1);
-  }
-  const previousCustomerOrderCounts = new Map<string, number>();
-  for (const order of successfulPreviousOrders) {
-    const key = getCustomerKey(order);
-    previousCustomerOrderCounts.set(key, (previousCustomerOrderCounts.get(key) ?? 0) + 1);
-  }
-
-  const currentRepeatCustomers = [...currentCustomerOrderCounts.values()].filter(
-    (count) => count >= 2,
-  ).length;
-  const previousRepeatCustomers = [...previousCustomerOrderCounts.values()].filter(
-    (count) => count >= 2,
-  ).length;
-
-  const currentAverageCustomerSpend = currentActiveCustomers
-    ? currentRevenue / currentActiveCustomers
-    : 0;
-  const previousAverageCustomerSpend = previousActiveCustomers
-    ? previousRevenue / previousActiveCustomers
-    : 0;
-
-  const currentCashSummary = currentCashflowQuery.data ?? {
-    income: 0,
-    expense: 0,
-    net: 0,
+  const emptyMetrics: DashboardSummaryMetrics = {
+    revenue: 0,
+    orderCount: 0,
+    unitsSold: 0,
+    newCustomers: 0,
+    processingOrders: 0,
+    paidRevenue: 0,
+    refundAmount: 0,
+    pendingPaymentCount: 0,
+    activeCustomers: 0,
+    repeatCustomers: 0,
+    averageCustomerSpend: 0,
   };
-  const previousCashSummary = previousCashflowQuery.data ?? {
-    income: 0,
-    expense: 0,
-    net: 0,
-  };
+  const emptyCashflow = { income: 0, expense: 0, net: 0 };
 
-  const topSpenders = buildTopCustomersByRevenue(successfulCurrentOrders);
-  const topProducts = buildTopProductsByQuantity(successfulCurrentOrders);
-  const chartRows = buildChartRows(
-    windowRange.displayStart,
-    windowRange.displayEnd,
-    successfulCurrentOrders,
-    refundedCurrentOrders,
-    allCustomers,
-    allProducts,
-  );
+  const current = summaryQuery.data?.current ?? emptyMetrics;
+  const previous = summaryQuery.data?.previous ?? emptyMetrics;
+  const cashflowCurrent = summaryQuery.data?.cashflow.current ?? emptyCashflow;
+  const cashflowPrevious = summaryQuery.data?.cashflow.previous ?? emptyCashflow;
+
+  const topSpenders: DashboardTopCustomer[] = topCustomersQuery.data ?? [];
+  const topProducts: DashboardTopProduct[] = topProductsQuery.data ?? [];
 
   const chartOptions = CHART_OPTIONS[focus];
   const activeChartOption = chartOptions.find((option) => option.key === chartMetric) ?? chartOptions[0];
-  const isChartEmpty = chartRows.every((row) => row[activeChartOption.key] === 0);
+  const isChartEmpty = chartRows.every((row: Record<string, number | string>) => row[activeChartOption.key] === 0);
 
-  let summaryCards: StatCardData[] = [];
-
+  let summaryCards: StatCardData[];
   if (focus === "sales") {
-    summaryCards = [
-      {
-        title: "Tổng doanh thu",
-        value: formatCurrency(currentRevenue),
-        delta: formatPercentDelta(currentRevenue, previousRevenue),
-        icon: CircleDollarSign,
-      },
-      {
-        title: "Sản phẩm đã bán",
-        value: formatInteger(currentUnitsSold),
-        delta: formatCountDelta(currentUnitsSold, previousUnitsSold),
-        icon: Package2,
-      },
-      {
-        title: "Tổng đơn",
-        value: formatInteger(currentOrderCount),
-        delta: formatCountDelta(currentOrderCount, previousOrderCount),
-        icon: ReceiptText,
-      },
-      {
-        title: "Đang xử lý",
-        value: formatInteger(currentProcessingCount),
-        delta: "— Theo dõi đơn chưa hoàn tất",
-        icon: Truck,
-      },
-      {
-        title: "Khách mới",
-        value: formatInteger(currentNewCustomers),
-        delta: formatCountDelta(currentNewCustomers, previousNewCustomers),
-        icon: UserRoundPlus,
-      },
-    ];
+    summaryCards = buildSalesCards(current, previous);
   } else if (focus === "cashflow") {
-    summaryCards = [
-      {
-        title: "Tiền vào",
-        value: formatCurrency(currentPaidRevenue),
-        delta: formatPercentDelta(currentPaidRevenue, previousPaidRevenue),
-        icon: CircleDollarSign,
-      },
-      {
-        title: "Tổng chi",
-        value: formatCurrency(currentCashSummary.expense),
-        delta: formatPercentDelta(currentCashSummary.expense, previousCashSummary.expense),
-        icon: Package2,
-      },
-      {
-        title: "Dòng tiền thuần",
-        value: formatCurrency(currentCashSummary.net),
-        delta: formatPercentDelta(currentCashSummary.net, previousCashSummary.net),
-        icon: ReceiptText,
-      },
-      {
-        title: "Đang xử lý",
-        value: formatInteger(currentPendingPaymentCount),
-        delta: formatCountDelta(currentPendingPaymentCount, previousPendingPaymentCount),
-        icon: Truck,
-      },
-      {
-        title: "Hoàn / huỷ",
-        value: formatCurrency(currentRefundAmount),
-        delta: formatPercentDelta(currentRefundAmount, previousRefundAmount),
-        icon: UserRoundPlus,
-      },
-    ];
+    summaryCards = buildCashflowCards(current, previous, cashflowCurrent, cashflowPrevious);
   } else {
-    summaryCards = [
-      {
-        title: "Khách mới",
-        value: formatInteger(currentNewCustomers),
-        delta: formatCountDelta(currentNewCustomers, previousNewCustomers),
-        icon: UserRoundPlus,
-      },
-      {
-        title: "Khách hoạt động",
-        value: formatInteger(currentActiveCustomers),
-        delta: formatCountDelta(currentActiveCustomers, previousActiveCustomers),
-        icon: CircleDollarSign,
-      },
-      {
-        title: "Khách quay lại",
-        value: formatInteger(currentRepeatCustomers),
-        delta: formatCountDelta(currentRepeatCustomers, previousRepeatCustomers),
-        icon: ReceiptText,
-      },
-      {
-        title: "Chi tiêu TB",
-        value: formatCurrency(currentAverageCustomerSpend),
-        delta: formatPercentDelta(currentAverageCustomerSpend, previousAverageCustomerSpend),
-        icon: Package2,
-      },
-      {
-        title: "Tổng đơn",
-        value: formatInteger(currentOrderCount),
-        delta: formatCountDelta(currentOrderCount, previousOrderCount),
-        icon: Truck,
-      },
-    ];
+    summaryCards = buildCustomerCards(current, previous);
   }
 
   return (
@@ -1124,15 +835,16 @@ export default function DashboardPage() {
 
       <div className="flex items-center gap-2">
         <Badge variant="outline" className="rounded-full px-3 py-1">
-          {activeOrganization?.name ?? "Current workspace"}
-        </Badge>
-        <Badge variant="secondary" className="rounded-full px-3 py-1">
-          Dashboard rebuilt in Ritel-style layout
+          {activeOrganization?.name ?? "Tổ chức hiện tại"}
         </Badge>
       </div>
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Sub-components
+// ---------------------------------------------------------------------------
 
 function SummaryCard({
   title,

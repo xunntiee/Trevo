@@ -31,11 +31,11 @@ export default function OnboardingPage() {
       });
 
       if (error) {
-        toast.error(error.message || "Failed to create setup your workspace");
+        toast.error(error.message || "Không thể tạo không gian làm việc");
       } else if (data) {
         // Automatically set as active organization
         await authClient.organization.setActive({ organizationId: data.id });
-        toast.success("Workspace created successfully!");
+        toast.success("Tạo không gian làm việc thành công!");
         window.location.href = "/";
       }
     } catch (err) {
@@ -62,26 +62,26 @@ export default function OnboardingPage() {
       <div className="w-full max-w-md">
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">Create a Workspace</CardTitle>
+            <CardTitle className="text-2xl">Tạo không gian làm việc</CardTitle>
             <CardDescription>
-              Let's set up a new workspace (Organization). You can add team
-              members later.
+              Thiết lập không gian làm việc (tổ chức) mới. Bạn có thể thêm
+              thành viên sau.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleCreateOrg} className="space-y-6">
               <div className="space-y-2">
-                <Label htmlFor="orgName">Workspace Name</Label>
+                <Label htmlFor="orgName">Tên không gian làm việc</Label>
                 <Input
                   id="orgName"
-                  placeholder="e.g. Acme Corporation"
+                  placeholder="VD: Công ty ABC"
                   value={orgName}
                   onChange={(e) => setOrgName(e.target.value)}
                   required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="orgSlug">Workspace URL Slug</Label>
+                <Label htmlFor="orgSlug">Đường dẫn URL</Label>
                 <Input
                   id="orgSlug"
                   placeholder="acme-corp"
@@ -94,7 +94,7 @@ export default function OnboardingPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="orgLogo">Workspace Logo URL (Optional)</Label>
+                <Label htmlFor="orgLogo">URL logo (không bắt buộc)</Label>
                 <Input
                   id="orgLogo"
                   placeholder="https://example.com/logo.png"
@@ -103,7 +103,7 @@ export default function OnboardingPage() {
                 />
               </div>
               <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Creating workspace..." : "Create Workspace"}
+                {loading ? "Đang tạo..." : "Tạo không gian làm việc"}
               </Button>
             </form>
           </CardContent>

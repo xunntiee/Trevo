@@ -30,11 +30,11 @@ export default function ProductsPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Missing workspace context"
+        title="Thiếu ngữ cảnh không gian làm việc"
         message={
           <div className="flex items-center gap-2">
             <AlertCircle className="size-4" />
-            Select an organization before managing products.
+            Vui lòng chọn tổ chức trước khi quản lý sản phẩm.
           </div>
         }
       />
@@ -45,8 +45,8 @@ export default function ProductsPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Khong co quyen xem catalog"
-        message="Trang nay can quyen xem danh muc va san pham."
+        title="Không có quyền xem danh mục"
+        message="Trang này cần quyền xem danh mục và sản phẩm."
       />
     );
   }
@@ -54,9 +54,9 @@ export default function ProductsPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Product and inventory"
-        title="Catalog management"
-        description="Maintain categories, pricing, availability, and stock-facing product details from one structured workspace."
+        eyebrow="Sản phẩm và kho hàng"
+        title="Quản lý danh mục"
+        description="Quản lý danh mục, giá cả, tình trạng và thông tin sản phẩm trong một không gian làm việc có cấu trúc."
       />
 
       <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
@@ -143,8 +143,8 @@ export default function ProductsPage() {
           }}
           entityLabel="product"
           entityName={logic.deletingProduct?.name ?? ""}
-          description="Deleting a product hides it from the active catalog. Trevo keeps the action explicit to reduce accidental destructive changes."
-          confirmActionLabel="Delete product"
+          description="Xóa sản phẩm sẽ ẩn khỏi danh mục. Trevo yêu cầu xác nhận rõ ràng để tránh xóa nhầm."
+          confirmActionLabel="Xóa sản phẩm"
           isPending={logic.isDeletingProduct}
           onConfirm={logic.confirmDeleteProduct}
         />

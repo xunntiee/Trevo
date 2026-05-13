@@ -42,6 +42,7 @@ export const createExternalOrderBodySchema = z.object({
         unitPrice: z.number().min(0).optional(),
       })
     )
-    .min(1),
+    .min(1)
+    .max(100),
 });
 

@@ -51,7 +51,7 @@ type ApiKeysManagerProps = {
 
 export function ApiKeysManager({
   title = "API keys",
-  description = "Manage third-party access for the external demo flow. Keys are shown once and can be revoked safely.",
+  description = "Quản lý khóa truy cập cho luồng tích hợp bên ngoài. Khóa chỉ hiển thị một lần và có thể thu hồi an toàn.",
 }: ApiKeysManagerProps) {
   const queryClient = useQueryClient();
   const { context, isPending } = useApiContext();
@@ -99,7 +99,7 @@ export function ApiKeysManager({
       });
     },
     onSuccess: async (data) => {
-      toast.success("API key created");
+      toast.success("Đã tạo API key");
       setRawKey(data.rawKey);
       setIsDialogOpen(false);
       setName("");
@@ -121,7 +121,7 @@ export function ApiKeysManager({
       return revokeApiKey(context, id);
     },
     onSuccess: async () => {
-      toast.success("API key revoked");
+      toast.success("Đã thu hồi API key");
       await queryClient.invalidateQueries({ queryKey: ["api-keys", context?.organizationId] });
     },
     onError: (error) => {
@@ -152,7 +152,7 @@ export function ApiKeysManager({
       return;
     }
     await navigator.clipboard.writeText(rawKey);
-    toast.success("API key copied");
+    toast.success("Đã sao chép API key");
   };
 
   if (isPending || accessPending || keysQuery.isLoading) {
@@ -163,7 +163,7 @@ export function ApiKeysManager({
     return (
       <div className="rounded-xl border border-border bg-card p-6">
         <p className="text-sm text-destructive">
-          Missing workspace context. Please select an organization first.
+          Thiếu ngữ cảnh không gian làm việc. Vui lòng chọn tổ chức trước.
         </p>
       </div>
     );
@@ -173,7 +173,7 @@ export function ApiKeysManager({
     return (
       <Card>
         <CardContent className="p-6 text-sm text-muted-foreground">
-          Role hien tai chua duoc cap quyen xem API keys.
+          Vai trò hiện tại chưa được cấp quyền xem API keys.
         </CardContent>
       </Card>
     );
@@ -189,7 +189,7 @@ export function ApiKeysManager({
           </div>
           <Button onClick={() => setIsDialogOpen(true)} disabled={!canCreateApiKeys}>
             <KeyRound className="mr-1 size-4" />
-            Create key
+            Tạo khóa
           </Button>
         </CardHeader>
         <CardContent>
@@ -200,24 +200,24 @@ export function ApiKeysManager({
           ) : (keysQuery.data ?? []).length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border/70 bg-muted/20 p-8 text-center">
               <ShieldAlert className="mx-auto size-9 text-muted-foreground" />
-              <h3 className="mt-3 text-base font-medium">No API keys yet</h3>
+              <h3 className="mt-3 text-base font-medium">Chưa có API key</h3>
               <p className="mt-2 text-sm text-muted-foreground">
-                Create one key so the external API flow can be demonstrated with a real integration credential.
+                Tạo khóa để luồng API bên ngoài có thể hoạt động với thông tin xác thực thực tế.
               </p>
               <Button className="mt-4" onClick={() => setIsDialogOpen(true)} disabled={!canCreateApiKeys}>
                 <KeyRound className="mr-2 size-4" />
-                Create API key
+                Tạo API key
               </Button>
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Prefix</TableHead>
-                  <TableHead>Last used</TableHead>
-                  <TableHead>Security</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead>Tên</TableHead>
+                  <TableHead>Tiền tố</TableHead>
+                  <TableHead>Lần dùng cuối</TableHead>
+                  <TableHead>Bảo mật</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -231,12 +231,12 @@ export function ApiKeysManager({
                     <TableCell className="text-sm text-muted-foreground">
                       {item.allowedIps || item.allowedOrigins
                         ? [
-                            item.allowedIps ? `IPs: ${item.allowedIps}` : null,
-                            item.allowedOrigins ? `Origins: ${item.allowedOrigins}` : null,
+                            item.allowedIps ? `IP: ${item.allowedIps}` : null,
+                            item.allowedOrigins ? `Origin: ${item.allowedOrigins}` : null,
                           ]
                             .filter(Boolean)
                             .join(" | ")
-                        : "No IP/origin restrictions"}
+                        : "Không giới hạn IP/origin"}
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
@@ -268,24 +268,24 @@ export function ApiKeysManager({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create API key</DialogTitle>
+            <DialogTitle>Tạo API key</DialogTitle>
             <DialogDescription>
-              Raw key is shown once after creation. Restrict by IP and origin if you want a more realistic integration demo.
+              Khóa sẽ chỉ hiển thị một lần sau khi tạo. Giới hạn theo IP và origin nếu cần demo tích hợp thực tế hơn.
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-3" onSubmit={onSubmit}>
             <div className="space-y-2">
-              <Label htmlFor="api-key-name">Name</Label>
+              <Label htmlFor="api-key-name">Tên</Label>
               <Input
                 id="api-key-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Partner integration key"
+                placeholder="Khóa tích hợp đối tác"
               />
               {fieldErrors.name ? <p className="text-xs text-destructive">{fieldErrors.name}</p> : null}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="api-key-ips">Allowed IPs (comma separated)</Label>
+              <Label htmlFor="api-key-ips">IP cho phép (phân cách bằng dấu phẩy)</Label>
               <Input
                 id="api-key-ips"
                 value={allowedIps}
@@ -295,7 +295,7 @@ export function ApiKeysManager({
               {fieldErrors.allowedIps ? <p className="text-xs text-destructive">{fieldErrors.allowedIps}</p> : null}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="api-key-origins">Allowed origins (comma separated)</Label>
+              <Label htmlFor="api-key-origins">Origin cho phép (phân cách bằng dấu phẩy)</Label>
               <Input
                 id="api-key-origins"
                 value={allowedOrigins}
@@ -309,10 +309,10 @@ export function ApiKeysManager({
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                Cancel
+                Huỷ
               </Button>
               <Button type="submit" disabled={createMutation.isPending || !canCreateApiKeys}>
-                {createMutation.isPending ? "Creating..." : "Create"}
+                {createMutation.isPending ? "Đang tạo..." : "Tạo"}
               </Button>
             </DialogFooter>
           </form>
@@ -322,8 +322,8 @@ export function ApiKeysManager({
       <Dialog open={Boolean(rawKey)} onOpenChange={(open) => !open && setRawKey(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>New API key</DialogTitle>
-            <DialogDescription>Copy this key now. It will not be shown again.</DialogDescription>
+            <DialogTitle>API key mới</DialogTitle>
+            <DialogDescription>Sao chép khóa ngay bây giờ. Khóa sẽ không hiển thị lại.</DialogDescription>
           </DialogHeader>
           <div className="rounded-md border border-border bg-muted/40 p-3 text-sm font-mono break-all">
             {rawKey}
@@ -331,9 +331,9 @@ export function ApiKeysManager({
           <DialogFooter>
             <Button variant="outline" onClick={copyRawKey}>
               <Copy className="mr-1 size-4" />
-              Copy
+              Sao chép
             </Button>
-            <Button onClick={() => setRawKey(null)}>Done</Button>
+            <Button onClick={() => setRawKey(null)}>Xong</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

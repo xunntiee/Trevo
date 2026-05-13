@@ -163,7 +163,7 @@ export default function CustomersPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Customer created");
+      toast.success("Đã tạo khách hàng");
       setIsDialogOpen(false);
       setFieldErrors({});
       await queryClient.invalidateQueries({ queryKey: ["customers", context?.organizationId] });
@@ -201,7 +201,7 @@ export default function CustomersPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Customer updated");
+      toast.success("Đã cập nhật khách hàng");
       setIsDialogOpen(false);
       setFieldErrors({});
       await queryClient.invalidateQueries({ queryKey: ["customers", context?.organizationId] });
@@ -219,7 +219,7 @@ export default function CustomersPage() {
       return deleteCustomer(context, customerId);
     },
     onSuccess: async () => {
-      toast.success("Customer deleted");
+      toast.success("Đã xóa khách hàng");
       setDeletingCustomer(null);
       await queryClient.invalidateQueries({ queryKey: ["customers", context?.organizationId] });
     },
@@ -343,8 +343,8 @@ export default function CustomersPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Missing workspace context"
-        message="Select an organization before managing customer data."
+        title="Thiếu ngữ cảnh không gian làm việc"
+        message="Vui lòng chọn tổ chức trước khi quản lý khách hàng."
         className="mt-4"
       />
     );
@@ -354,8 +354,8 @@ export default function CustomersPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Khong co quyen xem khach hang"
-        message="Role hien tai chua duoc cap quyen xem customer module."
+        title="Không có quyền xem khách hàng"
+        message="Vai trò hiện tại chưa được cấp quyền xem khách hàng."
         className="mt-4"
       />
     );
@@ -364,13 +364,13 @@ export default function CustomersPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Business"
-        title="Customer relationships"
-        description="Keep contact data clean so order ownership, delivery information, and CRM history remain reliable during live demos."
+        eyebrow="Kinh doanh"
+        title="Quản lý khách hàng"
+        description="Quản lý thông tin liên hệ để lịch sử đơn hàng, thông tin giao hàng và dữ liệu khách hàng luôn chính xác."
         actions={
           <Button onClick={openCreateDialog} disabled={!canCreateCustomers}>
             <Plus className="mr-2 size-4" />
-            Add customer
+            Thêm khách hàng
           </Button>
         }
       />
@@ -378,21 +378,21 @@ export default function CustomersPage() {
       <div className="grid gap-4 md:grid-cols-3">
         <MetricCard
           icon={UsersRound}
-          label="Total customers"
+          label="Tổng khách hàng"
           value={String(pagination?.total ?? customers.length)}
-          hint="Contacts available for sales and delivery flows"
+          hint="Danh bạ khả dụng cho bán hàng và giao hàng"
         />
         <MetricCard
           icon={Phone}
-          label="With phone"
+          label="Có SĐT"
           value={String(customersWithPhone)}
-          hint="Ready for delivery coordination"
+          hint="Sẵn sàng phối hợp giao hàng"
         />
         <MetricCard
           icon={Mail}
-          label="With email"
+          label="Có email"
           value={String(customersWithEmail)}
-          hint="Can receive richer follow-up and invoicing"
+          hint="Có thể nhận hóa đơn và chăm sóc sau bán"
         />
       </div>
 
@@ -404,12 +404,9 @@ export default function CustomersPage() {
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by name, phone, email, or address"
+                placeholder="Tìm theo tên, SĐT, email hoặc địa chỉ"
                 className="pl-9"
               />
-            </div>
-            <div className="rounded-2xl border border-border/70 bg-muted/15 px-4 py-3 text-sm text-muted-foreground">
-              Refine the list first, then jump into customer detail for order history.
             </div>
           </div>
         </CardContent>
@@ -417,7 +414,7 @@ export default function CustomersPage() {
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Customer list</CardTitle>
+          <CardTitle className="text-base">Danh sách khách hàng</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {customersQuery.isError ? (
@@ -425,21 +422,21 @@ export default function CustomersPage() {
           ) : customers.length === 0 ? (
             <EmptyState
               icon={ContactRound}
-              title={deferredSearch ? "No matching customers" : "No customers yet"}
+              title={deferredSearch ? "Không tìm thấy khách hàng" : "Chưa có khách hàng"}
               description={
                 deferredSearch
-                  ? "Try widening the search term or clear it to bring the full customer list back."
-                  : "Create the first customer so POS orders, assignments, and recent order views feel complete."
+                  ? "Thử mở rộng từ khóa tìm kiếm hoặc xóa bộ lọc để hiển thị toàn bộ danh sách."
+                  : "Tạo khách hàng đầu tiên để đơn hàng POS, phân công và lịch sử đơn hàng được đầy đủ."
               }
               action={
                 deferredSearch ? (
                   <Button variant="outline" onClick={() => setSearch("")}>
-                    Clear search
+                    Xóa tìm kiếm
                   </Button>
                 ) : (
                   <Button onClick={openCreateDialog} disabled={!canCreateCustomers}>
                     <Plus className="mr-2 size-4" />
-                    Create customer
+                    Tạo khách hàng
                   </Button>
                 )
               }
@@ -450,11 +447,11 @@ export default function CustomersPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Customer</TableHead>
-                      <TableHead>Phone</TableHead>
+                      <TableHead>Khách hàng</TableHead>
+                      <TableHead>SĐT</TableHead>
                       <TableHead>Email</TableHead>
-                      <TableHead>Address</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead>Địa chỉ</TableHead>
+                      <TableHead className="text-right">Thao tác</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -465,7 +462,7 @@ export default function CustomersPage() {
                             <p className="font-medium">{customer.name}</p>
                             <p className="text-sm text-muted-foreground">
                               {customer.customerCode ? `${customer.customerCode} • ` : ""}
-                              {customer.companyName || customer.notes || "No internal note"}
+                              {customer.companyName || customer.notes || "Không có ghi chú"}
                             </p>
                           </div>
                         </TableCell>
@@ -479,7 +476,7 @@ export default function CustomersPage() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              title="Customer detail"
+                              title="Chi tiết khách hàng"
                               onClick={() => navigate(`/customers/${customer.id}`)}
                             >
                               <Eye className="size-4" />
@@ -487,7 +484,7 @@ export default function CustomersPage() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              title="Edit customer"
+                              title="Sửa khách hàng"
                               onClick={() => openEditDialog(customer)}
                               disabled={!canEditCustomers}
                             >
@@ -497,7 +494,7 @@ export default function CustomersPage() {
                               variant="ghost"
                               size="icon"
                               className="text-destructive hover:text-destructive"
-                              title="Delete customer"
+                              title="Xóa khách hàng"
                               onClick={() => setDeletingCustomer(customer)}
                               disabled={!canDeleteCustomers}
                             >
@@ -513,12 +510,12 @@ export default function CustomersPage() {
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-muted-foreground">
-                  Showing {customers.length} of {pagination?.total ?? customers.length} customers
+                  Hiển thị {customers.length} / {pagination?.total ?? customers.length} khách hàng
                 </p>
 
                 <div className="flex items-center gap-2">
                   <Label htmlFor="customer-limit" className="text-xs text-muted-foreground">
-                    Rows
+                    Hàng
                   </Label>
                   <Select
                     value={String(limit)}
@@ -544,10 +541,10 @@ export default function CustomersPage() {
                     disabled={page <= 1}
                     onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
                   >
-                    Previous
+                    Trước
                   </Button>
                   <span className="text-sm text-muted-foreground">
-                    Page {pagination?.page ?? page} / {pagination?.totalPages ?? 1}
+                    Trang {pagination?.page ?? page} / {pagination?.totalPages ?? 1}
                   </span>
                   <Button
                     type="button"
@@ -556,7 +553,7 @@ export default function CustomersPage() {
                     disabled={page >= (pagination?.totalPages ?? 1)}
                     onClick={() => setPage((prev) => prev + 1)}
                   >
-                    Next
+                    Tiếp
                   </Button>
                 </div>
               </div>
@@ -576,25 +573,25 @@ export default function CustomersPage() {
       >
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{editingCustomer ? "Edit customer" : "Create customer"}</DialogTitle>
+            <DialogTitle>{editingCustomer ? "Sửa khách hàng" : "Tạo khách hàng"}</DialogTitle>
             <DialogDescription>
-              Keep contact information structured so order history, assignments, and delivery flow stay credible.
+              Giữ thông tin liên hệ có cấu trúc để lịch sử đơn hàng, phân công và giao hàng luôn chính xác.
             </DialogDescription>
           </DialogHeader>
 
           <form className="space-y-4" onSubmit={onSubmit}>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="customer-code">Customer code</Label>
+                <Label htmlFor="customer-code">Mã khách hàng</Label>
                 <Input
                   id="customer-code"
                   value={customerCode}
                   onChange={(event) => setCustomerCode(event.target.value)}
-                  placeholder="Internal customer code"
+                  placeholder="Mã khách hàng nội bộ"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-avatar-url">Avatar URL</Label>
+                <Label htmlFor="customer-avatar-url">URL ảnh đại diện</Label>
                 <Input
                   id="customer-avatar-url"
                   value={avatarUrl}
@@ -604,50 +601,50 @@ export default function CustomersPage() {
                 {fieldErrors.avatarUrl ? <p className="text-xs text-destructive">{fieldErrors.avatarUrl}</p> : null}
               </div>
               <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="customer-name">Customer name</Label>
+                <Label htmlFor="customer-name">Tên khách hàng</Label>
                 <Input
                   id="customer-name"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   required
-                  placeholder="Enter the customer or business name"
+                  placeholder="Nhập tên khách hàng hoặc doanh nghiệp"
                 />
                 {fieldErrors.name ? <p className="text-xs text-destructive">{fieldErrors.name}</p> : null}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-type">Customer type</Label>
+                <Label htmlFor="customer-type">Loại khách</Label>
                 <Select value={customerType} onValueChange={(value) => setCustomerType(value as typeof customerType)}>
                   <SelectTrigger id="customer-type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="retail">Retail</SelectItem>
-                    <SelectItem value="wholesale">Wholesale</SelectItem>
-                    <SelectItem value="distributor">Distributor</SelectItem>
-                    <SelectItem value="company">Company</SelectItem>
+                    <SelectItem value="retail">Bán lẻ</SelectItem>
+                    <SelectItem value="wholesale">Bán sỉ</SelectItem>
+                    <SelectItem value="distributor">Nhà phân phối</SelectItem>
+                    <SelectItem value="company">Doanh nghiệp</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-status">Status</Label>
+                <Label htmlFor="customer-status">Trạng thái</Label>
                 <Select value={status} onValueChange={(value) => setStatus(value as typeof status)}>
                   <SelectTrigger id="customer-status">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="blocked">Blocked</SelectItem>
-                    <SelectItem value="archived">Archived</SelectItem>
+                    <SelectItem value="active">Hoạt động</SelectItem>
+                    <SelectItem value="blocked">Đã chặn</SelectItem>
+                    <SelectItem value="archived">Đã lưu trữ</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-phone">Phone</Label>
+                <Label htmlFor="customer-phone">Số điện thoại</Label>
                 <Input
                   id="customer-phone"
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
-                  placeholder="Primary contact phone"
+                  placeholder="Số điện thoại liên hệ chính"
                 />
                 {fieldErrors.phone ? <p className="text-xs text-destructive">{fieldErrors.phone}</p> : null}
               </div>
@@ -657,66 +654,66 @@ export default function CustomersPage() {
                   id="customer-email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="Primary contact email"
+                  placeholder="Email liên hệ chính"
                 />
                 {fieldErrors.email ? <p className="text-xs text-destructive">{fieldErrors.email}</p> : null}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-company-name">Company name</Label>
+                <Label htmlFor="customer-company-name">Tên công ty</Label>
                 <Input
                   id="customer-company-name"
                   value={companyName}
                   onChange={(event) => setCompanyName(event.target.value)}
-                  placeholder="Optional company account"
+                  placeholder="Tên công ty (không bắt buộc)"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-contact-person">Contact person</Label>
+                <Label htmlFor="customer-contact-person">Người liên hệ</Label>
                 <Input
                   id="customer-contact-person"
                   value={contactPerson}
                   onChange={(event) => setContactPerson(event.target.value)}
-                  placeholder="Primary buyer or contact"
+                  placeholder="Người mua hàng hoặc liên hệ chính"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-tax-code">Tax code</Label>
+                <Label htmlFor="customer-tax-code">Mã số thuế</Label>
                 <Input
                   id="customer-tax-code"
                   value={taxCode}
                   onChange={(event) => setTaxCode(event.target.value)}
-                  placeholder="Company tax code"
+                  placeholder="Mã số thuế doanh nghiệp"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-source-channel">Source channel</Label>
+                <Label htmlFor="customer-source-channel">Kênh nguồn</Label>
                 <Input
                   id="customer-source-channel"
                   value={sourceChannel}
                   onChange={(event) => setSourceChannel(event.target.value)}
-                  placeholder="Walk-in, Facebook, referral..."
+                  placeholder="Tại cửa hàng, Facebook, giới thiệu..."
                 />
               </div>
               <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="customer-address">Address</Label>
+                <Label htmlFor="customer-address">Địa chỉ</Label>
                 <Input
                   id="customer-address"
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
-                  placeholder="Billing or delivery address"
+                  placeholder="Địa chỉ thanh toán hoặc giao hàng"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-payment-method">Preferred payment method</Label>
+                <Label htmlFor="customer-payment-method">Phương thức thanh toán ưa thích</Label>
                 <Input
                   id="customer-payment-method"
                   value={preferredPaymentMethod}
                   onChange={(event) => setPreferredPaymentMethod(event.target.value)}
-                  placeholder="Cash, transfer, card..."
+                  placeholder="Tiền mặt, chuyển khoản, thẻ..."
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-payment-terms">Payment terms (days)</Label>
+                <Label htmlFor="customer-payment-terms">Thời hạn thanh toán (ngày)</Label>
                 <Input
                   id="customer-payment-terms"
                   type="number"
@@ -727,7 +724,7 @@ export default function CustomersPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-credit-limit">Credit limit</Label>
+                <Label htmlFor="customer-credit-limit">Hạn mức công nợ</Label>
                 <Input
                   id="customer-credit-limit"
                   type="number"
@@ -738,7 +735,7 @@ export default function CustomersPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-current-debt">Current debt</Label>
+                <Label htmlFor="customer-current-debt">Công nợ hiện tại</Label>
                 <Input
                   id="customer-current-debt"
                   type="number"
@@ -749,16 +746,16 @@ export default function CustomersPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-loyalty-tier">Loyalty tier</Label>
+                <Label htmlFor="customer-loyalty-tier">Hạng thành viên</Label>
                 <Input
                   id="customer-loyalty-tier"
                   value={loyaltyTier}
                   onChange={(event) => setLoyaltyTier(event.target.value)}
-                  placeholder="Silver, Gold..."
+                  placeholder="Bạc, Vàng..."
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="customer-loyalty-points">Loyalty points</Label>
+                <Label htmlFor="customer-loyalty-points">Điểm tích lũy</Label>
                 <Input
                   id="customer-loyalty-points"
                   type="number"
@@ -769,19 +766,19 @@ export default function CustomersPage() {
                 />
               </div>
               <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="customer-notes">Internal notes</Label>
+                <Label htmlFor="customer-notes">Ghi chú nội bộ</Label>
                 <Textarea
                   id="customer-notes"
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Sales notes, preferences, or delivery reminders"
+                  placeholder="Ghi chú bán hàng, sở thích hoặc lưu ý giao hàng"
                 />
               </div>
             </div>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                Cancel
+                Huỷ
               </Button>
               <Button
                 type="submit"
@@ -791,7 +788,7 @@ export default function CustomersPage() {
                   (editingCustomer ? !canEditCustomers : !canCreateCustomers)
                 }
               >
-                {createMutation.isPending || updateMutation.isPending ? "Saving..." : "Save customer"}
+                {createMutation.isPending || updateMutation.isPending ? "Đang lưu..." : "Lưu khách hàng"}
               </Button>
             </DialogFooter>
           </form>
@@ -801,21 +798,21 @@ export default function CustomersPage() {
       <Dialog open={Boolean(deletingCustomer)} onOpenChange={(open) => !open && setDeletingCustomer(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete customer</DialogTitle>
+            <DialogTitle>Xóa khách hàng</DialogTitle>
             <DialogDescription>
-              Remove "{deletingCustomer?.name}" from the active CRM list. Past orders remain preserved for reporting and demo traceability.
+              Xóa "{deletingCustomer?.name}" khỏi danh sách khách hàng. Các đơn hàng trước đó vẫn được lưu giữ để báo cáo và truy xuất.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeletingCustomer(null)}>
-              Cancel
+              Huỷ
             </Button>
             <Button
               variant="destructive"
               onClick={() => deletingCustomer && deleteMutation.mutate(deletingCustomer.id)}
               disabled={deleteMutation.isPending || !canDeleteCustomers}
             >
-              {deleteMutation.isPending ? "Deleting..." : "Delete customer"}
+              {deleteMutation.isPending ? "Đang xóa..." : "Xóa khách hàng"}
             </Button>
           </DialogFooter>
         </DialogContent>

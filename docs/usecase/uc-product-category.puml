@@ -2,47 +2,48 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Owner" as Owner
-actor "Member" as Member
+actor "Quản trị / Chủ cửa hàng" as Owner
 
-usecase "Login" as L
+' Danh sách các Use Case
+usecase "Đăng nhập" as L
 
-usecase "Manage categories" as C0
-usecase "View category list" as C1
-usecase "View category detail" as C2
-usecase "Them danh muc" as C3
-usecase "Sua danh muc" as C4
-usecase "Xoa danh muc" as C5
+usecase "Xem danh sách danh mục" as C1
+usecase "Xem chi tiết danh mục" as C2
+usecase "Thêm danh mục" as C3
+usecase "Sửa danh mục" as C4
+usecase "Xóa danh mục" as C5
 
-usecase "Manage products" as P0
-usecase "View product list" as P1
-usecase "View product detail" as P2
-usecase "Them san pham" as P3
-usecase "Sua san pham" as P4
-usecase "Xoa san pham" as P5
-usecase "Tim kiem/loc san pham" as P6
+usecase "Xem danh sách sản phẩm" as P1
+usecase "Xem chi tiết sản phẩm" as P2
+usecase "Thêm sản phẩm" as P3
+usecase "Sửa sản phẩm" as P4
+usecase "Xóa sản phẩm" as P5
+usecase "Tìm kiếm / lọc sản phẩm" as P6
 
-Owner --> C0
-Owner --> P0
-Member --> C0
-Member --> P0
+' Các hành động cụ thể của Owner
+Owner --> C1
+Owner --> C2
+Owner --> C3
+Owner --> C4
+Owner --> C5
+Owner --> P1
+Owner --> P2
+Owner --> P3
+Owner --> P4
+Owner --> P5
+Owner --> P6
 
-C0 ..> L : <<include>>
-P0 ..> L : <<include>>
-
-C0 ..> C1 : <<include>>
-C0 ..> C2 : <<include>>
-C0 ..> C3 : <<include>>
-C0 ..> C4 : <<include>>
-C0 ..> C5 : <<include>>
-
-P0 ..> P1 : <<include>>
-P0 ..> P2 : <<include>>
-P0 ..> P3 : <<include>>
-P0 ..> P4 : <<include>>
-P0 ..> P5 : <<include>>
-P0 ..> P6 : <<include>>
+' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập
+C1 ..> L : <<include>>
+C2 ..> L : <<include>>
+C3 ..> L : <<include>>
+C4 ..> L : <<include>>
+C5 ..> L : <<include>>
+P1 ..> L : <<include>>
+P2 ..> L : <<include>>
+P3 ..> L : <<include>>
+P4 ..> L : <<include>>
+P5 ..> L : <<include>>
+P6 ..> L : <<include>>
 
 @enduml
-
-

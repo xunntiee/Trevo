@@ -51,43 +51,43 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     ...(canViewDashboard
       ? [
           {
-            title: "Tong Quan",
+            title: "Tổng quan",
             icon: LayoutDashboard,
             url: "/",
           } satisfies NavHub,
         ]
       : []),
     {
-      title: "Kinh Doanh",
+      title: "Kinh doanh",
       icon: ReceiptText,
       children: [
-        ...(canViewCustomers ? [{ title: "Khach hang", url: "/customers", icon: ContactRound }] : []),
-        ...(canViewOrders ? [{ title: "Don hang", url: "/orders", icon: ReceiptText }] : []),
+        ...(canViewCustomers ? [{ title: "Khách hàng", url: "/customers", icon: ContactRound }] : []),
+        ...(canViewOrders ? [{ title: "Đơn hàng", url: "/orders", icon: ReceiptText }] : []),
       ],
     },
     {
-      title: "San Pham & Kho",
+      title: "Sản phẩm & Kho",
       icon: Boxes,
       children: [
-        ...(canViewCatalog ? [{ title: "San pham", url: "/products", icon: Boxes }] : []),
+        ...(canViewCatalog ? [{ title: "Sản phẩm", url: "/products", icon: Boxes }] : []),
         ...(canViewStock ? [{ title: "Kho", url: "/stocks", icon: PackageSearch }] : []),
       ],
     },
     {
-      title: "Tai chinh",
+      title: "Tài chính",
       icon: Wallet,
-      children: canViewCashflow ? [{ title: "Cashflow", url: "/cashflow", icon: Wallet }] : [],
+      children: canViewCashflow ? [{ title: "Dòng tiền", url: "/cashflow", icon: Wallet }] : [],
     },
     {
-      title: "Quan tri he thong",
+      title: "Quản trị hệ thống",
       icon: ShieldCheck,
       children: [
-        { title: "Tai lieu", url: "/settings/documents", icon: BookText },
+        { title: "Tài liệu", url: "/settings/documents", icon: BookText },
         ...(canViewSystemOrganization
-          ? [{ title: "To chuc", url: "/settings/organization", icon: Building2 }]
+          ? [{ title: "Tổ chức", url: "/settings/organization", icon: Building2 }]
           : []),
-        { title: "Cai dat", url: "/settings/configuration", icon: Settings2 },
-        { title: "Tai khoan", url: "/settings/account", icon: UserRoundCog },
+        { title: "Cài đặt", url: "/settings/configuration", icon: Settings2 },
+        { title: "Tài khoản", url: "/settings/account", icon: UserRoundCog },
         ...(canViewApiKeys ? [{ title: "API keys", url: "/system/api-keys", icon: ShieldCheck }] : []),
       ],
     },
@@ -98,14 +98,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         id: org.id,
         name: org.name,
         logo: GalleryVerticalEnd,
-        plan: "Workspace",
+        plan: "Không gian làm việc",
       }))
     : [
         {
           id: "trevo",
           name: "Trevo",
           logo: GalleryVerticalEnd,
-          plan: "Workspace",
+          plan: "Không gian làm việc",
         },
       ];
 

@@ -3,6 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db } from "../db";
 import { apiKeys } from "../db/schema";
 import { hashApiKey, normalizeIp, parseCsvList } from "../lib/api-key";
+import { asyncHandler } from "../lib/async-handler";
 import { HttpError } from "../lib/http-error";
 
 function extractRawApiKey(headers: Record<string, string | string[] | undefined>) {
@@ -19,7 +20,7 @@ function extractRawApiKey(headers: Record<string, string | string[] | undefined>
   return null;
 }
 
-export const externalApiAuthMiddleware: RequestHandler = async (req, _res, next) => {
+export const externalApiAuthMiddleware: RequestHandler = asyncHandler(async (req, _res, next) => {
   const rawKey = extractRawApiKey(req.headers);
   if (!rawKey) {
     throw new HttpError(401, "Missing API key. Use header x-api-key.");
@@ -79,4 +80,4 @@ export const externalApiAuthMiddleware: RequestHandler = async (req, _res, next)
     });
 
   next();
-};
+});

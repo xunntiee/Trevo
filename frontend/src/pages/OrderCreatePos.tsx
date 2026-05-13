@@ -100,7 +100,7 @@ export default function OrderCreatePosPage() {
     queryKey: ["pos-products", context?.organizationId, search],
     queryFn: async () => {
       if (!context) {
-        throw new Error("Missing workspace context");
+        throw new Error("Thiếu ngữ cảnh không gian làm việc");
       }
       return listProductsWithFilters(context, { search: search.trim() || undefined });
     },
@@ -111,7 +111,7 @@ export default function OrderCreatePosPage() {
     queryKey: ["pos-customers", context?.organizationId],
     queryFn: async () => {
       if (!context) {
-        throw new Error("Missing workspace context");
+        throw new Error("Thiếu ngữ cảnh không gian làm việc");
       }
       return listCustomers(context, { page: 1, limit: 200 });
     },
@@ -122,7 +122,7 @@ export default function OrderCreatePosPage() {
     queryKey: ["pos-members", context?.organizationId],
     queryFn: async () => {
       if (!context) {
-        throw new Error("Missing workspace context");
+        throw new Error("Thiếu ngữ cảnh không gian làm việc");
       }
       return listWorkspaceMembers(context);
     },
@@ -143,7 +143,7 @@ export default function OrderCreatePosPage() {
   const createMutation = useMutation({
     mutationFn: async () => {
       if (!context) {
-        throw new Error("Missing workspace context");
+        throw new Error("Thiếu ngữ cảnh không gian làm việc");
       }
 
       const expectedDeliveryAt =
@@ -171,7 +171,7 @@ export default function OrderCreatePosPage() {
       });
     },
     onSuccess: (created) => {
-      toast.success(`Created ${created.orderNumber}`);
+      toast.success(`Đã tạo ${created.orderNumber}`);
       navigate(`/orders/${created.id}`);
     },
     onError: (error) => {
@@ -261,8 +261,8 @@ export default function OrderCreatePosPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Missing workspace context"
-        message="Select an organization before opening the POS order flow."
+        title="Thiếu ngữ cảnh không gian làm việc"
+        message="Vui lòng chọn tổ chức trước khi sử dụng POS."
         className="mt-4"
       />
     );
@@ -272,8 +272,8 @@ export default function OrderCreatePosPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Khong du quyen tao don hang POS"
-        message="POS can quyen tao don hang, xem san pham, xem khach hang va xem thanh vien."
+        title="Không đủ quyền tạo đơn hàng POS"
+        message="POS cần quyền tạo đơn hàng, xem sản phẩm, xem khách hàng và xem thành viên."
         className="mt-4"
       />
     );
@@ -283,18 +283,18 @@ export default function OrderCreatePosPage() {
     <div className="space-y-4 py-4">
       <PageHeader
         eyebrow="POS"
-        title="Create internal order"
-        description="Build an order from live catalog items, assign ownership, and capture delivery plus payment context in one flow."
+        title="Tạo đơn hàng nội bộ"
+        description="Tạo đơn hàng từ danh mục sản phẩm hiện có, phân công phụ trách, và ghi nhận thông tin giao hàng cùng thanh toán."
         actions={
           <>
             <Button variant="outline" onClick={() => navigate("/orders")}>
-              Cancel
+              Huỷ
             </Button>
             <Button
               disabled={createMutation.isPending || lines.length === 0}
               onClick={submitOrder}
             >
-              {createMutation.isPending ? "Creating..." : "Complete order"}
+              {createMutation.isPending ? "Đang tạo..." : "Hoàn tất đơn hàng"}
             </Button>
           </>
         }
@@ -309,13 +309,13 @@ export default function OrderCreatePosPage() {
       <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
         <Card>
           <CardHeader className="space-y-3">
-            <CardTitle className="text-base">Chon san pham</CardTitle>
+            <CardTitle className="text-base">Chọn sản phẩm</CardTitle>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tim theo ten/sku..."
+                placeholder="Tìm theo tên / SKU..."
                 className="pl-9"
               />
             </div>
@@ -326,8 +326,8 @@ export default function OrderCreatePosPage() {
             ) : (productsQuery.data ?? []).length === 0 ? (
               <EmptyState
                 icon={PackageSearch}
-                title="No products matched"
-                description="Adjust the search term or create more products before running the POS flow."
+                title="Không tìm thấy sản phẩm"
+                description="Thử điều chỉnh từ khóa tìm kiếm hoặc tạo thêm sản phẩm trước khi sử dụng POS."
                 className="min-h-[260px]"
               />
             ) : (
@@ -342,10 +342,10 @@ export default function OrderCreatePosPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-medium">{product.name}</p>
-                        <p className="text-sm text-muted-foreground">{product.sku || "No SKU"}</p>
+                        <p className="text-sm text-muted-foreground">{product.sku || "Không có SKU"}</p>
                       </div>
                       <span className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
-                        Ton {product.currentStock}
+                        Tồn {product.currentStock}
                       </span>
                     </div>
                     <p className="mt-3 text-sm font-medium">{formatCurrency(product.salePrice)}</p>
@@ -357,17 +357,17 @@ export default function OrderCreatePosPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>San pham</TableHead>
-                  <TableHead className="text-right">Don gia</TableHead>
+                  <TableHead>Sản phẩm</TableHead>
+                  <TableHead className="text-right">Đơn giá</TableHead>
                   <TableHead className="text-center">SL</TableHead>
-                  <TableHead className="text-right">Thanh tien</TableHead>
+                  <TableHead className="text-right">Thành tiền</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {lines.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={4} className="h-20 text-center text-muted-foreground">
-                      Chua co san pham nao trong don hang.
+                      Chưa có sản phẩm nào trong đơn hàng.
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -421,17 +421,17 @@ export default function OrderCreatePosPage() {
         <div className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Khach hang & Phu trach</CardTitle>
+              <CardTitle className="text-base">Khách hàng & Phụ trách</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-2">
-                <Label>Khach hang</Label>
+                <Label>Khách hàng</Label>
                 <Select value={customerId} onValueChange={setCustomerId}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="guest">Khach le (khong luu thong tin)</SelectItem>
+                    <SelectItem value="guest">Khách lẻ (không lưu thông tin)</SelectItem>
                     {(customersQuery.data?.data ?? []).map((customer) => (
                       <SelectItem key={customer.id} value={customer.id}>
                         {customer.name} {customer.phone ? `- ${customer.phone}` : ""}
@@ -442,10 +442,10 @@ export default function OrderCreatePosPage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Nguoi phu trach</Label>
+                <Label>Người phụ trách</Label>
                 <Select value={assignedMemberId} onValueChange={setAssignedMemberId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Chon nguoi phu trach" />
+                    <SelectValue placeholder="Chọn người phụ trách" />
                   </SelectTrigger>
                   <SelectContent>
                     {(membersQuery.data ?? []).map((member) => (
@@ -462,44 +462,44 @@ export default function OrderCreatePosPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Thong tin giao hang</CardTitle>
+              <CardTitle className="text-base">Thông tin giao hàng</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-2">
-                <Label htmlFor="recipient-name">Nguoi nhan</Label>
+                <Label htmlFor="recipient-name">Người nhận</Label>
                 <Input
                   id="recipient-name"
                   value={recipientName}
                   onChange={(event) => setRecipientName(event.target.value)}
-                  placeholder="Nhap ten nguoi nhan"
+                  placeholder="Nhập tên người nhận"
                 />
                 {fieldErrors.recipientName ? <p className="text-xs text-destructive">{fieldErrors.recipientName}</p> : null}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="recipient-phone">So dien thoai</Label>
+                <Label htmlFor="recipient-phone">Số điện thoại</Label>
                 <Input
                   id="recipient-phone"
                   value={recipientPhone}
                   onChange={(event) => setRecipientPhone(event.target.value)}
-                  placeholder="Nhap so dien thoai"
+                  placeholder="Nhập số điện thoại"
                 />
                 {fieldErrors.recipientPhone ? <p className="text-xs text-destructive">{fieldErrors.recipientPhone}</p> : null}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="recipient-address">Dia chi</Label>
+                <Label htmlFor="recipient-address">Địa chỉ</Label>
                 <Input
                   id="recipient-address"
                   value={recipientAddress}
                   onChange={(event) => setRecipientAddress(event.target.value)}
-                  placeholder="Nhap dia chi giao hang"
+                  placeholder="Nhập địa chỉ giao hàng"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
-                  <Label htmlFor="delivery-date">Ngay nhan du kien</Label>
+                  <Label htmlFor="delivery-date">Ngày nhận dự kiến</Label>
                   <Input
                     id="delivery-date"
                     type="date"
@@ -508,7 +508,7 @@ export default function OrderCreatePosPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="delivery-time">Gio</Label>
+                  <Label htmlFor="delivery-time">Giờ</Label>
                   <Input
                     id="delivery-time"
                     type="time"
@@ -523,25 +523,25 @@ export default function OrderCreatePosPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Thanh toan</CardTitle>
+              <CardTitle className="text-base">Thanh toán</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="space-y-2">
-                <Label>Phuong thuc thanh toan</Label>
+                <Label>Phương thức thanh toán</Label>
                 <Select value={paymentMethod} onValueChange={setPaymentMethod}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="cash">Tien mat</SelectItem>
-                    <SelectItem value="bank_transfer">Chuyen khoan</SelectItem>
-                    <SelectItem value="gateway">Cong thanh toan</SelectItem>
+                    <SelectItem value="cash">Tiền mặt</SelectItem>
+                    <SelectItem value="bank_transfer">Chuyển khoản</SelectItem>
+                    <SelectItem value="gateway">Cổng thanh toán</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div className="space-y-2">
-                <Label>Trang thai thanh toan</Label>
+                <Label>Trạng thái thanh toán</Label>
                 <Select
                   value={paymentStatus}
                   onValueChange={(value) => setPaymentStatus(value as "pending" | "paid")}
@@ -550,14 +550,14 @@ export default function OrderCreatePosPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="pending">pending</SelectItem>
-                    <SelectItem value="paid">paid</SelectItem>
+                    <SelectItem value="pending">Chờ xử lý</SelectItem>
+                    <SelectItem value="paid">Đã thanh toán</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="discount">Giam gia</Label>
+                <Label htmlFor="discount">Giảm giá</Label>
                 <Input
                   id="discount"
                   type="number"
@@ -571,7 +571,7 @@ export default function OrderCreatePosPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="shipping-fee">Phi giao hang</Label>
+                <Label htmlFor="shipping-fee">Phí giao hàng</Label>
                 <Input
                   id="shipping-fee"
                   type="number"
@@ -585,12 +585,12 @@ export default function OrderCreatePosPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="order-notes">Ghi chu</Label>
+                <Label htmlFor="order-notes">Ghi chú</Label>
                 <Textarea
                   id="order-notes"
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Nhap ghi chu cho don hang"
+                  placeholder="Nhập ghi chú cho đơn hàng"
                 />
               </div>
             </CardContent>
@@ -598,14 +598,14 @@ export default function OrderCreatePosPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Tong ket</CardTitle>
+              <CardTitle className="text-base">Tổng kết</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <SummaryRow label="Tam tinh" value={formatCurrency(subtotal)} />
-              <SummaryRow label="Giam gia" value={`- ${formatCurrency(discountAmount)}`} />
-              <SummaryRow label="Phi giao hang" value={formatCurrency(shippingFee)} />
+              <SummaryRow label="Tạm tính" value={formatCurrency(subtotal)} />
+              <SummaryRow label="Giảm giá" value={`- ${formatCurrency(discountAmount)}`} />
+              <SummaryRow label="Phí giao hàng" value={formatCurrency(shippingFee)} />
               <div className="my-2 border-t" />
-              <SummaryRow label="Tong cong" value={formatCurrency(total)} strong />
+              <SummaryRow label="Tổng cộng" value={formatCurrency(total)} strong />
             </CardContent>
           </Card>
         </div>

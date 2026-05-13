@@ -46,7 +46,7 @@ export function NavMain({ hubs }: NavMainProps) {
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Dieu huong</SidebarGroupLabel>
+      <SidebarGroupLabel>Điều hướng</SidebarGroupLabel>
       <SidebarMenu>
         {hubs.map((hub) => {
           if (hub.url) {
@@ -82,7 +82,7 @@ export function NavMain({ hubs }: NavMainProps) {
                 <CollapsibleTrigger asChild>
                   <SidebarMenuAction className="data-[state=open]:rotate-90">
                     <ChevronRight />
-                    <span className="sr-only">Toggle</span>
+                    <span className="sr-only">Mở rộng</span>
                   </SidebarMenuAction>
                 </CollapsibleTrigger>
                 <CollapsibleContent>

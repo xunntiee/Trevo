@@ -2,31 +2,35 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Owner" as Owner
-actor "Member" as Member
+actor "Quản trị / Chủ cửa hàng" as Owner
 
-usecase "Login" as L
-usecase "Manage customers" as C0
-usecase "View customer list" as C1
-usecase "Search customers" as C2
-usecase "Create customer" as C3
-usecase "Update customer" as C4
-usecase "Delete customer" as C5
-usecase "View customer detail" as C6
-usecase "View recent orders" as C7
+' Danh sách các Use Case
+usecase "Đăng nhập" as L
+usecase "Xem danh sách khách hàng" as C1
+usecase "Tìm kiếm / lọc khách hàng" as C2
+usecase "Thêm khách hàng" as C3
+usecase "Cập nhật khách hàng" as C4
+usecase "Xóa khách hàng" as C5
+usecase "Xem chi tiết khách hàng" as C6
+usecase "Xem đơn hàng gần đây" as C7
 
-Owner --> C0
-Member --> C0
+' Các hành động cụ thể của Owner
+Owner --> C1
+Owner --> C2
+Owner --> C3
+Owner --> C4
+Owner --> C5
+Owner --> C6
 
-C0 ..> L : <<include>>
-C0 ..> C1 : <<include>>
-C0 ..> C2 : <<include>>
-C0 ..> C3 : <<include>>
-C0 ..> C4 : <<include>>
-C0 ..> C5 : <<include>>
-C0 ..> C6 : <<include>>
+' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập
+C1 ..> L : <<include>>
+C2 ..> L : <<include>>
+C3 ..> L : <<include>>
+C4 ..> L : <<include>>
+C5 ..> L : <<include>>
+C6 ..> L : <<include>>
+
+' Xem đơn hàng gần đây là một phần của xem chi tiết khách hàng
 C6 ..> C7 : <<include>>
 
 @enduml
-
-

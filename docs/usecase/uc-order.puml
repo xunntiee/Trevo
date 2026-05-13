@@ -2,38 +2,49 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Owner" as Owner
-actor "Member" as Member
+actor "Quản trị / Chủ cửa hàng" as Owner
 
-usecase "Login" as L
-usecase "Manage internal orders" as O0
-usecase "View and filter orders" as O1
-usecase "Create POS order" as O2
-usecase "Assign responsible member" as O3
-usecase "Enter delivery info" as O4
-usecase "Update order status" as O5
-usecase "Start shipping" as O6
-usecase "Mark delivered" as O7
-usecase "Mark paid" as O8
-usecase "Cancel order" as O9
-usecase "Return order" as O10
+' Danh sách các Use Case
+usecase "Đăng nhập" as L
+usecase "Xem và lọc đơn hàng" as O1
+usecase "Tạo đơn hàng POS" as O2
+usecase "Chọn sản phẩm" as O3
+usecase "Chọn khách hàng / khách vãng lai" as O4
+usecase "Phân công nhân viên phụ trách" as O5
+usecase "Nhập thông tin giao hàng" as O6
+usecase "Xem chi tiết đơn hàng" as O7
+usecase "Cập nhật trạng thái đơn hàng" as O8
+usecase "Bắt đầu giao hàng" as O9
+usecase "Xác nhận đã giao" as O10
+usecase "Xác nhận đã thanh toán" as O11
+usecase "Hủy đơn hàng" as O12
+usecase "Trả hàng" as O13
+usecase "In hóa đơn" as O14
 
-Owner --> O0
-Member --> O0
+' Các hành động cụ thể của Owner
+Owner --> O1
+Owner --> O2
+Owner --> O7
+Owner --> O8
 
-O0 ..> L : <<include>>
-O0 ..> O1 : <<include>>
-O0 ..> O2 : <<include>>
+' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập
+O1 ..> L : <<include>>
+O2 ..> L : <<include>>
+O7 ..> L : <<include>>
+O8 ..> L : <<include>>
+
+' Tạo đơn hàng POS bắt buộc phải thực hiện các bước sau
 O2 ..> O3 : <<include>>
 O2 ..> O4 : <<include>>
-O0 ..> O5 : <<include>>
+O2 ..> O5 : <<include>>
+O2 ..> O6 : <<include>>
 
-O6 ..> O5 : <<extend>>
-O7 ..> O5 : <<extend>>
-O8 ..> O5 : <<extend>>
-O9 ..> O5 : <<extend>>
-O10 ..> O5 : <<extend>>
+' Các trạng thái cập nhật tuỳ chọn (extend)
+O9 ..> O8 : <<extend>>
+O10 ..> O8 : <<extend>>
+O11 ..> O8 : <<extend>>
+O12 ..> O8 : <<extend>>
+O13 ..> O8 : <<extend>>
+O14 ..> O7 : <<extend>>
 
 @enduml
-
-

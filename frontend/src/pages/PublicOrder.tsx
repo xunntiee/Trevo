@@ -110,7 +110,7 @@ export default function PublicOrderPage() {
       return createPublicOrder(orgSlug, payload);
     },
     onSuccess: (created) => {
-      toast.success("Order placed successfully");
+      toast.success("Đã đặt hàng thành công");
       setTrackingOrderId(created.id);
       navigate(`/${orgSlug}/order/${created.id}`, { replace: true });
     },
@@ -131,7 +131,7 @@ export default function PublicOrderPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Payment simulated successfully");
+      toast.success("Thanh toán thử thành công");
       await orderStatusQuery.refetch();
     },
     onError: (error) => {
@@ -189,7 +189,7 @@ export default function PublicOrderPage() {
   if (!orgSlug) {
     return (
       <div className="mx-auto max-w-5xl p-6">
-        <StatePanel tone="danger" title="Invalid order link" message="This public order URL is missing the organization slug." />
+        <StatePanel tone="danger" title="Liên kết đặt hàng không hợp lệ" message="Đường dẫn đặt hàng thiếu mã tổ chức." />
       </div>
     );
   }
@@ -205,20 +205,20 @@ export default function PublicOrderPage() {
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div className="space-y-2">
               <Badge variant="outline" className="rounded-full px-3 py-1 text-xs uppercase tracking-[0.24em]">
-                Public ordering
+                Đặt hàng
               </Badge>
               <div>
                 <h1 className="text-3xl font-semibold tracking-tight">
                   {productsQuery.data?.organization.name ?? orgSlug}
                 </h1>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-                  Browse published products, submit a delivery request, and track payment status from a single external order page.
+                  Xem sản phẩm, đặt hàng và yêu cầu giao hàng từ trang đặt hàng bên ngoài.
                 </p>
               </div>
             </div>
 
             <div className="rounded-2xl border border-border/70 bg-background/80 px-4 py-3 text-sm">
-              <p className="text-muted-foreground">Published products</p>
+              <p className="text-muted-foreground">Sản phẩm</p>
               <p className="mt-1 text-2xl font-semibold">{productsQuery.data?.products.length ?? 0}</p>
             </div>
           </div>
@@ -228,9 +228,9 @@ export default function PublicOrderPage() {
       <div className="grid gap-4 xl:grid-cols-[1.25fr_0.75fr]">
         <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
           <CardHeader>
-            <CardTitle className="text-base">Choose products</CardTitle>
+            <CardTitle className="text-base">Chọn sản phẩm</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Select quantities directly from the published catalog before submitting buyer information.
+              Chọn số lượng trực tiếp từ danh mục sản phẩm trước khi nhập thông tin người mua.
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -239,8 +239,8 @@ export default function PublicOrderPage() {
             ) : (productsQuery.data?.products ?? []).length === 0 ? (
               <EmptyState
                 icon={ShoppingBag}
-                title="No public products available"
-                description="This store has not published any products yet. Check back later or contact the seller directly."
+                title="Chưa có sản phẩm"
+                description="Cửa hàng chưa đăng sản phẩm nào. Vui lòng quay lại sau hoặc liên hệ trực tiếp với người bán."
               />
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
@@ -261,10 +261,10 @@ export default function PublicOrderPage() {
                         <div>
                         <p className="font-medium">{product.name}</p>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          {product.categoryName ?? "Chua phan loai"}
+                          {product.categoryName ?? "Chưa phân loại"}
                         </p>
                           <p className="text-xs text-muted-foreground">
-                            Min {product.minOrderQty} / step {product.orderQtyStep}
+                            Tối thiểu {product.minOrderQty} / bước {product.orderQtyStep}
                           </p>
                         </div>
                       </div>
@@ -280,7 +280,7 @@ export default function PublicOrderPage() {
 
                     <div className="mt-4 flex items-end justify-between gap-3">
                       <div className="text-sm text-muted-foreground">
-                        <p>So luong chon</p>
+                        <p>Số lượng chọn</p>
                       </div>
                       <Input
                         type="number"
@@ -306,12 +306,12 @@ export default function PublicOrderPage() {
         <div className="space-y-4">
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-base">Buyer information</CardTitle>
+              <CardTitle className="text-base">Thông tin người mua</CardTitle>
             </CardHeader>
             <CardContent>
               <form className="space-y-4" onSubmit={onSubmit}>
                 <div className="space-y-2">
-                  <Label htmlFor="customer-name">Customer name</Label>
+                  <Label htmlFor="customer-name">Tên khách hàng</Label>
                   <Input
                     id="customer-name"
                     value={customerName}
@@ -322,7 +322,7 @@ export default function PublicOrderPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="customer-phone">Phone number</Label>
+                  <Label htmlFor="customer-phone">Số điện thoại</Label>
                   <Input
                     id="customer-phone"
                     value={customerPhone}
@@ -333,40 +333,40 @@ export default function PublicOrderPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="customer-address">Delivery address</Label>
+                  <Label htmlFor="customer-address">Địa chỉ giao hàng</Label>
                   <Textarea
                     id="customer-address"
                     value={customerAddress}
                     onChange={(event) => setCustomerAddress(event.target.value)}
                     required
-                    placeholder="Enter the full delivery address"
+                    placeholder="Nhập địa chỉ giao hàng đầy đủ"
                   />
                   {fieldErrors.customerAddress ? <p className="text-xs text-destructive">{fieldErrors.customerAddress}</p> : null}
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="customer-notes">Notes</Label>
+                  <Label htmlFor="customer-notes">Ghi chú</Label>
                   <Textarea
                     id="customer-notes"
                     value={notes}
                     onChange={(event) => setNotes(event.target.value)}
-                    placeholder="Optional delivery notes or order requests"
+                    placeholder="Ghi chú giao hàng hoặc yêu cầu đặc biệt (không bắt buộc)"
                   />
                 </div>
 
                 <div className="rounded-2xl border border-border/70 bg-muted/10 p-4">
                   <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="text-muted-foreground">Selected items</span>
+                    <span className="text-muted-foreground">Sản phẩm đã chọn</span>
                     <span className="font-medium">{selectedItems.length}</span>
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-3">
-                    <span className="text-sm text-muted-foreground">Estimated total</span>
+                    <span className="text-sm text-muted-foreground">Tổng tạm tính</span>
                     <span className="text-lg font-semibold">{formatCurrency(total)}</span>
                   </div>
                 </div>
 
                 <Button type="submit" className="w-full" disabled={createOrderMutation.isPending}>
-                  {createOrderMutation.isPending ? "Creating order..." : "Place order"}
+                  {createOrderMutation.isPending ? "Đang tạo đơn..." : "Đặt hàng"}
                 </Button>
                 {fieldErrors.items ? <p className="text-xs text-destructive">{fieldErrors.items}</p> : null}
               </form>
@@ -375,14 +375,14 @@ export default function PublicOrderPage() {
 
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-base">Selected items</CardTitle>
+              <CardTitle className="text-base">Sản phẩm đã chọn</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {selectedItems.length === 0 ? (
                 <EmptyState
                   icon={Wallet}
-                  title="Cart is empty"
-                  description="Choose at least one product and quantity before submitting the order."
+                  title="Giỏ hàng trống"
+                  description="Vui lòng chọn ít nhất một sản phẩm và số lượng trước khi đặt hàng."
                   className="min-h-[220px]"
                 />
               ) : (
@@ -407,7 +407,7 @@ export default function PublicOrderPage() {
           {trackingOrderId ? (
             <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
               <CardHeader>
-                <CardTitle className="text-base">Track order</CardTitle>
+                <CardTitle className="text-base">Theo dõi đơn hàng</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 {orderStatusQuery.isLoading ? (
@@ -417,7 +417,7 @@ export default function PublicOrderPage() {
                 ) : (
                   <>
                     <div className="space-y-1">
-                      <p className="text-sm text-muted-foreground">Order number</p>
+                      <p className="text-sm text-muted-foreground">Mã đơn hàng</p>
                       <p className="font-semibold">{orderStatusQuery.data?.orderNumber}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -427,7 +427,7 @@ export default function PublicOrderPage() {
                     </div>
                     <div className="rounded-2xl border border-border/70 bg-muted/10 p-4">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm text-muted-foreground">Total</span>
+                        <span className="text-sm text-muted-foreground">Tổng cộng</span>
                         <span className="text-lg font-semibold">
                           {formatCurrency(orderStatusQuery.data?.total ?? 0)}
                         </span>
@@ -440,7 +440,7 @@ export default function PublicOrderPage() {
                         onClick={() => mockPayMutation.mutate()}
                         disabled={mockPayMutation.isPending}
                       >
-                        {mockPayMutation.isPending ? "Processing..." : "Simulate payment"}
+                        {mockPayMutation.isPending ? "Đang xử lý..." : "Thanh toán thử"}
                       </Button>
                     ) : null}
                   </>

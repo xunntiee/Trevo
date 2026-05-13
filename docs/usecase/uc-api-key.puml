@@ -2,21 +2,38 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Owner" as Owner
+actor "Quản trị / Chủ cửa hàng" as Owner
+actor "Hệ thống ngoài" as External
 
-usecase "Login" as L
-usecase "Manage API keys" as K0
-usecase "Create API key" as K1
-usecase "View API key list" as K2
-usecase "Revoke API key" as K3
+' Danh sách các Use Case
+usecase "Đăng nhập" as L
+usecase "Tạo API key" as K1
+usecase "Xem danh sách API key" as K2
+usecase "Cập nhật API key" as K3
+usecase "Thu hồi API key" as K4
 
-Owner --> K0
+usecase "Xác thực bằng API key" as E1
+usecase "Xem sản phẩm qua API" as E2
+usecase "Tạo đơn hàng qua API" as E3
 
-K0 ..> L : <<include>>
-K0 ..> K1 : <<include>>
-K0 ..> K2 : <<include>>
-K0 ..> K3 : <<include>>
+' Các hành động cụ thể của Owner
+Owner --> K1
+Owner --> K2
+Owner --> K3
+Owner --> K4
+
+' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập
+K1 ..> L : <<include>>
+K2 ..> L : <<include>>
+K3 ..> L : <<include>>
+K4 ..> L : <<include>>
+
+' Các hành động của Hệ thống ngoài
+External --> E2
+External --> E3
+
+' Mối quan hệ phụ thuộc: Yêu cầu xác thực API key
+E2 ..> E1 : <<include>>
+E3 ..> E1 : <<include>>
 
 @enduml
-
-

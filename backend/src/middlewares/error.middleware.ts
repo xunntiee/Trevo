@@ -6,7 +6,7 @@ export const errorMiddleware: ErrorRequestHandler = (err, req, res, _next) => {
     res.status(err.statusCode).json({
       success: false,
       error: {
-        code: "APPLICATION_ERROR",
+        code: err.code,
         message: err.message,
         details: err.details,
         requestId: req.requestId,

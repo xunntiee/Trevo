@@ -21,7 +21,8 @@ export const createPublicOrderBodySchema = z.object({
         quantity: z.number().int().positive(),
       })
     )
-    .min(1),
+    .min(1)
+    .max(50),
 });
 
 export const mockPaymentCallbackBodySchema = z.object({

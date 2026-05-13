@@ -284,7 +284,7 @@ export default function SystemOrganizationPage() {
       return data;
     },
     onSuccess: () => {
-      toast.success("Organization updated");
+      toast.success("Đã cập nhật tổ chức");
       setFieldErrors({});
     },
     onError: (error) => {
@@ -309,7 +309,7 @@ export default function SystemOrganizationPage() {
         : createWorkspaceDepartment(context, payload);
     },
     onSuccess: async (_, variables) => {
-      toast.success(variables.departmentId ? "Department updated" : "Department created");
+      toast.success(variables.departmentId ? "Đã cập nhật phòng ban" : "Đã tạo phòng ban");
       setDepartmentDialogOpen(false);
       setEditingDepartment(null);
       await invalidateWorkspaceQueries();
@@ -336,7 +336,7 @@ export default function SystemOrganizationPage() {
         : createWorkspaceJobRole(context, payload);
     },
     onSuccess: async (_, variables) => {
-      toast.success(variables.jobRoleId ? "Job role updated" : "Job role created");
+      toast.success(variables.jobRoleId ? "Đã cập nhật vai trò" : "Đã tạo vai trò");
       setJobRoleDialogOpen(false);
       setEditingJobRole(null);
       await invalidateWorkspaceQueries();
@@ -361,7 +361,7 @@ export default function SystemOrganizationPage() {
       return updateWorkspaceMemberProfile(context, memberId, payload);
     },
     onSuccess: async () => {
-      toast.success("Member profile updated");
+      toast.success("Đã cập nhật thành viên");
       setMemberDialogOpen(false);
       setEditingMember(null);
       await queryClient.invalidateQueries({ queryKey: ["workspace-members", context?.organizationId] });
@@ -385,7 +385,7 @@ export default function SystemOrganizationPage() {
     },
     onSuccess: async (_, target) => {
       toast.success(
-        target.type === "department" ? "Department deactivated" : "Job role deactivated",
+        target.type === "department" ? "Đã ngưng phòng ban" : "Đã ngưng vai trò",
       );
       setDeactivateTarget(null);
       await invalidateWorkspaceQueries();
@@ -403,7 +403,7 @@ export default function SystemOrganizationPage() {
     return (
       <div className="rounded-xl border border-border bg-card p-6">
         <p className="text-sm text-destructive">
-          Missing workspace context. Please select an organization first.
+          Thiếu ngữ cảnh không gian làm việc. Vui lòng chọn tổ chức trước.
         </p>
       </div>
     );
@@ -413,14 +413,14 @@ export default function SystemOrganizationPage() {
     return (
       <div className="space-y-4 py-4">
         <PageHeader
-          eyebrow="System"
-          title="Organization workspace"
-          description="He thong role dang bat, nhung tai khoan nay chua duoc cap quyen xem module System."
+          eyebrow="Hệ thống"
+          title="Không gian làm việc"
+          description="Hệ thống vai trò đang hoạt động, nhưng tài khoản này chưa được cấp quyền xem mục Hệ thống."
         />
         <StatePanel
           tone="danger"
-          title="Khong co quyen truy cap"
-          message="Hay gan job role co quyen xem to chuc, thanh vien, phong ban hoac vai tro de su dung khu vuc nay."
+          title="Không có quyền truy cập"
+          message="Hãy gán vai trò có quyền xem tổ chức, thành viên, phòng ban hoặc vai trò để sử dụng khu vực này."
         />
       </div>
     );
@@ -441,38 +441,38 @@ export default function SystemOrganizationPage() {
     <>
       <div className="space-y-4 py-4">
         <PageHeader
-          eyebrow="System"
-          title="Organization workspace"
-          description="Manage business identity, team structure, and workspace administration from one operational surface."
+          eyebrow="Hệ thống"
+          title="Không gian làm việc"
+          description="Quản lý thông tin doanh nghiệp, cơ cấu tổ chức và vận hành không gian làm việc tại một nơi."
         />
 
         {!access?.isOwner ? (
           <Card className="border-border/70 bg-muted/15 shadow-sm shadow-black/[0.02]">
             <CardContent className="p-5 text-sm text-muted-foreground">
-              Role hien tai duoc cap {access?.enabledPermissionCount ?? 0} quyen. Menu, page va
-              action trong khu System se duoc mo theo dung bo quyen nay.
+              Vai trò hiện tại được cấp {access?.enabledPermissionCount ?? 0} quyền. Menu, trang và
+              chức năng trong khu vực Hệ thống sẽ được mở theo đúng bộ quyền này.
             </CardContent>
           </Card>
         ) : null}
 
         <Tabs defaultValue={availableTabs[0]} className="space-y-4">
           <TabsList>
-            {canViewOrganization ? <TabsTrigger value="info">Thong tin</TabsTrigger> : null}
-            {canViewMembers ? <TabsTrigger value="members">Thanh vien</TabsTrigger> : null}
-            {canViewDepartments ? <TabsTrigger value="departments">Phong ban</TabsTrigger> : null}
-            {canViewJobRoles ? <TabsTrigger value="roles">Vai tro & quyen</TabsTrigger> : null}
+            {canViewOrganization ? <TabsTrigger value="info">Thông tin</TabsTrigger> : null}
+            {canViewMembers ? <TabsTrigger value="members">Thành viên</TabsTrigger> : null}
+            {canViewDepartments ? <TabsTrigger value="departments">Phòng ban</TabsTrigger> : null}
+            {canViewJobRoles ? <TabsTrigger value="roles">Vai trò & quyền</TabsTrigger> : null}
           </TabsList>
 
           {canViewOrganization ? (
             <TabsContent value="info" className="space-y-4">
             <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
               <CardHeader>
-                <CardTitle className="text-base">Thong tin doanh nghiep</CardTitle>
+                <CardTitle className="text-base">Thông tin doanh nghiệp</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="org-name">Ten hien thi</Label>
+                    <Label htmlFor="org-name">Tên hiển thị</Label>
                     <Input
                       id="org-name"
                       value={form.name}
@@ -481,19 +481,19 @@ export default function SystemOrganizationPage() {
                     {fieldErrors.name ? <p className="text-xs text-destructive">{fieldErrors.name}</p> : null}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="org-legal-name">Ten phap nhan</Label>
+                    <Label htmlFor="org-legal-name">Tên pháp nhân</Label>
                     <Input
                       id="org-legal-name"
                       value={form.legalName}
                       onChange={(event) => setForm((current) => ({ ...current, legalName: event.target.value }))}
-                      placeholder="Cong ty TNHH ..."
+                      placeholder="Công ty TNHH ..."
                     />
                   </div>
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="org-code">Ma to chuc</Label>
+                    <Label htmlFor="org-code">Mã tổ chức</Label>
                     <Input
                       id="org-code"
                       value={form.organizationCode}
@@ -502,18 +502,18 @@ export default function SystemOrganizationPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="org-tax-id">Ma so thue</Label>
+                    <Label htmlFor="org-tax-id">Mã số thuế</Label>
                     <Input
                       id="org-tax-id"
                       value={form.taxId}
                       onChange={(event) => setForm((current) => ({ ...current, taxId: event.target.value }))}
-                      placeholder="Ma so thue doanh nghiep"
+                      placeholder="Mã số thuế doanh nghiệp"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="org-logo">Logo URL</Label>
+                  <Label htmlFor="org-logo">URL logo</Label>
                   <div className="flex gap-3">
                     <Input
                       id="org-logo"
@@ -533,7 +533,7 @@ export default function SystemOrganizationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="org-cover-image">Cover image URL</Label>
+                  <Label htmlFor="org-cover-image">URL ảnh bìa</Label>
                   <Input
                     id="org-cover-image"
                     value={form.coverImageUrl}
@@ -545,12 +545,12 @@ export default function SystemOrganizationPage() {
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="org-phone">So dien thoai</Label>
+                    <Label htmlFor="org-phone">Số điện thoại</Label>
                     <Input
                       id="org-phone"
                       value={form.phone}
                       onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))}
-                      placeholder="So dien thoai lien he"
+                      placeholder="Số điện thoại liên hệ"
                     />
                   </div>
                   <div className="space-y-2">
@@ -559,7 +559,7 @@ export default function SystemOrganizationPage() {
                       id="org-email"
                       value={form.email}
                       onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
-                      placeholder="Email lien he"
+                      placeholder="Email liên hệ"
                     />
                     {fieldErrors.email ? <p className="text-xs text-destructive">{fieldErrors.email}</p> : null}
                   </div>
@@ -567,16 +567,16 @@ export default function SystemOrganizationPage() {
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="org-support-phone">Support phone</Label>
+                    <Label htmlFor="org-support-phone">Hotline hỗ trợ</Label>
                     <Input
                       id="org-support-phone"
                       value={form.supportPhone}
                       onChange={(event) => setForm((current) => ({ ...current, supportPhone: event.target.value }))}
-                      placeholder="Hotline cong khai"
+                      placeholder="Hotline công khai"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="org-support-email">Support email</Label>
+                    <Label htmlFor="org-support-email">Email hỗ trợ</Label>
                     <Input
                       id="org-support-email"
                       value={form.supportEmail}
@@ -588,18 +588,18 @@ export default function SystemOrganizationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="org-address">Dia chi</Label>
+                  <Label htmlFor="org-address">Địa chỉ</Label>
                   <Input
                     id="org-address"
                     value={form.address}
                     onChange={(event) => setForm((current) => ({ ...current, address: event.target.value }))}
-                    placeholder="Dia chi doanh nghiep"
+                    placeholder="Địa chỉ doanh nghiệp"
                   />
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="org-slug">Slug cong khai</Label>
+                    <Label htmlFor="org-slug">Slug công khai</Label>
                     <Input
                       id="org-slug"
                       value={form.slug}
@@ -622,7 +622,7 @@ export default function SystemOrganizationPage() {
 
                 <div className="grid gap-4 md:grid-cols-3">
                   <div className="space-y-2">
-                    <Label htmlFor="org-currency">Currency</Label>
+                    <Label htmlFor="org-currency">Đơn vị tiền tệ</Label>
                     <Input
                       id="org-currency"
                       value={form.currencyCode}
@@ -630,7 +630,7 @@ export default function SystemOrganizationPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="org-locale">Locale</Label>
+                    <Label htmlFor="org-locale">Ngôn ngữ</Label>
                     <Input
                       id="org-locale"
                       value={form.locale}
@@ -638,7 +638,7 @@ export default function SystemOrganizationPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="org-timezone">Timezone</Label>
+                    <Label htmlFor="org-timezone">Múi giờ</Label>
                     <Input
                       id="org-timezone"
                       value={form.timezone}
@@ -649,7 +649,7 @@ export default function SystemOrganizationPage() {
 
                 <div className="grid gap-4 md:grid-cols-3">
                   <div className="space-y-2">
-                    <Label htmlFor="org-brand-color">Brand color</Label>
+                    <Label htmlFor="org-brand-color">Màu thương hiệu</Label>
                     <Input
                       id="org-brand-color"
                       value={form.brandColor}
@@ -659,7 +659,7 @@ export default function SystemOrganizationPage() {
                     {fieldErrors.brandColor ? <p className="text-xs text-destructive">{fieldErrors.brandColor}</p> : null}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="org-order-prefix">Order prefix</Label>
+                    <Label htmlFor="org-order-prefix">Tiền tố đơn hàng</Label>
                     <Input
                       id="org-order-prefix"
                       value={form.orderPrefix}
@@ -667,7 +667,7 @@ export default function SystemOrganizationPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="org-invoice-prefix">Invoice prefix</Label>
+                    <Label htmlFor="org-invoice-prefix">Tiền tố hóa đơn</Label>
                     <Input
                       id="org-invoice-prefix"
                       value={form.invoicePrefix}
@@ -677,18 +677,18 @@ export default function SystemOrganizationPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="org-storefront-headline">Storefront headline</Label>
+                  <Label htmlFor="org-storefront-headline">Tiêu đề cửa hàng</Label>
                   <Input
                     id="org-storefront-headline"
                     value={form.storefrontHeadline}
                     onChange={(event) => setForm((current) => ({ ...current, storefrontHeadline: event.target.value }))}
-                    placeholder="Thong diep ngan cho public ordering"
+                    placeholder="Thông điệp ngắn cho trang đặt hàng công khai"
                   />
                 </div>
 
                 <div className="flex justify-end">
                   <Button onClick={onSave} disabled={updateMutation.isPending || !canUpdateOrganization}>
-                    {updateMutation.isPending ? "Dang luu..." : "Luu thay doi"}
+                    {updateMutation.isPending ? "Đang lưu..." : "Lưu thay đổi"}
                   </Button>
                 </div>
               </CardContent>
@@ -699,17 +699,17 @@ export default function SystemOrganizationPage() {
           {canViewMembers ? (
             <TabsContent value="members" className="space-y-4">
             <div className="grid gap-4 md:grid-cols-3">
-              <StatCard icon={Building2} label="To chuc" value="1" hint="Workspace dang hoat dong" />
-              <StatCard icon={ShieldCheck} label="Owners" value={String(ownerCount)} hint="Toan quyen trong workspace" />
-              <StatCard icon={Users} label="Members" value={String(memberCount)} hint="Nhan su noi bo dang tham gia" />
+              <StatCard icon={Building2} label="Tổ chức" value="1" hint="Không gian làm việc đang hoạt động" />
+              <StatCard icon={ShieldCheck} label="Chủ sở hữu" value={String(ownerCount)} hint="Toàn quyền trong tổ chức" />
+              <StatCard icon={Users} label="Thành viên" value={String(memberCount)} hint="Nhân sự nội bộ đang tham gia" />
             </div>
 
             <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
-                  <CardTitle className="text-base">Danh sach thanh vien</CardTitle>
+                  <CardTitle className="text-base">Danh sách thành viên</CardTitle>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Quan ly profile noi bo, phong ban, job role, va trang thai tham gia workspace.
+                    Quản lý hồ sơ nội bộ, phòng ban, vai trò và trạng thái tham gia.
                   </p>
                 </div>
               </CardHeader>
@@ -722,16 +722,16 @@ export default function SystemOrganizationPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Thanh vien</TableHead>
-                        <TableHead>Phong ban</TableHead>
-                        <TableHead>Chuc danh</TableHead>
-                        <TableHead>Trang thai</TableHead>
-                        <TableHead>Lien he</TableHead>
-                        <TableHead>Vai tro</TableHead>
-                        <TableHead>Ngay vao</TableHead>
-                        <TableHead className="text-right">Khach hang</TableHead>
-                        <TableHead className="text-right">Don hang</TableHead>
-                        {canUpdateMembers ? <TableHead className="text-right">Tac vu</TableHead> : null}
+                        <TableHead>Thành viên</TableHead>
+                        <TableHead>Phòng ban</TableHead>
+                        <TableHead>Chức danh</TableHead>
+                        <TableHead>Trạng thái</TableHead>
+                        <TableHead>Liên hệ</TableHead>
+                        <TableHead>Vai trò</TableHead>
+                        <TableHead>Ngày vào</TableHead>
+                        <TableHead className="text-right">Khách hàng</TableHead>
+                        <TableHead className="text-right">Đơn hàng</TableHead>
+                        {canUpdateMembers ? <TableHead className="text-right">Thao tác</TableHead> : null}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -771,7 +771,7 @@ export default function SystemOrganizationPage() {
                                 }}
                               >
                                 <PencilLine className="mr-2 size-4" />
-                                Sua
+                                Sửa
                               </Button>
                             </TableCell>
                           ) : null}
@@ -790,9 +790,9 @@ export default function SystemOrganizationPage() {
             <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
-                  <CardTitle className="text-base">Phong ban noi bo</CardTitle>
+                  <CardTitle className="text-base">Phòng ban nội bộ</CardTitle>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Cau truc hoa to chuc bang phong ban, cap cha, va nguoi phu trach.
+                    Cấu trúc hóa tổ chức bằng phòng ban, cấp cha và người phụ trách.
                   </p>
                 </div>
                 {canCreateDepartments ? (
@@ -803,7 +803,7 @@ export default function SystemOrganizationPage() {
                     }}
                   >
                     <Plus className="mr-2 size-4" />
-                    Them phong ban
+                    Thêm phòng ban
                   </Button>
                 ) : null}
               </CardHeader>
@@ -816,14 +816,14 @@ export default function SystemOrganizationPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Phong ban</TableHead>
-                        <TableHead>Ma</TableHead>
-                        <TableHead>Phong ban cha</TableHead>
-                        <TableHead>Quan ly</TableHead>
-                        <TableHead>Trang thai</TableHead>
-                        <TableHead>Cap nhat</TableHead>
+                        <TableHead>Phòng ban</TableHead>
+                        <TableHead>Mã</TableHead>
+                        <TableHead>Phòng ban cha</TableHead>
+                        <TableHead>Quản lý</TableHead>
+                        <TableHead>Trạng thái</TableHead>
+                        <TableHead>Cập nhật</TableHead>
                         {canEditDepartments || canDeleteDepartments ? (
-                          <TableHead className="text-right">Tac vu</TableHead>
+                          <TableHead className="text-right">Thao tác</TableHead>
                         ) : null}
                       </TableRow>
                     </TableHeader>
@@ -866,7 +866,7 @@ export default function SystemOrganizationPage() {
                                     }}
                                   >
                                     <PencilLine className="mr-2 size-4" />
-                                    Sua
+                                    Sửa
                                   </Button>
                                 ) : null}
                                 {canDeleteDepartments ? (
@@ -884,7 +884,7 @@ export default function SystemOrganizationPage() {
                                     }
                                   >
                                     <Trash2 className="mr-2 size-4" />
-                                    Ngung dung
+                                    Ngưng dùng
                                   </Button>
                                 ) : null}
                               </div>
@@ -905,9 +905,9 @@ export default function SystemOrganizationPage() {
             <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
-                  <CardTitle className="text-base">Vai tro cong viec</CardTitle>
+                  <CardTitle className="text-base">Vai trò công việc</CardTitle>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Tick quyen nao thi role do se mo dung module va action tuong ung trong Trevo.
+                    Bật quyền nào thì vai trò đó sẽ mở đúng module và chức năng tương ứng trong Trevo.
                   </p>
                 </div>
                 {canCreateJobRoles ? (
@@ -918,7 +918,7 @@ export default function SystemOrganizationPage() {
                     }}
                   >
                     <Plus className="mr-2 size-4" />
-                    Them vai tro
+                    Thêm vai trò
                   </Button>
                 ) : null}
               </CardHeader>
@@ -931,14 +931,14 @@ export default function SystemOrganizationPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Vai tro</TableHead>
-                        <TableHead>Loai</TableHead>
-                        <TableHead>Quyen bat</TableHead>
-                        <TableHead>Trang thai</TableHead>
-                        <TableHead>Mo ta</TableHead>
-                        <TableHead>Cap nhat</TableHead>
+                        <TableHead>Vai trò</TableHead>
+                        <TableHead>Loại</TableHead>
+                        <TableHead>Quyền bật</TableHead>
+                        <TableHead>Trạng thái</TableHead>
+                        <TableHead>Mô tả</TableHead>
+                        <TableHead>Cập nhật</TableHead>
                         {canEditJobRoles || canDeleteJobRoles ? (
-                          <TableHead className="text-right">Tac vu</TableHead>
+                          <TableHead className="text-right">Thao tác</TableHead>
                         ) : null}
                       </TableRow>
                     </TableHeader>
@@ -972,7 +972,7 @@ export default function SystemOrganizationPage() {
                                     }}
                                   >
                                     <PencilLine className="mr-2 size-4" />
-                                    Sua
+                                    Sửa
                                   </Button>
                                 ) : null}
                                 {canDeleteJobRoles ? (
@@ -990,7 +990,7 @@ export default function SystemOrganizationPage() {
                                     }
                                   >
                                     <Trash2 className="mr-2 size-4" />
-                                    Ngung dung
+                                    Ngưng dùng
                                   </Button>
                                 ) : null}
                               </div>
@@ -1006,9 +1006,9 @@ export default function SystemOrganizationPage() {
 
             <Card className="border-border/70 bg-muted/15 shadow-sm shadow-black/[0.02]">
               <CardContent className="p-5 text-sm text-muted-foreground">
-                Role dang hoat dong se mo khoa menu, page va action theo bo quyen da tick. Owner
-                van la bypass toan quyen; member khong gan role se fallback ve bo quyen cu de tranh
-                vo du lieu demo hien tai.
+                Vai trò đang hoạt động sẽ mở khóa menu, trang và chức năng theo bộ quyền đã bật. Chủ sở hữu
+                vẫn có toàn quyền; thành viên chưa gán vai trò sẽ dùng bộ quyền cũ để tránh
+                mất dữ liệu demo hiện tại.
               </CardContent>
             </Card>
           </TabsContent>
@@ -1087,15 +1087,15 @@ export default function SystemOrganizationPage() {
         }}
         title={
           deactivateTarget?.type === "department"
-            ? "Ngung su dung phong ban?"
-            : "Ngung su dung vai tro?"
+            ? "Ngưng sử dụng phòng ban?"
+            : "Ngưng sử dụng vai trò?"
         }
         description={
           deactivateTarget
-            ? `Muc "${deactivateTarget.name}" se duoc danh dau inactive thay vi xoa khoi he thong.`
+            ? `Mục "${deactivateTarget.name}" sẽ được đánh dấu ngưng hoạt động thay vì xóa khỏi hệ thống.`
             : ""
         }
-        confirmLabel="Xac nhan ngung dung"
+        confirmLabel="Xác nhận ngưng dùng"
         isPending={deactivateMutation.isPending}
         onConfirm={() => {
           if (!deactivateTarget) {

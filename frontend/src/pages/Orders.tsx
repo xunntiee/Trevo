@@ -56,7 +56,7 @@ function getOrderCustomerLabel(order: OrderRecord) {
   }
 
   const deliveryInfo = parseDeliveryInfo(order.deliveryInfo);
-  return deliveryInfo?.customerName || deliveryInfo?.recipientName || "Khach le";
+  return deliveryInfo?.customerName || deliveryInfo?.recipientName || "Khách lẻ";
 }
 
 function getExpectedDeliveryLabel(order: OrderRecord) {
@@ -171,7 +171,7 @@ export default function OrdersPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Order status updated");
+      toast.success("Đã cập nhật trạng thái đơn hàng");
       setEditingOrder(null);
       await queryClient.invalidateQueries({ queryKey: ["orders", context?.organizationId] });
     },
@@ -190,7 +190,7 @@ export default function OrdersPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Order cancelled");
+      toast.success("Đã huỷ đơn hàng");
       await queryClient.invalidateQueries({ queryKey: ["orders", context?.organizationId] });
     },
     onError: (error) => {
@@ -248,8 +248,8 @@ export default function OrdersPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Missing workspace context"
-        message="Select an organization before managing orders."
+        title="Thiếu ngữ cảnh không gian làm việc"
+        message="Vui lòng chọn tổ chức trước khi quản lý đơn hàng."
         className="mt-4"
       />
     );
@@ -259,8 +259,8 @@ export default function OrdersPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Khong co quyen xem don hang"
-        message="Role hien tai chua duoc cap quyen xem module orders."
+        title="Không có quyền xem đơn hàng"
+        message="Vai trò hiện tại chưa được cấp quyền xem đơn hàng."
         className="mt-4"
       />
     );
@@ -269,13 +269,13 @@ export default function OrdersPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Business"
-        title="Order operations"
-        description="Review internal orders, track payment and shipping, and move quickly from list view into detail or invoice workflows."
+        eyebrow="Kinh doanh"
+        title="Quản lý đơn hàng"
+        description="Xem đơn hàng nội bộ, theo dõi thanh toán và vận chuyển, chuyển nhanh từ danh sách sang chi tiết hoặc hoá đơn."
         actions={
           <Button onClick={() => navigate("/orders/new")} disabled={!canCreateOrders}>
             <Plus className="mr-2 size-4" />
-            Create order
+            Tạo đơn hàng
           </Button>
         }
       />
@@ -284,13 +284,13 @@ export default function OrdersPage() {
         <CardHeader className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-base">Filters</CardTitle>
+              <CardTitle className="text-base">Bộ lọc</CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">
-                Narrow the workload by status, payment, shipping, or assignee.
+                Lọc theo trạng thái, thanh toán, vận chuyển hoặc người phụ trách.
               </p>
             </div>
             <div className="rounded-full border border-border/70 bg-muted/15 px-3 py-1.5 text-sm text-muted-foreground">
-              {activeFilterCount} active filter{activeFilterCount === 1 ? "" : "s"}
+              {activeFilterCount} bộ lọc đang áp dụng
             </div>
           </div>
 
@@ -300,59 +300,59 @@ export default function OrdersPage() {
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by order number, customer, or notes"
+                placeholder="Tìm theo mã đơn, khách hàng hoặc ghi chú"
                 className="pl-9"
               />
             </div>
 
             <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as (typeof statusOptions)[number])}>
               <SelectTrigger>
-                <SelectValue placeholder="Order status" />
+                <SelectValue placeholder="Trạng thái đơn" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All order statuses</SelectItem>
-                <SelectItem value="draft">Draft</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="confirmed">Confirmed</SelectItem>
-                <SelectItem value="completed">Completed</SelectItem>
-                <SelectItem value="cancelled">Cancelled</SelectItem>
+                <SelectItem value="all">Tất cả trạng thái</SelectItem>
+                <SelectItem value="draft">Nháp</SelectItem>
+                <SelectItem value="pending">Chờ xử lý</SelectItem>
+                <SelectItem value="confirmed">Đã xác nhận</SelectItem>
+                <SelectItem value="completed">Hoàn thành</SelectItem>
+                <SelectItem value="cancelled">Đã huỷ</SelectItem>
               </SelectContent>
             </Select>
 
             <Select value={paymentFilter} onValueChange={(value) => setPaymentFilter(value as (typeof paymentOptions)[number])}>
               <SelectTrigger>
-                <SelectValue placeholder="Payment" />
+                <SelectValue placeholder="Thanh toán" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All payments</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="paid">Paid</SelectItem>
-                <SelectItem value="failed">Failed</SelectItem>
-                <SelectItem value="refunded">Refunded</SelectItem>
+                <SelectItem value="all">Tất cả thanh toán</SelectItem>
+                <SelectItem value="pending">Chờ xử lý</SelectItem>
+                <SelectItem value="paid">Đã thanh toán</SelectItem>
+                <SelectItem value="failed">Thất bại</SelectItem>
+                <SelectItem value="refunded">Đã hoàn tiền</SelectItem>
               </SelectContent>
             </Select>
 
             <Select value={shippingFilter} onValueChange={(value) => setShippingFilter(value as (typeof shippingOptions)[number])}>
               <SelectTrigger>
-                <SelectValue placeholder="Shipping" />
+                <SelectValue placeholder="Vận chuyển" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All shipping</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="shipping">Shipping</SelectItem>
-                <SelectItem value="completed">Completed</SelectItem>
-                <SelectItem value="cancelled">Cancelled</SelectItem>
-                <SelectItem value="returned">Returned</SelectItem>
+                <SelectItem value="all">Tất cả vận chuyển</SelectItem>
+                <SelectItem value="pending">Chờ xử lý</SelectItem>
+                <SelectItem value="shipping">Đang giao</SelectItem>
+                <SelectItem value="completed">Hoàn thành</SelectItem>
+                <SelectItem value="cancelled">Đã huỷ</SelectItem>
+                <SelectItem value="returned">Đã trả hàng</SelectItem>
               </SelectContent>
             </Select>
 
             <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
               <SelectTrigger>
-                <SelectValue placeholder="Assignee" />
+                <SelectValue placeholder="Phụ trách" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All assignees</SelectItem>
-                <SelectItem value="unassigned">Unassigned</SelectItem>
+                <SelectItem value="all">Tất cả phụ trách</SelectItem>
+                <SelectItem value="unassigned">Chưa phân công</SelectItem>
                 {(membersQuery.data ?? []).map((member) => (
                   <SelectItem key={member.memberId} value={member.memberId}>
                     {member.name} ({member.role})
@@ -376,7 +376,7 @@ export default function OrdersPage() {
                 }}
               >
                 <SlidersHorizontal className="mr-2 size-4" />
-                Reset all filters
+                Đặt lại bộ lọc
               </Button>
             </div>
           ) : null}
@@ -385,7 +385,7 @@ export default function OrdersPage() {
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Order list</CardTitle>
+          <CardTitle className="text-base">Danh sách đơn hàng</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {ordersQuery.isLoading ? (
@@ -395,11 +395,11 @@ export default function OrdersPage() {
           ) : orders.length === 0 ? (
             <EmptyState
               icon={Search}
-              title={activeFilterCount > 0 ? "No matching orders" : "No orders yet"}
+              title={activeFilterCount > 0 ? "Không tìm thấy đơn hàng" : "Chưa có đơn hàng"}
               description={
                 activeFilterCount > 0
-                  ? "Try widening the filters or clearing the search term to bring matching orders back."
-                  : "Create the first order to activate order tracking, customer detail links, and invoice actions."
+                  ? "Thử mở rộng bộ lọc hoặc xoá từ khoá tìm kiếm để hiển thị đơn hàng phù hợp."
+                  : "Tạo đơn hàng đầu tiên để kích hoạt theo dõi đơn hàng, liên kết khách hàng và thao tác hoá đơn."
               }
               action={
                 activeFilterCount > 0 ? (
@@ -413,12 +413,12 @@ export default function OrdersPage() {
                       setAssigneeFilter("all");
                     }}
                   >
-                    Clear filters
+                    Xóa bộ lọc
                   </Button>
                 ) : (
                   <Button onClick={() => navigate("/orders/new")} disabled={!canCreateOrders}>
                     <Plus className="mr-2 size-4" />
-                    Create order
+                    Tạo đơn hàng
                   </Button>
                 )
               }
@@ -429,16 +429,16 @@ export default function OrdersPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Order</TableHead>
-                      <TableHead>Customer</TableHead>
-                      <TableHead className="text-right">Total</TableHead>
-                      <TableHead>Created</TableHead>
-                      <TableHead>Expected delivery</TableHead>
-                      <TableHead>Payment</TableHead>
-                      <TableHead>Shipping</TableHead>
-                      <TableHead>Assignee</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead>Đơn hàng</TableHead>
+                      <TableHead>Khách hàng</TableHead>
+                      <TableHead className="text-right">Tổng tiền</TableHead>
+                      <TableHead>Ngày tạo</TableHead>
+                      <TableHead>Ngày giao dự kiến</TableHead>
+                      <TableHead>Thanh toán</TableHead>
+                      <TableHead>Vận chuyển</TableHead>
+                      <TableHead>Phụ trách</TableHead>
+                      <TableHead>Trạng thái</TableHead>
+                      <TableHead className="text-right">Thao tác</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -448,7 +448,7 @@ export default function OrdersPage() {
                           <div className="space-y-1">
                             <p className="font-medium">{order.orderNumber}</p>
                             <p className="text-sm text-muted-foreground">
-                              {order.paymentMethod || "No payment method"}
+                              {order.paymentMethod || "Chưa có phương thức"}
                             </p>
                           </div>
                         </TableCell>
@@ -475,8 +475,8 @@ export default function OrdersPage() {
                         </TableCell>
                         <TableCell>
                           {order.assignedTo
-                            ? assignedNameById.get(order.assignedTo) ?? "Assigned"
-                            : "Unassigned"}
+                            ? assignedNameById.get(order.assignedTo) ?? "Đã phân công"
+                            : "Chưa phân công"}
                         </TableCell>
                         <TableCell>
                           <StatusPill value={order.status} />
@@ -484,7 +484,7 @@ export default function OrdersPage() {
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
                             <Button type="button" variant="outline" size="sm" asChild>
-                              <Link to={`/orders/${order.id}`}>Detail</Link>
+                              <Link to={`/orders/${order.id}`}>Chi tiết</Link>
                             </Button>
 
                             <DropdownMenu>
@@ -497,15 +497,15 @@ export default function OrdersPage() {
                                 <DropdownMenuItem
                                   onClick={async () => {
                                     await navigator.clipboard.writeText(order.orderNumber);
-                                    toast.success("Order number copied");
+                                    toast.success("Đã sao chép mã đơn");
                                   }}
                                 >
                                   <Copy className="size-4" />
-                                  Copy order number
+                                  Sao chép mã đơn
                                 </DropdownMenuItem>
                                 {canUpdateOrders ? (
                                   <DropdownMenuItem onClick={() => openEditDialog(order)}>
-                                    Update status
+                                    Cập nhật trạng thái
                                   </DropdownMenuItem>
                                 ) : null}
                                 {canUpdateOrders ? (
@@ -514,7 +514,7 @@ export default function OrdersPage() {
                                     className="text-destructive focus:text-destructive"
                                     onClick={() => cancelMutation.mutate(order)}
                                   >
-                                    Cancel order
+                                    Huỷ đơn hàng
                                   </DropdownMenuItem>
                                 ) : null}
                               </DropdownMenuContent>
@@ -529,12 +529,12 @@ export default function OrdersPage() {
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-muted-foreground">
-                  Showing {orders.length} of {pagination?.total ?? orders.length} orders
+                  Hiển thị {orders.length} / {pagination?.total ?? orders.length} đơn hàng
                 </p>
 
                 <div className="flex items-center gap-2">
                   <Label htmlFor="order-limit" className="text-xs text-muted-foreground">
-                    Rows
+                    Hàng
                   </Label>
                   <Select
                     value={String(limit)}
@@ -560,10 +560,10 @@ export default function OrdersPage() {
                     disabled={page <= 1}
                     onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
                   >
-                    Previous
+                    Trước
                   </Button>
                   <span className="text-sm text-muted-foreground">
-                    Page {pagination?.page ?? page} / {pagination?.totalPages ?? 1}
+                    Trang {pagination?.page ?? page} / {pagination?.totalPages ?? 1}
                   </span>
                   <Button
                     type="button"
@@ -572,7 +572,7 @@ export default function OrdersPage() {
                     disabled={page >= (pagination?.totalPages ?? 1)}
                     onClick={() => setPage((prev) => prev + 1)}
                   >
-                    Next
+                    Tiếp
                   </Button>
                 </div>
               </div>
@@ -584,79 +584,79 @@ export default function OrdersPage() {
       <Dialog open={Boolean(editingOrder)} onOpenChange={(open) => !open && setEditingOrder(null)}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Update order status</DialogTitle>
+            <DialogTitle>Cập nhật trạng thái đơn hàng</DialogTitle>
             <DialogDescription>
-              {editingOrder?.orderNumber ?? "Order"} - keep order, payment, and shipping states aligned before the next handoff.
+              {editingOrder?.orderNumber ?? "Đơn hàng"} - đồng bộ trạng thái đơn hàng, thanh toán và vận chuyển trước khi chuyển giao.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
-                <Label>Order status</Label>
+                <Label>Trạng thái đơn hàng</Label>
                 <Select value={status} onValueChange={(value) => setStatus(value as OrderRecord["status"])}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="draft">Draft</SelectItem>
-                    <SelectItem value="pending">Pending</SelectItem>
-                    <SelectItem value="confirmed">Confirmed</SelectItem>
-                    <SelectItem value="completed">Completed</SelectItem>
-                    <SelectItem value="cancelled">Cancelled</SelectItem>
+                    <SelectItem value="draft">Nháp</SelectItem>
+                    <SelectItem value="pending">Chờ xử lý</SelectItem>
+                    <SelectItem value="confirmed">Đã xác nhận</SelectItem>
+                    <SelectItem value="completed">Hoàn thành</SelectItem>
+                    <SelectItem value="cancelled">Đã huỷ</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div className="space-y-2">
-                <Label>Payment</Label>
+                <Label>Thanh toán</Label>
                 <Select value={paymentStatus} onValueChange={(value) => setPaymentStatus(value as OrderRecord["paymentStatus"])}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="pending">Pending</SelectItem>
-                    <SelectItem value="paid">Paid</SelectItem>
-                    <SelectItem value="failed">Failed</SelectItem>
-                    <SelectItem value="refunded">Refunded</SelectItem>
+                    <SelectItem value="pending">Chờ xử lý</SelectItem>
+                    <SelectItem value="paid">Đã thanh toán</SelectItem>
+                    <SelectItem value="failed">Thất bại</SelectItem>
+                    <SelectItem value="refunded">Đã hoàn tiền</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div className="space-y-2">
-                <Label>Shipping</Label>
+                <Label>Vận chuyển</Label>
                 <Select value={shippingStatus} onValueChange={(value) => setShippingStatus(value as OrderRecord["shippingStatus"])}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="pending">Pending</SelectItem>
-                    <SelectItem value="shipping">Shipping</SelectItem>
-                    <SelectItem value="completed">Completed</SelectItem>
-                    <SelectItem value="cancelled">Cancelled</SelectItem>
-                    <SelectItem value="returned">Returned</SelectItem>
+                    <SelectItem value="pending">Chờ xử lý</SelectItem>
+                    <SelectItem value="shipping">Đang giao</SelectItem>
+                    <SelectItem value="completed">Hoàn thành</SelectItem>
+                    <SelectItem value="cancelled">Đã huỷ</SelectItem>
+                    <SelectItem value="returned">Đã trả hàng</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="order-notes">Internal notes</Label>
+              <Label htmlFor="order-notes">Ghi chú nội bộ</Label>
               <Textarea
                 id="order-notes"
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
-                placeholder="Add a short explanation for the status change"
+                placeholder="Ghi chú ngắn cho lần cập nhật trạng thái"
               />
             </div>
           </div>
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditingOrder(null)}>
-              Cancel
+              Huỷ
             </Button>
             <Button onClick={handleUpdate} disabled={updateMutation.isPending || !canUpdateOrders}>
-              {updateMutation.isPending ? "Saving..." : "Save update"}
+              {updateMutation.isPending ? "Đang lưu..." : "Lưu cập nhật"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -67,8 +67,8 @@ export default function CustomerDetailPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Missing workspace context"
-        message="Select an organization before opening customer detail."
+        title="Thiếu ngữ cảnh không gian làm việc"
+        message="Vui lòng chọn tổ chức trước khi xem chi tiết khách hàng."
         className="mt-4"
       />
     );
@@ -78,11 +78,11 @@ export default function CustomerDetailPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Customer detail unavailable"
+        title="Không tìm thấy khách hàng"
         message={
           detailQuery.isError
             ? getApiErrorMessage(detailQuery.error)
-            : "Customer details are not available."
+            : "Thông tin khách hàng không khả dụng."
         }
         className="mt-4"
       />
@@ -94,14 +94,14 @@ export default function CustomerDetailPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Customer detail"
+        eyebrow="Chi tiết khách hàng"
         title={customer.name}
-        description="Review the customer's primary contact profile and move directly into their recent order history."
+        description="Xem hồ sơ liên hệ và lịch sử đơn hàng gần đây của khách hàng."
         actions={
           <Button asChild variant="outline">
             <Link to="/customers">
               <ArrowLeft className="mr-2 size-4" />
-              Back to customers
+              Quay lại danh sách
             </Link>
           </Button>
         }
@@ -109,40 +109,40 @@ export default function CustomerDetailPage() {
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Contact profile</CardTitle>
+          <CardTitle className="text-base">Hồ sơ liên hệ</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-          <InfoItem label="Ma khach" value={customer.customerCode || "-"} />
-          <InfoItem label="Loai khach" value={customer.customerType || "-"} />
-          <InfoItem label="Trang thai" value={customer.status || "-"} />
-          <InfoItem label="Nguoi lien he" value={customer.contactPerson || "-"} />
-          <InfoItem label="So dien thoai" value={customer.phone || "-"} />
+          <InfoItem label="Mã khách" value={customer.customerCode || "-"} />
+          <InfoItem label="Loại khách" value={customer.customerType || "-"} />
+          <InfoItem label="Trạng thái" value={customer.status || "-"} />
+          <InfoItem label="Người liên hệ" value={customer.contactPerson || "-"} />
+          <InfoItem label="Số điện thoại" value={customer.phone || "-"} />
           <InfoItem label="Email" value={customer.email || "-"} />
-          <InfoItem label="Cong ty" value={customer.companyName || "-"} />
-          <InfoItem label="Ma so thue" value={customer.taxCode || "-"} />
-          <InfoItem label="Dia chi" value={customer.address || "-"} />
-          <InfoItem label="Kenh nguon" value={customer.sourceChannel || "-"} />
-          <InfoItem label="PT thanh toan ua thich" value={customer.preferredPaymentMethod || "-"} />
-          <InfoItem label="Hang loyalty" value={customer.loyaltyTier || "-"} />
-          <InfoItem label="Diem loyalty" value={String(customer.loyaltyPoints ?? 0)} />
-          <InfoItem label="Cong no hien tai" value={formatCurrency(customer.currentDebt ?? 0)} />
-          <InfoItem label="Han muc cong no" value={formatCurrency(customer.creditLimit ?? 0)} />
-          <InfoItem label="Ghi chu" value={customer.notes || "-"} />
+          <InfoItem label="Công ty" value={customer.companyName || "-"} />
+          <InfoItem label="Mã số thuế" value={customer.taxCode || "-"} />
+          <InfoItem label="Địa chỉ" value={customer.address || "-"} />
+          <InfoItem label="Kênh nguồn" value={customer.sourceChannel || "-"} />
+          <InfoItem label="PT thanh toán ưa thích" value={customer.preferredPaymentMethod || "-"} />
+          <InfoItem label="Hạng thành viên" value={customer.loyaltyTier || "-"} />
+          <InfoItem label="Điểm tích lũy" value={String(customer.loyaltyPoints ?? 0)} />
+          <InfoItem label="Công nợ hiện tại" value={formatCurrency(customer.currentDebt ?? 0)} />
+          <InfoItem label="Hạn mức công nợ" value={formatCurrency(customer.creditLimit ?? 0)} />
+          <InfoItem label="Ghi chú" value={customer.notes || "-"} />
         </CardContent>
       </Card>
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Commercial summary</CardTitle>
+          <CardTitle className="text-base">Tổng hợp kinh doanh</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-3">
-          <InfoItem label="Tong so don" value={String(detailQuery.data.stats.orderCount)} />
+          <InfoItem label="Tổng số đơn" value={String(detailQuery.data.stats.orderCount)} />
           <InfoItem
-            label="Lifetime value"
+            label="Giá trị trọn đời"
             value={formatCurrency(detailQuery.data.stats.lifetimeValue)}
           />
           <InfoItem
-            label="Lan mua gan nhat"
+            label="Lần mua gần nhất"
             value={
               detailQuery.data.stats.lastOrderAt
                 ? formatDateTime(detailQuery.data.stats.lastOrderAt)
@@ -154,25 +154,25 @@ export default function CustomerDetailPage() {
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Don hang gan day</CardTitle>
+          <CardTitle className="text-base">Đơn hàng gần đây</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Ma don</TableHead>
-                <TableHead>Ngay tao</TableHead>
-                <TableHead className="text-right">Tong tien</TableHead>
-                <TableHead>Thanh toan</TableHead>
-                <TableHead>Van chuyen</TableHead>
-                <TableHead>Trang thai</TableHead>
+                <TableHead>Mã đơn</TableHead>
+                <TableHead>Ngày tạo</TableHead>
+                <TableHead className="text-right">Tổng tiền</TableHead>
+                <TableHead>Thanh toán</TableHead>
+                <TableHead>Vận chuyển</TableHead>
+                <TableHead>Trạng thái</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {recentOrders.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="h-20 text-center text-muted-foreground">
-                    Khach hang chua co don hang.
+                    Khách hàng chưa có đơn hàng.
                   </TableCell>
                 </TableRow>
               ) : (

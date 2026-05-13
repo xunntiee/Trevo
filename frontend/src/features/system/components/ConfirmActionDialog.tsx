@@ -38,15 +38,15 @@ export function ConfirmActionDialog({
 
         <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-muted-foreground">
           <AlertTriangle className="mb-2 size-4 text-destructive" />
-          This action keeps historical data but removes the item from active day-to-day operations.
+          Thao tác này giữ lại dữ liệu lịch sử nhưng loại bỏ mục khỏi hoạt động hàng ngày.
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            Huỷ
           </Button>
           <Button variant="destructive" disabled={isPending} onClick={onConfirm}>
-            {isPending ? "Processing..." : confirmLabel}
+            {isPending ? "Đang xử lý..." : confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

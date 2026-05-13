@@ -88,7 +88,7 @@ export default function StockPage() {
       return createStockTransaction(context, payload);
     },
     onSuccess: async () => {
-      toast.success("Stock transaction created");
+      toast.success("Đã tạo giao dịch kho");
       setQuantity("1");
       setNotes("");
       await Promise.all([
@@ -126,18 +126,18 @@ export default function StockPage() {
     event.preventDefault();
 
     if (!productId) {
-      toast.error("Please select a product");
+      toast.error("Vui lòng chọn sản phẩm");
       return;
     }
 
     const quantityValue = Number(quantity);
     if (!Number.isInteger(quantityValue) || quantityValue === 0) {
-      toast.error("Quantity must be a non-zero integer");
+      toast.error("Số lượng phải là số nguyên khác 0");
       return;
     }
 
     if ((type === "in" || type === "out") && quantityValue < 0) {
-      toast.error("Use positive quantity for IN and OUT movements");
+      toast.error("Sử dụng số lượng dương cho nhập kho và xuất kho");
       return;
     }
 
@@ -157,8 +157,8 @@ export default function StockPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Missing workspace context"
-        message="Select an organization before working with stock controls."
+        title="Thiếu ngữ cảnh không gian làm việc"
+        message="Vui lòng chọn tổ chức trước khi quản lý kho."
         className="mt-4"
       />
     );
@@ -168,8 +168,8 @@ export default function StockPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Khong co quyen xem kho"
-        message="Trang kho can quyen xem ton kho va san pham."
+        title="Không có quyền xem kho"
+        message="Trang kho cần quyền xem tồn kho và sản phẩm."
         className="mt-4"
       />
     );
@@ -178,47 +178,47 @@ export default function StockPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Inventory"
-        title="Stock control desk"
-        description="Record inbound, outbound, and adjustment movements while keeping current stock and transaction history visible side by side."
+        eyebrow="Kho hàng"
+        title="Quản lý kho"
+        description="Ghi nhận nhập, xuất và điều chỉnh tồn kho, đồng thời theo dõi số lượng hiện tại và lịch sử giao dịch."
       />
 
       <div className="grid gap-4 md:grid-cols-3">
         <MetricCard
           icon={Boxes}
-          label="Tracked products"
+          label="Sản phẩm theo dõi"
           value={String(productsQuery.data?.length ?? 0)}
-          hint="Catalog items currently participating in stock control"
+          hint="Sản phẩm trong danh mục đang được theo dõi tồn kho"
         />
         <MetricCard
           icon={ArrowUpFromLine}
-          label="Units on hand"
+          label="Tổng tồn kho"
           value={String(totalUnits)}
-          hint="Combined on-hand quantity across all products"
+          hint="Tổng số lượng tồn kho của tất cả sản phẩm"
         />
         <MetricCard
           icon={SlidersHorizontal}
-          label="Low stock watch"
+          label="Cảnh báo tồn thấp"
           value={String(lowStockCount)}
-          hint="Products at or below the current alert threshold of 10 units"
+          hint="Sản phẩm có số lượng tồn kho bằng hoặc dưới ngưỡng cảnh báo 10 đơn vị"
         />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[0.92fr_1.08fr]">
         <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
           <CardHeader>
-            <CardTitle className="text-base">Create stock transaction</CardTitle>
+            <CardTitle className="text-base">Tạo giao dịch kho</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Use this panel for manual inventory movements during operations or demo recovery.
+              Sử dụng bảng này để ghi nhận giao dịch kho thủ công trong quá trình vận hành.
             </p>
           </CardHeader>
           <CardContent>
             <form className="space-y-4" onSubmit={handleSubmit}>
               <div className="space-y-2">
-                <Label htmlFor="stock-product">Product</Label>
+                <Label htmlFor="stock-product">Sản phẩm</Label>
                 <Select value={productId} onValueChange={setProductId} required>
                   <SelectTrigger id="stock-product">
-                    <SelectValue placeholder="Select a product" />
+                    <SelectValue placeholder="Chọn sản phẩm" />
                   </SelectTrigger>
                   <SelectContent>
                     {(productsQuery.data ?? []).map((product) => (
@@ -232,25 +232,25 @@ export default function StockPage() {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="stock-type">Movement type</Label>
+                  <Label htmlFor="stock-type">Loại giao dịch</Label>
                   <Select
                     value={type}
                     onValueChange={(value) => setType(value as "in" | "out" | "adjustment")}
                     required
                   >
                     <SelectTrigger id="stock-type">
-                      <SelectValue placeholder="Select type" />
+                      <SelectValue placeholder="Chọn loại" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="in">IN</SelectItem>
-                      <SelectItem value="out">OUT</SelectItem>
-                      <SelectItem value="adjustment">ADJUSTMENT</SelectItem>
+                      <SelectItem value="in">Nhập kho</SelectItem>
+                      <SelectItem value="out">Xuất kho</SelectItem>
+                      <SelectItem value="adjustment">Điều chỉnh</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="stock-quantity">Quantity</Label>
+                  <Label htmlFor="stock-quantity">Số lượng</Label>
                   <Input
                     id="stock-quantity"
                     type="number"
@@ -263,18 +263,18 @@ export default function StockPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="stock-notes">Notes</Label>
+                <Label htmlFor="stock-notes">Ghi chú</Label>
                 <Textarea
                   id="stock-notes"
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Why this transaction happened, who requested it, or what it corrects"
+                  placeholder="Lý do giao dịch, người yêu cầu hoặc nội dung điều chỉnh"
                 />
               </div>
 
               <div className="flex justify-end">
                 <Button type="submit" disabled={createMutation.isPending || !canCreateStockTransactions}>
-                  {createMutation.isPending ? "Saving..." : "Create transaction"}
+                  {createMutation.isPending ? "Đang lưu..." : "Tạo giao dịch"}
                 </Button>
               </div>
             </form>
@@ -284,7 +284,7 @@ export default function StockPage() {
         <div className="space-y-4">
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-base">Current quantities</CardTitle>
+              <CardTitle className="text-base">Tồn kho hiện tại</CardTitle>
             </CardHeader>
             <CardContent>
               {productsQuery.isError ? (
@@ -292,8 +292,8 @@ export default function StockPage() {
               ) : (productsQuery.data ?? []).length === 0 ? (
                 <EmptyState
                   icon={PackageSearch}
-                  title="No products available"
-                  description="Create products first so stock tracking has real catalog items to work with."
+                  title="Chưa có sản phẩm"
+                  description="Tạo sản phẩm trước để hệ thống kho có dữ liệu theo dõi."
                   className="min-h-[220px]"
                 />
               ) : (
@@ -301,9 +301,9 @@ export default function StockPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Product</TableHead>
-                        <TableHead className="text-right">Quantity</TableHead>
-                        <TableHead>Status</TableHead>
+                        <TableHead>Sản phẩm</TableHead>
+                        <TableHead className="text-right">Số lượng</TableHead>
+                        <TableHead>Trạng thái</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -322,10 +322,10 @@ export default function StockPage() {
                               }
                               label={
                                 product.currentStock <= 0
-                                  ? "Out of stock"
+                                  ? "Hết hàng"
                                   : product.currentStock <= 10
-                                    ? "Low"
-                                    : "Healthy"
+                                    ? "Tồn thấp"
+                                    : "Đủ hàng"
                               }
                             />
                           </TableCell>
@@ -340,7 +340,7 @@ export default function StockPage() {
 
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-base">Latest transactions</CardTitle>
+              <CardTitle className="text-base">Giao dịch gần đây</CardTitle>
             </CardHeader>
             <CardContent>
               {transactionsQuery.isError ? (
@@ -348,8 +348,8 @@ export default function StockPage() {
               ) : (transactionsQuery.data?.data ?? []).length === 0 ? (
                 <EmptyState
                   icon={ArrowDownToLine}
-                  title="No stock movements yet"
-                  description="Once the first stock transaction is recorded, the movement log appears here for traceability."
+                  title="Chưa có giao dịch kho"
+                  description="Khi giao dịch kho đầu tiên được ghi nhận, lịch sử giao dịch sẽ hiển thị tại đây."
                   className="min-h-[220px]"
                 />
               ) : (
@@ -357,10 +357,10 @@ export default function StockPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Product</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead className="text-right">Qty</TableHead>
-                        <TableHead>Created</TableHead>
+                        <TableHead>Sản phẩm</TableHead>
+                        <TableHead>Loại</TableHead>
+                        <TableHead className="text-right">SL</TableHead>
+                        <TableHead>Ngày tạo</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -378,7 +378,13 @@ export default function StockPage() {
                                     ? "shipping"
                                     : "confirmed"
                               }
-                              label={transaction.type.toUpperCase()}
+                              label={
+                                transaction.type === "in"
+                                  ? "Nhập kho"
+                                  : transaction.type === "out"
+                                    ? "Xuất kho"
+                                    : "Điều chỉnh"
+                              }
                             />
                           </TableCell>
                           <TableCell className="text-right">{transaction.quantity}</TableCell>

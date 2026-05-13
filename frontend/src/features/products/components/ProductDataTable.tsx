@@ -70,9 +70,9 @@ export function ProductDataTable({
     <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
       <CardHeader className="flex flex-row items-center justify-between gap-3">
         <div>
-          <CardTitle className="text-base">Catalog table</CardTitle>
+          <CardTitle className="text-base">Bảng sản phẩm</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            Pricing, stock, and availability in one place.
+            Giá, tồn kho và trạng thái tập trung tại một nơi.
           </p>
         </div>
       </CardHeader>
@@ -85,20 +85,20 @@ export function ProductDataTable({
         ) : products.length === 0 ? (
           <EmptyState
             icon={hasFilters ? PackageSearch : ArchiveX}
-            title={hasFilters ? "No matching products" : "No products yet"}
+            title={hasFilters ? "Không tìm thấy sản phẩm" : "Chưa có sản phẩm"}
             description={
               hasFilters
-                ? "Try changing the search term or reset filters to widen the result set."
-                : "Create the first product to start managing catalog pricing and stock."
+                ? "Thử thay đổi từ khoá tìm kiếm hoặc đặt lại bộ lọc để mở rộng kết quả."
+                : "Tạo sản phẩm đầu tiên để bắt đầu quản lý giá và tồn kho."
             }
             action={
               <>
                 {hasFilters ? (
                   <Button variant="outline" onClick={onResetFilters}>
-                    Reset filters
+                    Đặt lại bộ lọc
                   </Button>
                 ) : null}
-                <Button onClick={onCreateProduct} disabled={!canCreateProduct}>Create product</Button>
+                <Button onClick={onCreateProduct} disabled={!canCreateProduct}>Tạo sản phẩm</Button>
               </>
             }
           />
@@ -107,14 +107,14 @@ export function ProductDataTable({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Product</TableHead>
-                  <TableHead>Category</TableHead>
+                  <TableHead>Sản phẩm</TableHead>
+                  <TableHead>Danh mục</TableHead>
                   <TableHead>SKU</TableHead>
-                  <TableHead className="text-right">Cost</TableHead>
-                  <TableHead className="text-right">Sale</TableHead>
-                  <TableHead className="text-right">Stock</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="text-right">Giá vốn</TableHead>
+                  <TableHead className="text-right">Giá bán</TableHead>
+                  <TableHead className="text-right">Tồn kho</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -139,10 +139,10 @@ export function ProductDataTable({
                             <p className="font-medium">{product.name}</p>
                             <p className="text-xs text-muted-foreground">
                               {product.brand ? `${product.brand} • ` : ""}
-                              {product.unit ?? "No unit set"}
+                              {product.unit ?? "Chưa đặt đơn vị"}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              Min {product.minOrderQty} / step {product.orderQtyStep}
+                              Tối thiểu {product.minOrderQty} / bước {product.orderQtyStep}
                             </p>
                           </div>
                         </div>
@@ -191,16 +191,16 @@ export function ProductDataTable({
                                 : "border-muted-foreground/30 bg-muted/30 text-muted-foreground"
                             }
                           >
-                            {product.isActive ? "Active" : "Inactive"}
+                            {product.isActive ? "Hoạt động" : "Ngưng bán"}
                           </Badge>
                           {product.isPublic ? (
                             <Badge variant="outline" className="border-sky-500/30 bg-sky-500/5 text-sky-600">
-                              Public
+                              Công khai
                             </Badge>
                           ) : null}
                           {product.isFeatured ? (
                             <Badge variant="outline" className="border-amber-500/30 bg-amber-500/5 text-amber-600">
-                              Featured
+                              Nổi bật
                             </Badge>
                           ) : null}
                         </div>
@@ -223,7 +223,7 @@ export function ProductDataTable({
                             {canEditProduct ? (
                               <DropdownMenuItem onClick={() => onEditProduct(product)}>
                                 <PencilLine className="mr-2 size-4" />
-                                Edit product
+                                Sửa sản phẩm
                               </DropdownMenuItem>
                             ) : null}
                             {canToggleProductActive ? (
@@ -235,7 +235,7 @@ export function ProductDataTable({
                                 ) : (
                                   <Power className="mr-2 size-4" />
                                 )}
-                                {product.isActive ? "Pause selling" : "Activate product"}
+                                {product.isActive ? "Tạm ngưng bán" : "Kích hoạt bán"}
                               </DropdownMenuItem>
                             ) : null}
                             {canDeleteProduct ? (
@@ -244,7 +244,7 @@ export function ProductDataTable({
                                 onClick={() => onDeleteProduct(product)}
                               >
                                 <Trash2 className="mr-2 size-4" />
-                                Delete product
+                                Xoá sản phẩm
                               </DropdownMenuItem>
                             ) : null}
                           </DropdownMenuContent>

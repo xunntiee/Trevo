@@ -98,9 +98,9 @@ docker compose exec backend npm run demo:seed
 
 ## Demo Access
 
-- frontend: `http://localhost:5173`
+- frontend: `http://localhost:5100`
 - backend: `http://localhost:4000`
-- public order: `http://localhost:5173/trevo-demo/order`
+- public order: `http://localhost:5100/trevo-demo/order`
 
 Owner:
 - `owner.demo@trevo.local`

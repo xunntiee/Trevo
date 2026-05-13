@@ -139,9 +139,9 @@ export function WorkspaceMemberProfileDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Edit member profile</DialogTitle>
+          <DialogTitle>Sửa hồ sơ thành viên</DialogTitle>
           <DialogDescription>
-            Maintain directory quality so assignment, ownership, and org structure stay usable.
+            Duy trì chất lượng danh bạ để phân công, quyền sở hữu và cơ cấu tổ chức luôn chính xác.
           </DialogDescription>
         </DialogHeader>
 
@@ -162,7 +162,7 @@ export function WorkspaceMemberProfileDialog({
         <div className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="member-avatar-url">Avatar URL</Label>
+              <Label htmlFor="member-avatar-url">URL ảnh đại diện</Label>
               <Input
                 id="member-avatar-url"
                 value={avatarUrl}
@@ -174,16 +174,16 @@ export function WorkspaceMemberProfileDialog({
               ) : null}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="member-status">Status</Label>
+              <Label htmlFor="member-status">Trạng thái</Label>
               <Select value={status} onValueChange={setStatus}>
                 <SelectTrigger id="member-status">
-                  <SelectValue placeholder="Select status" />
+                  <SelectValue placeholder="Chọn trạng thái" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="active">active</SelectItem>
-                  <SelectItem value="probation">probation</SelectItem>
-                  <SelectItem value="on-leave">on-leave</SelectItem>
-                  <SelectItem value="inactive">inactive</SelectItem>
+                  <SelectItem value="active">Đang làm việc</SelectItem>
+                  <SelectItem value="probation">Thử việc</SelectItem>
+                  <SelectItem value="on-leave">Nghỉ phép</SelectItem>
+                  <SelectItem value="inactive">Ngưng hoạt động</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -191,7 +191,7 @@ export function WorkspaceMemberProfileDialog({
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="member-code">Member code</Label>
+              <Label htmlFor="member-code">Mã thành viên</Label>
               <Input
                 id="member-code"
                 value={memberCode}
@@ -200,7 +200,7 @@ export function WorkspaceMemberProfileDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="member-employee-code">Employee code</Label>
+              <Label htmlFor="member-employee-code">Mã nhân viên</Label>
               <Input
                 id="member-employee-code"
                 value={employeeCode}
@@ -212,16 +212,16 @@ export function WorkspaceMemberProfileDialog({
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="member-job-title">Job title</Label>
+              <Label htmlFor="member-job-title">Chức danh</Label>
               <Input
                 id="member-job-title"
                 value={jobTitle}
                 onChange={(event) => setJobTitle(event.target.value)}
-                placeholder="Store lead"
+                placeholder="Trưởng cửa hàng"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="member-joined-at">Joined date</Label>
+              <Label htmlFor="member-joined-at">Ngày gia nhập</Label>
               <Input
                 id="member-joined-at"
                 type="date"
@@ -236,13 +236,13 @@ export function WorkspaceMemberProfileDialog({
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="member-department">Department</Label>
+              <Label htmlFor="member-department">Phòng ban</Label>
               <Select value={departmentId} onValueChange={setDepartmentId}>
                 <SelectTrigger id="member-department">
-                  <SelectValue placeholder="No department" />
+                  <SelectValue placeholder="Chưa có phòng ban" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">No department</SelectItem>
+                  <SelectItem value="none">Chưa có phòng ban</SelectItem>
                   {sortedDepartments.map((department) => (
                     <SelectItem key={department.id} value={department.id}>
                       {department.name}
@@ -252,13 +252,13 @@ export function WorkspaceMemberProfileDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="member-job-role">Job role</Label>
+              <Label htmlFor="member-job-role">Vai trò</Label>
               <Select value={jobRoleId} onValueChange={setJobRoleId}>
                 <SelectTrigger id="member-job-role">
-                  <SelectValue placeholder="No job role" />
+                  <SelectValue placeholder="Chưa có vai trò" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">No job role</SelectItem>
+                  <SelectItem value="none">Chưa có vai trò</SelectItem>
                   {sortedJobRoles.map((jobRole) => (
                     <SelectItem key={jobRole.id} value={jobRole.id}>
                       {jobRole.name}
@@ -271,7 +271,7 @@ export function WorkspaceMemberProfileDialog({
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="member-phone">Phone</Label>
+              <Label htmlFor="member-phone">Số điện thoại</Label>
               <Input
                 id="member-phone"
                 value={phone}
@@ -281,12 +281,12 @@ export function WorkspaceMemberProfileDialog({
               {fieldErrors.phone ? <p className="text-xs text-destructive">{fieldErrors.phone}</p> : null}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="member-address">Address</Label>
+              <Label htmlFor="member-address">Địa chỉ</Label>
               <Input
                 id="member-address"
                 value={address}
                 onChange={(event) => setAddress(event.target.value)}
-                placeholder="Internal contact address"
+                placeholder="Địa chỉ liên hệ nội bộ"
               />
             </div>
           </div>
@@ -294,16 +294,16 @@ export function WorkspaceMemberProfileDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            Huỷ
           </Button>
           <Button disabled={isPending || !member} onClick={() => void handleSubmit()}>
             {isPending ? (
               <>
                 <LoaderCircle className="mr-2 size-4 animate-spin" />
-                Saving...
+                Đang lưu...
               </>
             ) : (
-              "Save profile"
+              "Lưu hồ sơ"
             )}
           </Button>
         </DialogFooter>

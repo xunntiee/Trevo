@@ -6,7 +6,7 @@ export default function ApiKeysPage() {
       <div>
         <h2 className="text-2xl font-semibold">API keys</h2>
         <p className="text-sm text-muted-foreground">
-          Standalone view for external integration credentials.
+          Quản lý khóa truy cập cho tích hợp bên ngoài.
         </p>
       </div>
       <ApiKeysManager />

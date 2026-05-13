@@ -84,7 +84,7 @@ export default function CashflowPage() {
       return syncOrdersToIncomes(context);
     },
     onSuccess: async (result) => {
-      toast.success(`Synced ${result.syncedCount} order incomes`);
+      toast.success(`Đã đồng bộ ${result.syncedCount} thu nhập từ đơn hàng`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["cashflow-summary", context?.organizationId] }),
         queryClient.invalidateQueries({ queryKey: ["cashflow-incomes", context?.organizationId] }),
@@ -103,7 +103,7 @@ export default function CashflowPage() {
       return syncStockInToExpenses(context);
     },
     onSuccess: async (result) => {
-      toast.success(`Synced ${result.syncedCount} stock expenses`);
+      toast.success(`Đã đồng bộ ${result.syncedCount} chi phí từ nhập kho`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["cashflow-summary", context?.organizationId] }),
         queryClient.invalidateQueries({ queryKey: ["cashflow-expenses", context?.organizationId] }),
@@ -133,8 +133,8 @@ export default function CashflowPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Missing workspace context"
-        message="Select an organization before reviewing cashflow."
+        title="Thiếu ngữ cảnh không gian làm việc"
+        message="Vui lòng chọn tổ chức trước khi xem dòng tiền."
         className="mt-4"
       />
     );
@@ -144,8 +144,8 @@ export default function CashflowPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Khong co quyen xem cashflow"
-        message="Role hien tai chua duoc cap quyen truy cap cashflow."
+        title="Không có quyền xem dòng tiền"
+        message="Vai trò hiện tại chưa được cấp quyền xem dòng tiền."
         className="mt-4"
       />
     );
@@ -154,9 +154,9 @@ export default function CashflowPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Finance"
-        title="Cashflow center"
-        description="Monitor income, expenses, and synchronization coverage from sales and stock intake."
+        eyebrow="Tài chính"
+        title="Quản lý dòng tiền"
+        description="Theo dõi thu nhập, chi phí và tình trạng đồng bộ từ bán hàng và nhập kho."
         actions={
           <>
             <Button
@@ -165,7 +165,7 @@ export default function CashflowPage() {
               disabled={syncOrdersMutation.isPending || !canSyncCashflow}
             >
               <RefreshCw className="mr-2 size-4" />
-              Sync orders
+              Đồng bộ đơn hàng
             </Button>
             <Button
               variant="outline"
@@ -173,7 +173,7 @@ export default function CashflowPage() {
               disabled={syncStockMutation.isPending || !canSyncCashflow}
             >
               <RefreshCw className="mr-2 size-4" />
-              Sync stock-in
+              Đồng bộ nhập kho
             </Button>
           </>
         }
@@ -186,34 +186,34 @@ export default function CashflowPage() {
       <div className="grid gap-4 md:grid-cols-3">
         <MetricCard
           icon={TrendingUp}
-          label="Income"
+          label="Thu nhập"
           value={formatCurrency(summary.income)}
-          hint="Revenue records generated from paid orders"
+          hint="Doanh thu được ghi nhận từ các đơn hàng đã thanh toán"
         />
         <MetricCard
           icon={TrendingDown}
-          label="Expense"
+          label="Chi phí"
           value={formatCurrency(summary.expense)}
-          hint="Stock intake and other tracked cash outflow"
+          hint="Nhập kho và các khoản chi khác được theo dõi"
         />
         <MetricCard
           icon={Wallet}
-          label="Net"
+          label="Lợi nhuận ròng"
           value={formatCurrency(summary.net)}
-          hint="Current operating cash position in Trevo"
+          hint="Số dư tiền mặt vận hành hiện tại trên Trevo"
         />
       </div>
 
       <Tabs defaultValue="incomes" className="space-y-4">
         <TabsList>
-          <TabsTrigger value="incomes">Incomes</TabsTrigger>
-          <TabsTrigger value="expenses">Expenses</TabsTrigger>
+          <TabsTrigger value="incomes">Thu nhập</TabsTrigger>
+          <TabsTrigger value="expenses">Chi phí</TabsTrigger>
         </TabsList>
 
         <TabsContent value="incomes">
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-base">Income records</CardTitle>
+              <CardTitle className="text-base">Danh sách thu nhập</CardTitle>
             </CardHeader>
             <CardContent>
               {incomesQuery.isError ? (
@@ -221,8 +221,8 @@ export default function CashflowPage() {
               ) : (incomesQuery.data?.data ?? []).length === 0 ? (
                 <EmptyState
                   icon={Landmark}
-                  title="No income records yet"
-                  description="Paid orders will sync into income records, or you can trigger the sync action again from the header."
+                  title="Chưa có bản ghi thu nhập"
+                  description="Đơn hàng đã thanh toán sẽ được đồng bộ thành bản ghi thu nhập, hoặc bạn có thể nhấn đồng bộ lại từ thanh tiêu đề."
                   className="min-h-[280px]"
                 />
               ) : (
@@ -230,9 +230,9 @@ export default function CashflowPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Category</TableHead>
-                        <TableHead className="text-right">Amount</TableHead>
+                        <TableHead>Tên</TableHead>
+                        <TableHead>Danh mục</TableHead>
+                        <TableHead className="text-right">Số tiền</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -254,7 +254,7 @@ export default function CashflowPage() {
         <TabsContent value="expenses">
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-base">Expense records</CardTitle>
+              <CardTitle className="text-base">Danh sách chi phí</CardTitle>
             </CardHeader>
             <CardContent>
               {expensesQuery.isError ? (
@@ -262,8 +262,8 @@ export default function CashflowPage() {
               ) : (expensesQuery.data?.data ?? []).length === 0 ? (
                 <EmptyState
                   icon={Wallet}
-                  title="No expense records yet"
-                  description="Stock intake and other outgoing costs will appear here after synchronization."
+                  title="Chưa có bản ghi chi phí"
+                  description="Nhập kho và các khoản chi khác sẽ hiển thị tại đây sau khi đồng bộ."
                   className="min-h-[280px]"
                 />
               ) : (
@@ -271,9 +271,9 @@ export default function CashflowPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Category</TableHead>
-                        <TableHead className="text-right">Amount</TableHead>
+                        <TableHead>Tên</TableHead>
+                        <TableHead>Danh mục</TableHead>
+                        <TableHead className="text-right">Số tiền</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>

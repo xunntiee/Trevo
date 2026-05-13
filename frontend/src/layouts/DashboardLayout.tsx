@@ -20,29 +20,29 @@ import {
 } from "@/components/ui/sidebar";
 
 const pageTitles: Record<string, string> = {
-  "/": "Tong Quan",
-  "/categories": "Danh Muc",
-  "/products": "San Pham",
+  "/": "Tổng quan",
+  "/categories": "Danh mục",
+  "/products": "Sản phẩm",
   "/stocks": "Kho",
-  "/orders": "Don Hang",
-  "/orders/new": "Tao Don Hang",
-  "/orders/:orderId": "Chi Tiet Don Hang",
-  "/customers": "Khach Hang",
-  "/cashflow": "Cashflow",
-  "/settings": "Quan Tri He Thong",
-  "/settings/documents": "Tai Lieu",
-  "/settings/organization": "To Chuc",
-  "/settings/configuration": "Cai Dat",
-  "/settings/account": "Tai Khoan",
-  "/settings/workspace": "To Chuc",
-  "/settings/members": "Thanh Vien Workspace",
-  "/system/api-keys": "API Keys",
+  "/orders": "Đơn hàng",
+  "/orders/new": "Tạo đơn hàng",
+  "/orders/:orderId": "Chi tiết đơn hàng",
+  "/customers": "Khách hàng",
+  "/cashflow": "Dòng tiền",
+  "/settings": "Quản trị hệ thống",
+  "/settings/documents": "Tài liệu",
+  "/settings/organization": "Tổ chức",
+  "/settings/configuration": "Cài đặt",
+  "/settings/account": "Tài khoản",
+  "/settings/workspace": "Tổ chức",
+  "/settings/members": "Thành viên",
+  "/system/api-keys": "API keys",
 };
 
 const dynamicPageTitles: Array<{ matcher: RegExp; title: string }> = [
-  { matcher: /^\/orders\/[^/]+$/, title: "Chi Tiet Don Hang" },
-  { matcher: /^\/orders\/[^/]+\/print$/, title: "In Hoa Don" },
-  { matcher: /^\/customers\/[^/]+$/, title: "Chi Tiet Khach Hang" },
+  { matcher: /^\/orders\/[^/]+$/, title: "Chi tiết đơn hàng" },
+  { matcher: /^\/orders\/[^/]+\/print$/, title: "In hóa đơn" },
+  { matcher: /^\/customers\/[^/]+$/, title: "Chi tiết khách hàng" },
 ];
 
 export default function DashboardLayout() {
@@ -74,7 +74,7 @@ export default function DashboardLayout() {
         avatar: session.user.image || "",
       }
     : { name: "", email: "", avatar: "" };
-  const workspaceLabel = activeOrganization?.name || orgs?.[0]?.name || "Trevo Workspace";
+  const workspaceLabel = activeOrganization?.name || orgs?.[0]?.name || "Trevo";
 
   if (orgsPending) {
     return (
@@ -82,7 +82,7 @@ export default function DashboardLayout() {
         <div className="flex flex-col items-center gap-4">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
           <p className="text-sm text-muted-foreground animate-pulse">
-            Dang tai du lieu workspace...
+            Đang tải dữ liệu không gian làm việc...
           </p>
         </div>
       </div>

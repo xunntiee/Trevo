@@ -32,22 +32,22 @@ export function ProductToolbar({
       <CardContent className="space-y-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight">Catalog filters</h2>
+            <h2 className="text-lg font-semibold tracking-tight">Bộ lọc sản phẩm</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {selectedCategoryName
-                ? `${productCount} product(s) in ${selectedCategoryName}`
-                : `${productCount} product(s) across the catalog`}
+                ? `${productCount} sản phẩm trong ${selectedCategoryName}`
+                : `${productCount} sản phẩm trong danh mục`}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={onResetFilters}>
               <FilterX className="mr-2 size-4" />
-              Reset filters
+              Đặt lại bộ lọc
             </Button>
             <Button onClick={onCreateProduct} disabled={!canCreateProduct}>
               <Plus className="mr-2 size-4" />
-              New product
+              Sản phẩm mới
             </Button>
           </div>
         </div>
@@ -58,7 +58,7 @@ export function ProductToolbar({
             <Input
               value={searchKeyword}
               onChange={(event) => onSearchChange(event.target.value)}
-              placeholder="Search by name, SKU, or barcode"
+              placeholder="Tìm theo tên, SKU hoặc mã vạch"
               className="pl-9"
             />
           </div>
@@ -68,7 +68,7 @@ export function ProductToolbar({
               checked={activeOnly}
               onCheckedChange={(checked) => onActiveOnlyChange(checked === true)}
             />
-            Show active products only
+            Chỉ hiển thị sản phẩm đang bán
           </label>
         </div>
       </CardContent>

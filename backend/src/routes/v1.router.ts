@@ -5,6 +5,7 @@ import categoryRouter from "../modules/category/category.route";
 import stockRouter from "../modules/stock/stock.route";
 import customerRouter from "../modules/customer/customer.route";
 import orderRouter from "../modules/order/order.route";
+import dashboardRouter from "../modules/dashboard/dashboard.route";
 import cashflowRouter from "../modules/cashflow/cashflow.route";
 import apiKeyRouter from "../modules/api-key/api-key.route";
 import workspaceRouter from "../modules/workspace/workspace.route";
@@ -20,6 +21,7 @@ v1Router.get("/", (_req, res) => {
 });
 
 v1Router.use(requireOrgContextMiddleware);
+v1Router.use("/dashboard", dashboardRouter);
 v1Router.use("/products", productRouter);
 v1Router.use("/categories", categoryRouter);
 v1Router.use("/stocks", stockRouter);

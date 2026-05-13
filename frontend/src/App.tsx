@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import DashboardLayout from "./layouts/DashboardLayout";
+import { ErrorBoundary } from "./components/error-boundary";
 import { ProtectedRoute } from "./components/protected-route";
 import { Skeleton } from "./components/ui/skeleton";
 
@@ -42,6 +43,7 @@ function App() {
     <>
       <Toaster richColors position="top-right" />
       <BrowserRouter>
+        <ErrorBoundary>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
@@ -68,7 +70,7 @@ function App() {
                 <Route path="/settings/organization" element={<SystemOrganizationPage />} />
                 <Route path="/settings/configuration" element={<SystemSettingsPage />} />
                 <Route path="/settings/account" element={<SystemAccountPage />} />
-                <Route path="/settings/api-keys" element={<SystemSettingsPage />} />
+                <Route path="/settings/api-keys" element={<ApiKeysPage />} />
                 <Route path="/settings/workspace" element={<Navigate to="/settings/organization" replace />} />
                 <Route path="/settings/members" element={<WorkspaceMembersPage />} />
                 <Route path="/system/api-keys" element={<ApiKeysPage />} />
@@ -78,6 +80,7 @@ function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
+        </ErrorBoundary>
       </BrowserRouter>
     </>
   );

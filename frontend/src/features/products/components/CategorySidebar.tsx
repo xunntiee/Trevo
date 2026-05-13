@@ -177,16 +177,16 @@ export function CategorySidebar({
         <CardHeader className="border-b border-border/60 pb-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-base">Categories</CardTitle>
+              <CardTitle className="text-base">Danh mục</CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">
                 {selectedCategoryName
-                  ? `Filtered by ${selectedCategoryName}`
-                  : "Browse and maintain your product taxonomy"}
+                  ? `Đang lọc theo ${selectedCategoryName}`
+                  : "Duyệt và quản lý phân loại sản phẩm"}
               </p>
             </div>
             <Button size="sm" variant="outline" onClick={openCreateDialog} disabled={!canCreateCategory}>
               <FolderPlus className="mr-2 size-4" />
-              New
+              Mới
             </Button>
           </div>
         </CardHeader>
@@ -201,7 +201,7 @@ export function CategorySidebar({
             )}
           >
             <FolderTree className="size-4" />
-            <span>All products</span>
+            <span>Tất cả sản phẩm</span>
           </button>
 
           {isLoading ? (
@@ -213,13 +213,13 @@ export function CategorySidebar({
           ) : categoryTree.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border/70 bg-muted/20 p-5 text-center">
               <FolderTree className="mx-auto size-9 text-muted-foreground" />
-              <h3 className="mt-3 text-sm font-medium">No categories yet</h3>
+              <h3 className="mt-3 text-sm font-medium">Chưa có danh mục</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Create the first category to keep the catalog organized.
+                Tạo danh mục đầu tiên để sắp xếp sản phẩm gọn gàng hơn.
               </p>
               <Button className="mt-4" size="sm" onClick={openCreateDialog} disabled={!canCreateCategory}>
                 <FolderPlus className="mr-2 size-4" />
-                Create category
+                Tạo danh mục
               </Button>
             </div>
           ) : (
@@ -258,21 +258,21 @@ export function CategorySidebar({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {dialogState.mode === "edit" ? "Edit category" : "Create category"}
+              {dialogState.mode === "edit" ? "Sửa danh mục" : "Tạo danh mục"}
             </DialogTitle>
             <DialogDescription>
-              Use clean, stable category names so products stay easy to browse and filter.
+              Đặt tên danh mục rõ ràng, nhất quán để dễ duyệt và lọc sản phẩm.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="category-name">Name</Label>
+              <Label htmlFor="category-name">Tên</Label>
               <Input
                 id="category-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Example: Accessories"
+                placeholder="Ví dụ: Phụ kiện"
               />
               {fieldErrors.name ? (
                 <p className="text-xs text-destructive">{fieldErrors.name}</p>
@@ -280,13 +280,13 @@ export function CategorySidebar({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="category-parent">Parent category</Label>
+              <Label htmlFor="category-parent">Danh mục cha</Label>
               <Select value={parentCategoryId} onValueChange={setParentCategoryId}>
                 <SelectTrigger id="category-parent">
-                  <SelectValue placeholder="Select parent category" />
+                  <SelectValue placeholder="Chọn danh mục cha" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Root category</SelectItem>
+                  <SelectItem value="none">Danh mục gốc</SelectItem>
                   {categories
                     .filter((category) => category.id !== dialogState.category?.id)
                     .map((category) => (
@@ -302,12 +302,12 @@ export function CategorySidebar({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="category-description">Description</Label>
+              <Label htmlFor="category-description">Mô tả</Label>
               <Input
                 id="category-description"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="Short optional description"
+                placeholder="Mô tả ngắn (không bắt buộc)"
               />
             </div>
           </div>
@@ -320,7 +320,7 @@ export function CategorySidebar({
                 setFieldErrors({});
               }}
             >
-              Cancel
+              Huỷ
             </Button>
             <Button
               disabled={
@@ -332,12 +332,12 @@ export function CategorySidebar({
               {isSaving ? (
                 <>
                   <LoaderCircle className="mr-2 size-4 animate-spin" />
-                  Saving...
+                  Đang lưu...
                 </>
               ) : dialogState.mode === "edit" ? (
-                "Save category"
+                "Lưu danh mục"
               ) : (
-                "Create category"
+                "Tạo danh mục"
               )}
             </Button>
           </DialogFooter>
@@ -351,10 +351,10 @@ export function CategorySidebar({
             setDeletingCategory(null);
           }
         }}
-        entityLabel="category"
+        entityLabel="danh mục"
         entityName={deletingCategory?.name ?? ""}
-        description="This permanently removes the category. Trevo already blocks this action if active products or child categories still depend on it."
-        confirmActionLabel="Delete category"
+        description="Thao tác này sẽ xoá vĩnh viễn danh mục. Trevo sẽ chặn nếu vẫn còn sản phẩm hoặc danh mục con liên kết."
+        confirmActionLabel="Xoá danh mục"
         isPending={isDeleting}
         onConfirm={handleDeleteCategory}
       />

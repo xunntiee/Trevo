@@ -53,7 +53,7 @@ export default function WorkspaceMembersPage() {
     return (
       <div className="rounded-xl border border-border bg-card p-6">
         <p className="text-sm text-destructive">
-          Missing workspace context. Please select an organization first.
+          Thiếu ngữ cảnh không gian làm việc. Vui lòng chọn tổ chức trước.
         </p>
       </div>
     );
@@ -80,47 +80,47 @@ export default function WorkspaceMembersPage() {
   return (
     <div className="space-y-4 py-4">
       <div>
-        <h2 className="text-2xl font-semibold">Workspace members</h2>
+        <h2 className="text-2xl font-semibold">Thành viên</h2>
         <p className="text-sm text-muted-foreground">
-          Review role coverage and assignment load before a serious demo or internal handoff.
+          Xem phân bổ vai trò và khối lượng công việc trước khi demo hoặc bàn giao nội bộ.
         </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard
           icon={ShieldCheck}
-          label="Owners"
+          label="Chủ sở hữu"
           value={String(ownerCount)}
-          hint="Users with full organization access"
+          hint="Toàn quyền trong tổ chức"
         />
         <StatCard
           icon={UserCog}
-          label="Members"
+          label="Thành viên"
           value={String(memberCount)}
-          hint="Internal staff with scoped permissions"
+          hint="Nhân sự nội bộ với quyền giới hạn"
         />
         <StatCard
           icon={BriefcaseBusiness}
-          label="Assigned orders"
+          label="Đơn hàng được giao"
           value={String(totalAssignedOrders)}
-          hint="Current order workload across the team"
+          hint="Khối lượng đơn hàng hiện tại của nhóm"
         />
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Member directory</CardTitle>
+          <CardTitle className="text-base">Danh sách thành viên</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Member</TableHead>
-                <TableHead>Department</TableHead>
-                <TableHead>Job title</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead className="text-right">Assigned customers</TableHead>
-                <TableHead className="text-right">Assigned orders</TableHead>
+                <TableHead>Thành viên</TableHead>
+                <TableHead>Phòng ban</TableHead>
+                <TableHead>Chức danh</TableHead>
+                <TableHead>Vai trò</TableHead>
+                <TableHead className="text-right">KH được giao</TableHead>
+                <TableHead className="text-right">ĐH được giao</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -151,7 +151,7 @@ export default function WorkspaceMembersPage() {
 
           {members.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-border/70 p-6 text-center text-sm text-muted-foreground">
-              No workspace members were found for this organization.
+              Không tìm thấy thành viên nào trong tổ chức.
             </div>
           ) : null}
         </CardContent>
@@ -161,10 +161,10 @@ export default function WorkspaceMembersPage() {
         <CardContent className="flex items-start gap-3 p-5">
           <ContactRound className="mt-0.5 size-5 text-muted-foreground" />
           <div className="space-y-1 text-sm text-muted-foreground">
-            <p className="font-medium text-foreground">Demo note</p>
+            <p className="font-medium text-foreground">Ghi chú demo</p>
             <p>
-              This page remains a quick summary view. Detailed editing for member profiles, departments,
-              and job roles now lives in System Organization.
+              Trang này chỉ hiển thị tổng quan. Chỉnh sửa chi tiết hồ sơ thành viên, phòng ban
+              và vai trò nằm trong mục Hệ thống - Tổ chức.
             </p>
           </div>
         </CardContent>

@@ -2,27 +2,28 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Owner" as Owner
-actor "Member" as Member
+actor "Quản trị / Chủ cửa hàng" as Owner
 
-usecase "Login" as L
-usecase "Manage cashflow" as F0
-usecase "View income/expense/net summary" as F1
-usecase "View income list" as F2
-usecase "View expense list" as F3
-usecase "Sync paid orders to income" as F4
-usecase "Sync stock-in to expense" as F5
+' Danh sách các Use Case
+usecase "Đăng nhập" as L
+usecase "Xem tổng hợp thu/chi/lợi nhuận" as F1
+usecase "Xem danh sách thu nhập" as F2
+usecase "Xem danh sách chi phí" as F3
+usecase "Đồng bộ đơn đã thanh toán vào thu nhập" as F4
+usecase "Đồng bộ nhập kho vào chi phí" as F5
 
-Owner --> F0
-Member --> F0
+' Các hành động cụ thể của Owner
+Owner --> F1
+Owner --> F2
+Owner --> F3
+Owner --> F4
+Owner --> F5
 
-F0 ..> L : <<include>>
-F0 ..> F1 : <<include>>
-F0 ..> F2 : <<include>>
-F0 ..> F3 : <<include>>
-F0 ..> F4 : <<include>>
-F0 ..> F5 : <<include>>
+' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập
+F1 ..> L : <<include>>
+F2 ..> L : <<include>>
+F3 ..> L : <<include>>
+F4 ..> L : <<include>>
+F5 ..> L : <<include>>
 
 @enduml
-
-

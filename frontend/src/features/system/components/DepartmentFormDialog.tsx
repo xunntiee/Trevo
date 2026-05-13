@@ -101,7 +101,7 @@ export function DepartmentFormDialog({
 
     if (department && parsed.data.parentDepartmentId === department.id) {
       setFieldErrors({
-        parentDepartmentId: "A department cannot be its own parent.",
+        parentDepartmentId: "Phòng ban không thể là cha của chính nó.",
       });
       return;
     }
@@ -119,54 +119,54 @@ export function DepartmentFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{department ? "Edit department" : "Create department"}</DialogTitle>
+          <DialogTitle>{department ? "Sửa phòng ban" : "Tạo phòng ban"}</DialogTitle>
           <DialogDescription>
-            Keep internal structure explicit so member assignment and reporting stay coherent.
+            Giữ cơ cấu nội bộ rõ ràng để phân công nhân sự và báo cáo luôn chính xác.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="department-name">Department name</Label>
+              <Label htmlFor="department-name">Tên phòng ban</Label>
               <Input
                 id="department-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Sales operations"
+                placeholder="Phòng kinh doanh"
               />
               {fieldErrors.name ? <p className="text-xs text-destructive">{fieldErrors.name}</p> : null}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="department-code">Code</Label>
+              <Label htmlFor="department-code">Mã phòng ban</Label>
               <Input
                 id="department-code"
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
-                placeholder="SALES-OPS"
+                placeholder="KD-OPS"
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="department-description">Description</Label>
+            <Label htmlFor="department-description">Mô tả</Label>
             <Textarea
               id="department-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Responsibility scope or internal purpose"
+              placeholder="Phạm vi trách nhiệm hoặc mục đích nội bộ"
             />
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="department-parent">Parent department</Label>
+              <Label htmlFor="department-parent">Phòng ban cha</Label>
               <Select value={parentDepartmentId} onValueChange={setParentDepartmentId}>
                 <SelectTrigger id="department-parent">
-                  <SelectValue placeholder="No parent" />
+                  <SelectValue placeholder="Không có" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">No parent</SelectItem>
+                  <SelectItem value="none">Không có</SelectItem>
                   {availableDepartments.map((item) => (
                     <SelectItem key={item.id} value={item.id}>
                       {item.name}
@@ -180,13 +180,13 @@ export function DepartmentFormDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="department-manager">Manager</Label>
+              <Label htmlFor="department-manager">Quản lý</Label>
               <Select value={managerMemberId} onValueChange={setManagerMemberId}>
                 <SelectTrigger id="department-manager">
-                  <SelectValue placeholder="No manager" />
+                  <SelectValue placeholder="Chưa có quản lý" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">No manager</SelectItem>
+                  <SelectItem value="none">Chưa có quản lý</SelectItem>
                   {members.map((item) => (
                     <SelectItem key={item.memberId} value={item.memberId}>
                       {item.name} ({item.role})
@@ -204,9 +204,9 @@ export function DepartmentFormDialog({
               onCheckedChange={(checked) => setIsActive(Boolean(checked))}
             />
             <div>
-              <Label htmlFor="department-active">Active department</Label>
+              <Label htmlFor="department-active">Phòng ban đang hoạt động</Label>
               <p className="text-xs text-muted-foreground">
-                Inactive departments remain visible for historical reference.
+                Phòng ban không hoạt động vẫn hiển thị để tham chiếu lịch sử.
               </p>
             </div>
           </div>
@@ -214,18 +214,18 @@ export function DepartmentFormDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            Huỷ
           </Button>
           <Button disabled={isPending} onClick={() => void handleSubmit()}>
             {isPending ? (
               <>
                 <LoaderCircle className="mr-2 size-4 animate-spin" />
-                Saving...
+                Đang lưu...
               </>
             ) : department ? (
-              "Save department"
+              "Lưu phòng ban"
             ) : (
-              "Create department"
+              "Tạo phòng ban"
             )}
           </Button>
         </DialogFooter>

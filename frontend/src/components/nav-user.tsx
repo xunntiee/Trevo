@@ -88,19 +88,19 @@ export function NavUser({
               <DropdownMenuItem asChild>
                 <Link to="/settings/account">
                   <BadgeCheck />
-                  Tai khoan
+                  Tài khoản
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link to="/settings/organization">
                   <ShieldCheck />
-                  To chuc
+                  Tổ chức
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link to="/settings/configuration">
                   <Settings2 />
-                  Cai dat he thong
+                  Cài đặt hệ thống
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>
@@ -108,7 +108,7 @@ export function NavUser({
             <DropdownMenuGroup>
               <DropdownMenuItem onClick={() => authClient.signOut()}>
                 <LogOut />
-                Log out
+                Đăng xuất
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

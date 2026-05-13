@@ -30,7 +30,7 @@ app.use(
     ],
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 
 app.all("/api/auth/*", (req, res) => authHandler(req, res));
 app.use("/api/public", publicOrderRouter);

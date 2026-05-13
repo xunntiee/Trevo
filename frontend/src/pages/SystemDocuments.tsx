@@ -16,26 +16,26 @@ export default function SystemDocumentsPage() {
 
   const copyValue = async (value: string, label: string) => {
     await navigator.clipboard.writeText(value);
-    toast.success(`${label} copied`);
+    toast.success(`Đã sao chép ${label}`);
   };
 
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="System"
-        title="Documents and references"
-        description="Collect operational links, demo references, and quick-copy endpoints for the current workspace."
+        eyebrow="Hệ thống"
+        title="Tài liệu và tham chiếu"
+        description="Tập hợp liên kết vận hành, tài liệu tham khảo demo và endpoint sao chép nhanh cho tổ chức hiện tại."
       />
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
           <CardHeader>
-            <CardTitle className="text-base">Tai nguyen demo</CardTitle>
+            <CardTitle className="text-base">Tài nguyên demo</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <ResourceRow
               icon={Globe}
-              label="Public order page"
+              label="Trang đặt hàng công khai"
               value={publicOrderUrl}
               onCopy={() => copyValue(publicOrderUrl, "Public order URL")}
             />
@@ -47,7 +47,7 @@ export default function SystemDocumentsPage() {
             />
             <ResourceRow
               icon={Link2}
-              label="External API products"
+              label="API sản phẩm bên ngoài"
               value={`${apiBaseUrl}/api/external/products`}
               onCopy={() => copyValue(`${apiBaseUrl}/api/external/products`, "External API URL")}
             />
@@ -56,23 +56,23 @@ export default function SystemDocumentsPage() {
 
         <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
           <CardHeader>
-            <CardTitle className="text-base">Tai lieu van hanh</CardTitle>
+            <CardTitle className="text-base">Tài liệu vận hành</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 text-sm text-muted-foreground">
             <InfoRow
               icon={BookText}
-              title="Startup checklist"
-              description="Docker Compose, database migration, seed/reset data, va luong demo de bao ve hoac trinh bay voi stakeholder."
+              title="Danh sách khởi động"
+              description="Docker Compose, database migration, seed/reset data và luồng demo để bảo vệ hoặc trình bày với stakeholder."
             />
             <InfoRow
               icon={ReceiptText}
-              title="Invoice and public order"
-              description="Trevo hien co invoice print page va public order flow de mo phong nghiep vu ban hang ngoai he thong."
+              title="Hóa đơn và đặt hàng công khai"
+              description="Trevo hiện có trang in hóa đơn và luồng đặt hàng công khai để mô phỏng nghiệp vụ bán hàng ngoài hệ thống."
             />
             <InfoRow
               icon={ExternalLink}
-              title="External integration"
-              description="API key duoc quan ly trong Cai dat he thong va ho tro luong third-party integration o muc serious demo."
+              title="Tích hợp bên ngoài"
+              description="API key được quản lý trong Cài đặt hệ thống và hỗ trợ luồng tích hợp bên thứ ba ở mức demo."
             />
           </CardContent>
         </Card>
@@ -80,21 +80,21 @@ export default function SystemDocumentsPage() {
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Ghi chu demo</CardTitle>
+          <CardTitle className="text-base">Ghi chú demo</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <p>
-            Trang nay khong thay the document management module. No dong vai tro workspace reference panel de giup ban mo nhanh cac URL, endpoint, va note quan trong trong qua trinh demo.
+            Trang này không thay thế module quản lý tài liệu. Nó đóng vai trò bảng tham chiếu không gian làm việc để giúp bạn mở nhanh các URL, endpoint và ghi chú quan trọng trong quá trình demo.
           </p>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-2xl border border-border/70 bg-muted/15 p-4">
-              <p className="font-medium text-foreground">To chuc hien tai</p>
+              <p className="font-medium text-foreground">Tổ chức hiện tại</p>
               <p className="mt-1">{organization?.name ?? "Trevo Workspace"}</p>
               <p className="text-xs">Slug: {organization?.slug ?? "-"}</p>
             </div>
             <div className="rounded-2xl border border-border/70 bg-muted/15 p-4">
-              <p className="font-medium text-foreground">Quick reminder</p>
-              <p className="mt-1">Neu du lieu demo bi lech, chay lai `npm run demo:reset` va `npm run demo:seed`.</p>
+              <p className="font-medium text-foreground">Lưu ý nhanh</p>
+              <p className="mt-1">Nếu dữ liệu demo bị lệch, chạy lại `npm run demo:reset` và `npm run demo:seed`.</p>
             </div>
           </div>
         </CardContent>
@@ -123,7 +123,7 @@ function ResourceRow({
       <div className="flex gap-2">
         <Input value={value} readOnly />
         <Button variant="outline" onClick={onCopy}>
-          Copy
+          Sao chép
         </Button>
       </div>
     </div>

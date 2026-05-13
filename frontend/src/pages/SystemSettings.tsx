@@ -86,7 +86,7 @@ export default function SystemSettingsPage() {
       return data;
     },
     onSuccess: () => {
-      toast.success("System settings updated");
+      toast.success("Đã cập nhật cài đặt hệ thống");
       setFieldErrors({});
     },
     onError: (error) => {
@@ -125,20 +125,20 @@ export default function SystemSettingsPage() {
 
   const copyWebhookUrl = async () => {
     await navigator.clipboard.writeText(paymentWebhookUrl);
-    toast.success("Webhook URL copied");
+    toast.success("Đã sao chép URL webhook");
   };
 
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="System"
-        title="Integrations and payment settings"
-        description="Control external access, demo integrations, and payment configuration without leaving the workspace."
+        eyebrow="Hệ thống"
+        title="Tích hợp và cài đặt thanh toán"
+        description="Quản lý truy cập bên ngoài, tích hợp demo và cấu hình thanh toán ngay trong không gian làm việc."
       />
 
       <ApiKeysManager
-        title="API key external integration"
-        description="Cap phat va thu hoi khoa truy cap cho landing page, doi tac, hoac script dong bo du lieu ben ngoai."
+        title="Tích hợp API key bên ngoài"
+        description="Cấp phát và thu hồi khóa truy cập cho trang đích, đối tác hoặc script đồng bộ dữ liệu bên ngoài."
       />
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
@@ -147,11 +147,11 @@ export default function SystemSettingsPage() {
             <div>
               <CardTitle className="text-base">Google Drive</CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">
-                Luu trang thai tich hop tai metadata cua to chuc de phuc vu demo he thong.
+                Lưu trạng thái tích hợp tại metadata của tổ chức để phục vụ demo hệ thống.
               </p>
             </div>
             <Badge variant={metadata.integrations.googleDriveConnected ? "default" : "secondary"}>
-              {metadata.integrations.googleDriveConnected ? "Connected" : "Not connected"}
+              {metadata.integrations.googleDriveConnected ? "Đã kết nối" : "Chưa kết nối"}
             </Badge>
           </div>
         </CardHeader>
@@ -159,39 +159,39 @@ export default function SystemSettingsPage() {
           <div className="flex items-start gap-3 text-sm text-muted-foreground">
             <HardDrive className="mt-0.5 size-5" />
             <p>
-              This integration state is demo-oriented. It shows how Trevo can expose organization-level
-              system settings without adding a dedicated document module yet.
+              Trạng thái tích hợp này phục vụ mục đích demo. Cho thấy cách Trevo hiển thị cài đặt hệ thống
+              cấp tổ chức mà chưa cần thêm module tài liệu riêng.
             </p>
           </div>
           <Button variant="outline" onClick={toggleDriveConnection} disabled={updateMutation.isPending}>
-            {metadata.integrations.googleDriveConnected ? "Disconnect" : "Connect Google Drive"}
+            {metadata.integrations.googleDriveConnected ? "Ngắt kết nối" : "Kết nối Google Drive"}
           </Button>
         </CardContent>
       </Card>
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Payment configuration</CardTitle>
+          <CardTitle className="text-base">Cấu hình thanh toán</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="payment-bank">Bank</Label>
+              <Label htmlFor="payment-bank">Ngân hàng</Label>
               <Input
                 id="payment-bank"
                 value={form.bankName}
                 onChange={(event) => setForm((current) => ({ ...current, bankName: event.target.value }))}
-                placeholder="BIDV - Ngan hang thu huong"
+                placeholder="BIDV - Ngân hàng thụ hưởng"
               />
               {fieldErrors.bankName ? <p className="text-xs text-destructive">{fieldErrors.bankName}</p> : null}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="payment-holder">Account holder</Label>
+              <Label htmlFor="payment-holder">Chủ tài khoản</Label>
               <Input
                 id="payment-holder"
                 value={form.accountHolder}
                 onChange={(event) => setForm((current) => ({ ...current, accountHolder: event.target.value }))}
-                placeholder="TEN CHU TAI KHOAN"
+                placeholder="TÊN CHỦ TÀI KHOẢN"
               />
               {fieldErrors.accountHolder ? <p className="text-xs text-destructive">{fieldErrors.accountHolder}</p> : null}
             </div>
@@ -199,12 +199,12 @@ export default function SystemSettingsPage() {
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="payment-account-number">Account number</Label>
+              <Label htmlFor="payment-account-number">Số tài khoản</Label>
               <Input
                 id="payment-account-number"
                 value={form.accountNumber}
                 onChange={(event) => setForm((current) => ({ ...current, accountNumber: event.target.value }))}
-                placeholder="So tai khoan nhan tien"
+                placeholder="Số tài khoản nhận tiền"
               />
               {fieldErrors.accountNumber ? <p className="text-xs text-destructive">{fieldErrors.accountNumber}</p> : null}
             </div>
@@ -215,7 +215,7 @@ export default function SystemSettingsPage() {
                 type="password"
                 value={form.webhookSecret}
                 onChange={(event) => setForm((current) => ({ ...current, webhookSecret: event.target.value }))}
-                placeholder="Nhap secret key cho gateway demo"
+                placeholder="Nhập secret key cho gateway demo"
               />
               {fieldErrors.webhookSecret ? <p className="text-xs text-destructive">{fieldErrors.webhookSecret}</p> : null}
             </div>
@@ -224,10 +224,10 @@ export default function SystemSettingsPage() {
           <div className="rounded-2xl border border-border/70 bg-muted/15 p-4">
             <div className="flex items-center gap-2 text-sm font-medium">
               <Webhook className="size-4" />
-              Demo payment webhook
+              Webhook thanh toán demo
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              Trevo currently uses a mock callback endpoint for serious-demo payment verification.
+              Trevo hiện dùng endpoint callback giả lập để xác minh thanh toán trong demo.
             </p>
             <div className="mt-3 flex gap-2">
               <Input value={paymentWebhookUrl} readOnly />
@@ -240,7 +240,7 @@ export default function SystemSettingsPage() {
           <div className="flex justify-end">
             <Button onClick={onSavePayment} disabled={updateMutation.isPending}>
               <Landmark className="mr-2 size-4" />
-              {updateMutation.isPending ? "Dang luu..." : "Luu thay doi"}
+              {updateMutation.isPending ? "Đang lưu..." : "Lưu thay đổi"}
             </Button>
           </div>
         </CardContent>

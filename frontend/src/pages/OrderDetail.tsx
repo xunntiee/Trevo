@@ -44,20 +44,43 @@ const shippingStatuses: ShippingStatus[] = [
   "returned",
 ];
 
+const orderStatusLabels: Record<string, string> = {
+  draft: "Nháp",
+  pending: "Chờ xử lý",
+  confirmed: "Đã xác nhận",
+  completed: "Hoàn thành",
+  cancelled: "Đã huỷ",
+};
+
+const paymentStatusLabels: Record<string, string> = {
+  pending: "Chờ xử lý",
+  paid: "Đã thanh toán",
+  failed: "Thất bại",
+  refunded: "Đã hoàn tiền",
+};
+
+const shippingStatusLabels: Record<string, string> = {
+  pending: "Chờ xử lý",
+  shipping: "Đang giao",
+  completed: "Hoàn thành",
+  cancelled: "Đã huỷ",
+  returned: "Đã trả hàng",
+};
+
 function describeTimelineEntry(entry: OrderDetail["timeline"][number]) {
   const before = parseAuditPayload(entry.beforeData);
   const after = parseAuditPayload(entry.afterData);
 
   if (entry.action === "order.status_changed") {
     return {
-      title: "Order status updated",
-      description: `${String(before?.status ?? "unknown")} -> ${String(after?.status ?? "unknown")}, payment ${String(before?.paymentStatus ?? "unknown")} -> ${String(after?.paymentStatus ?? "unknown")}, shipping ${String(before?.shippingStatus ?? "unknown")} -> ${String(after?.shippingStatus ?? "unknown")}`,
+      title: "Đã cập nhật trạng thái đơn hàng",
+      description: `${String(before?.status ?? "unknown")} -> ${String(after?.status ?? "unknown")}, thanh toán ${String(before?.paymentStatus ?? "unknown")} -> ${String(after?.paymentStatus ?? "unknown")}, vận chuyển ${String(before?.shippingStatus ?? "unknown")} -> ${String(after?.shippingStatus ?? "unknown")}`,
     };
   }
 
   return {
     title: entry.action,
-    description: "State changed",
+    description: "Đã thay đổi trạng thái",
   };
 }
 
@@ -108,7 +131,7 @@ export default function OrderDetailPage() {
     queryKey: ["order-detail", context?.organizationId, orderId],
     queryFn: async () => {
       if (!context || !orderId) {
-        throw new Error("Missing order context");
+        throw new Error("Thiếu ngữ cảnh đơn hàng");
       }
       return getOrderDetail(context, orderId);
     },
@@ -124,7 +147,7 @@ export default function OrderDetailPage() {
   const updateMutation = useMutation({
     mutationFn: async () => {
       if (!context || !orderId) {
-        throw new Error("Missing order context");
+        throw new Error("Thiếu ngữ cảnh đơn hàng");
       }
 
       return updateOrderStatus(context, orderId, {
@@ -135,7 +158,7 @@ export default function OrderDetailPage() {
       });
     },
     onSuccess: async (updated) => {
-      toast.success(`Updated ${updated.orderNumber}`);
+      toast.success(`Đã cập nhật ${updated.orderNumber}`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["orders", context?.organizationId] }),
         queryClient.invalidateQueries({ queryKey: ["order-detail", context?.organizationId, orderId] }),
@@ -164,8 +187,8 @@ export default function OrderDetailPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Missing workspace context"
-        message="Select an organization before opening order detail."
+        title="Thiếu ngữ cảnh không gian làm việc"
+        message="Vui lòng chọn tổ chức trước khi xem chi tiết đơn hàng."
         className="mt-4"
       />
     );
@@ -175,8 +198,8 @@ export default function OrderDetailPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Khong co quyen xem don hang"
-        message="Role hien tai chua duoc cap quyen truy cap order detail."
+        title="Không có quyền xem đơn hàng"
+        message="Vai trò hiện tại chưa được cấp quyền xem chi tiết đơn hàng."
         className="mt-4"
       />
     );
@@ -186,11 +209,11 @@ export default function OrderDetailPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Order detail unavailable"
+        title="Không tìm thấy đơn hàng"
         message={
           detailQuery.isError
             ? getApiErrorMessage(detailQuery.error)
-            : "Order was not found."
+            : "Đơn hàng không tồn tại."
         }
         className="mt-4"
       />
@@ -200,24 +223,24 @@ export default function OrderDetailPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Order detail"
+        eyebrow="Chi tiết đơn hàng"
         title={order.orderNumber}
-        description={`Created on ${formatDateTime(order.createdAt)}. Review the full order, update statuses, and print a customer-facing invoice from one place.`}
+        description={`Tạo ngày ${formatDateTime(order.createdAt)}. Xem toàn bộ thông tin đơn hàng, cập nhật trạng thái và in hóa đơn.`}
         actions={
           <>
             <Button asChild variant="outline">
               <Link to="/orders">
                 <ArrowLeft className="mr-2 size-4" />
-                Back
+                Quay lại
               </Link>
             </Button>
             <Button variant="outline" onClick={() => detailQuery.refetch()} disabled={detailQuery.isFetching}>
               <RefreshCw className="mr-2 size-4" />
-              Refresh
+              Làm mới
             </Button>
             <Button variant="outline" onClick={() => navigate(`/orders/${order.id}/print`)}>
               <Printer className="mr-2 size-4" />
-              Print invoice
+              In hóa đơn
             </Button>
           </>
         }
@@ -227,29 +250,29 @@ export default function OrderDetailPage() {
         <div className="space-y-4">
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-base">Order summary</CardTitle>
+              <CardTitle className="text-base">Tóm tắt đơn hàng</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <InfoBlock label="Customer" value={getCustomerLabel(order)} />
-              <InfoBlock label="Payment method" value={order.paymentMethod || "Not specified"} />
-              <InfoBlock label="Subtotal" value={formatCurrency(order.subtotal)} />
-              <InfoBlock label="Total" value={formatCurrency(order.total)} />
+              <InfoBlock label="Khách hàng" value={getCustomerLabel(order)} />
+              <InfoBlock label="Phương thức thanh toán" value={order.paymentMethod || "Chưa xác định"} />
+              <InfoBlock label="Tạm tính" value={formatCurrency(order.subtotal)} />
+              <InfoBlock label="Tổng cộng" value={formatCurrency(order.total)} />
             </CardContent>
           </Card>
 
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-base">Order items</CardTitle>
+              <CardTitle className="text-base">Sản phẩm đặt hàng</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="overflow-hidden rounded-2xl border border-border/70">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Product</TableHead>
-                      <TableHead className="text-right">Quantity</TableHead>
-                      <TableHead className="text-right">Unit price</TableHead>
-                      <TableHead className="text-right">Subtotal</TableHead>
+                      <TableHead>Sản phẩm</TableHead>
+                      <TableHead className="text-right">Số lượng</TableHead>
+                      <TableHead className="text-right">Đơn giá</TableHead>
+                      <TableHead className="text-right">Thành tiền</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -266,26 +289,26 @@ export default function OrderDetailPage() {
               </div>
 
               <div className="mt-4 grid gap-2 rounded-2xl border border-border/70 bg-muted/10 p-4 text-sm md:grid-cols-2">
-                <SummaryText label="Discount" value={formatCurrency(order.discountAmount)} />
-                <SummaryText label="Shipping fee" value={formatCurrency(order.shippingFee)} />
-                <SummaryText label="Created by" value={order.createdBy || "System"} />
-                <SummaryText label="Updated at" value={formatDateTime(order.updatedAt)} />
+                <SummaryText label="Giảm giá" value={formatCurrency(order.discountAmount)} />
+                <SummaryText label="Phí giao hàng" value={formatCurrency(order.shippingFee)} />
+                <SummaryText label="Người tạo" value={order.createdBy || "Hệ thống"} />
+                <SummaryText label="Cập nhật lúc" value={formatDateTime(order.updatedAt)} />
               </div>
             </CardContent>
           </Card>
 
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-base">Customer and delivery</CardTitle>
+              <CardTitle className="text-base">Khách hàng và giao hàng</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 md:grid-cols-2">
-              <InfoBlock label="Customer name" value={order.customer?.name || getCustomerLabel(order)} />
-              <InfoBlock label="Customer phone" value={order.customer?.phone || deliveryInfo?.recipientPhone || "-"} />
-              <InfoBlock label="Customer email" value={order.customer?.email || "-"} />
-              <InfoBlock label="Customer address" value={order.customer?.address || deliveryInfo?.recipientAddress || "-"} />
-              <InfoBlock label="Recipient" value={deliveryInfo?.recipientName || "-"} />
+              <InfoBlock label="Tên khách hàng" value={order.customer?.name || getCustomerLabel(order)} />
+              <InfoBlock label="Số điện thoại" value={order.customer?.phone || deliveryInfo?.recipientPhone || "-"} />
+              <InfoBlock label="Email khách hàng" value={order.customer?.email || "-"} />
+              <InfoBlock label="Địa chỉ khách hàng" value={order.customer?.address || deliveryInfo?.recipientAddress || "-"} />
+              <InfoBlock label="Người nhận" value={deliveryInfo?.recipientName || "-"} />
               <InfoBlock
-                label="Expected delivery"
+                label="Ngày giao dự kiến"
                 value={deliveryInfo?.expectedDeliveryAt ? formatDateTime(deliveryInfo.expectedDeliveryAt) : "-"}
               />
             </CardContent>
@@ -295,7 +318,7 @@ export default function OrderDetailPage() {
         <div className="space-y-4">
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-base">Status controls</CardTitle>
+              <CardTitle className="text-base">Quản lý trạng thái</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-wrap gap-2">
@@ -305,7 +328,7 @@ export default function OrderDetailPage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Order status</Label>
+                <Label>Trạng thái đơn hàng</Label>
                 <Select value={status} onValueChange={(value) => setStatus(value as OrderStatus)}>
                   <SelectTrigger>
                     <SelectValue />
@@ -313,7 +336,7 @@ export default function OrderDetailPage() {
                   <SelectContent>
                     {orderStatuses.map((item) => (
                       <SelectItem key={item} value={item}>
-                        {item}
+                        {orderStatusLabels[item] ?? item}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -321,7 +344,7 @@ export default function OrderDetailPage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Payment status</Label>
+                <Label>Trạng thái thanh toán</Label>
                 <Select value={paymentStatus} onValueChange={(value) => setPaymentStatus(value as PaymentStatus)}>
                   <SelectTrigger>
                     <SelectValue />
@@ -329,7 +352,7 @@ export default function OrderDetailPage() {
                   <SelectContent>
                     {paymentStatuses.map((item) => (
                       <SelectItem key={item} value={item}>
-                        {item}
+                        {paymentStatusLabels[item] ?? item}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -337,7 +360,7 @@ export default function OrderDetailPage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Shipping status</Label>
+                <Label>Trạng thái vận chuyển</Label>
                 <Select value={shippingStatus} onValueChange={(value) => setShippingStatus(value as ShippingStatus)}>
                   <SelectTrigger>
                     <SelectValue />
@@ -345,7 +368,7 @@ export default function OrderDetailPage() {
                   <SelectContent>
                     {shippingStatuses.map((item) => (
                       <SelectItem key={item} value={item}>
-                        {item}
+                        {shippingStatusLabels[item] ?? item}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -353,12 +376,12 @@ export default function OrderDetailPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="order-notes">Internal notes</Label>
+                <Label htmlFor="order-notes">Ghi chú nội bộ</Label>
                 <Textarea
                   id="order-notes"
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Add a short explanation for the status change"
+                  placeholder="Nhập lý do thay đổi trạng thái"
                 />
               </div>
 
@@ -367,14 +390,14 @@ export default function OrderDetailPage() {
                 onClick={() => updateMutation.mutate()}
                 disabled={updateMutation.isPending || !canUpdateOrders}
               >
-                {updateMutation.isPending ? "Saving changes..." : "Save status update"}
+                {updateMutation.isPending ? "Đang lưu..." : "Lưu cập nhật"}
               </Button>
             </CardContent>
           </Card>
 
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-base">Assignment</CardTitle>
+              <CardTitle className="text-base">Phân công</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-start gap-3 rounded-2xl border border-border/70 p-4">
@@ -382,11 +405,11 @@ export default function OrderDetailPage() {
                   <UserRound className="size-4" />
                 </div>
                 <div className="space-y-1">
-                  <p className="font-medium">{order.assignedMember?.name || "Unassigned"}</p>
+                  <p className="font-medium">{order.assignedMember?.name || "Chưa phân công"}</p>
                   <p className="text-sm text-muted-foreground">
-                    {order.assignedMember?.email || "No assignee email"}
+                    {order.assignedMember?.email || "Không có email phụ trách"}
                   </p>
-                  <StatusPill value={order.assignedMember?.role || "pending"} label={order.assignedMember?.role || "No role"} />
+                  <StatusPill value={order.assignedMember?.role || "pending"} label={order.assignedMember?.role || "Không có vai trò"} />
                 </div>
               </div>
             </CardContent>
@@ -394,18 +417,18 @@ export default function OrderDetailPage() {
 
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
             <CardHeader>
-              <CardTitle className="text-base">Timeline</CardTitle>
+              <CardTitle className="text-base">Lịch sử</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-2xl border border-border/70 p-4">
-                <p className="font-medium">Order created</p>
+                <p className="font-medium">Đơn hàng đã tạo</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {formatDateTime(order.createdAt)} by {order.createdBy || "System"}
+                  {formatDateTime(order.createdAt)} bởi {order.createdBy || "Hệ thống"}
                 </p>
               </div>
               {order.timeline.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-border/70 p-4 text-sm text-muted-foreground">
-                  No tracked status changes yet.
+                  Chưa có thay đổi trạng thái.
                 </div>
               ) : (
                 order.timeline.map((entry) => {
@@ -415,7 +438,7 @@ export default function OrderDetailPage() {
                       <p className="font-medium">{content.title}</p>
                       <p className="mt-1 text-sm text-muted-foreground">{content.description}</p>
                       <p className="mt-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                        {entry.actorName || entry.actorUserId || "System"} - {formatDateTime(entry.createdAt)}
+                        {entry.actorName || entry.actorUserId || "Hệ thống"} - {formatDateTime(entry.createdAt)}
                       </p>
                     </div>
                   );

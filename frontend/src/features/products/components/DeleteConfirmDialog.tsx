@@ -52,7 +52,7 @@ export function DeleteConfirmDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="size-4 text-destructive" />
-            Delete {entityLabel}
+            Xoá {entityLabel}
           </DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
@@ -60,25 +60,25 @@ export function DeleteConfirmDialog({
         <div className="space-y-4">
           <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm">
             <p className="text-muted-foreground">
-              Type the exact {entityLabel} name to confirm this action.
+              Nhập chính xác tên {entityLabel} để xác nhận thao tác này.
             </p>
             <p className="mt-1 font-medium text-foreground">{entityName}</p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="confirm-delete-input">Confirmation</Label>
+            <Label htmlFor="confirm-delete-input">Xác nhận</Label>
             <Input
               id="confirm-delete-input"
               value={confirmValue}
               onChange={(event) => setConfirmValue(event.target.value)}
-              placeholder={`Type "${entityName}"`}
+              placeholder={`Nhập "${entityName}"`}
             />
           </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            Huỷ
           </Button>
           <Button
             variant="destructive"
@@ -88,7 +88,7 @@ export function DeleteConfirmDialog({
             {isPending ? (
               <>
                 <LoaderCircle className="mr-2 size-4 animate-spin" />
-                Working...
+                Đang xử lý...
               </>
             ) : (
               confirmActionLabel

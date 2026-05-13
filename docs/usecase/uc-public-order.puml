@@ -2,25 +2,29 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Customer" as Customer
+actor "Khách hàng" as Customer
 
-usecase "Place public order theo cua hang" as P0
-usecase "Open public order page" as P1
-usecase "Xem/chon san pham" as P2
-usecase "Nhap thong tin nhan hang" as P3
-usecase "Create public order" as P4
-usecase "Initialize payment" as P5
-usecase "Track payment status" as P6
+' Danh sách các Use Case
+usecase "Mở trang đặt hàng theo slug cửa hàng" as P1
+usecase "Xem và chọn sản phẩm" as P2
+usecase "Nhập thông tin nhận hàng" as P3
+usecase "Tạo đơn hàng" as P4
+usecase "Khởi tạo thanh toán" as P5
+usecase "Theo dõi trạng thái đơn / thanh toán" as P6
 
-Customer --> P0
+' Các hành động cụ thể của Khách hàng
+Customer --> P1
+Customer --> P4
+Customer --> P6
 
-P0 ..> P1 : <<include>>
-P0 ..> P2 : <<include>>
-P0 ..> P3 : <<include>>
-P0 ..> P4 : <<include>>
-P5 ..> P0 : <<extend>>
-P6 ..> P0 : <<extend>>
+' Mở trang bắt buộc hiển thị sản phẩm
+P1 ..> P2 : <<include>>
+
+' Tạo đơn hàng bắt buộc phải chọn sản phẩm và nhập thông tin
+P4 ..> P2 : <<include>>
+P4 ..> P3 : <<include>>
+
+' Thanh toán là tuỳ chọn sau khi tạo đơn
+P5 ..> P4 : <<extend>>
 
 @enduml
-
-

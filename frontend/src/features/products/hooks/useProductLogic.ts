@@ -168,7 +168,7 @@ export function useProductLogic() {
       });
     },
     onSuccess: async () => {
-      toast.success("Product created");
+      toast.success("Đã tạo sản phẩm");
       setIsProductDialogOpen(false);
       setEditingProduct(null);
       await queryClient.invalidateQueries({ queryKey: baseKey });
@@ -212,7 +212,7 @@ export function useProductLogic() {
       });
     },
     onSuccess: async () => {
-      toast.success("Product updated");
+      toast.success("Đã cập nhật sản phẩm");
       setIsProductDialogOpen(false);
       setEditingProduct(null);
       await queryClient.invalidateQueries({ queryKey: baseKey });
@@ -248,7 +248,7 @@ export function useProductLogic() {
       toast.error(getApiErrorMessage(error));
     },
     onSuccess: async (product) => {
-      toast.success(`Deleted ${product.name}`);
+      toast.success(`Đã xoá ${product.name}`);
       setDeletingProduct(null);
       await queryClient.invalidateQueries({ queryKey: baseKey });
     },
@@ -300,8 +300,8 @@ export function useProductLogic() {
     onSuccess: async (_updatedProduct, product, contextValue) => {
       toast.success(
         contextValue?.nextActive
-          ? `Activated ${product.name}`
-          : `Paused ${product.name}`
+          ? `Đã kích hoạt ${product.name}`
+          : `Đã tạm ngưng ${product.name}`
       );
       await queryClient.invalidateQueries({ queryKey: baseKey });
     },
@@ -320,7 +320,7 @@ export function useProductLogic() {
       });
     },
     onSuccess: async (createdCategory) => {
-      toast.success("Category created");
+      toast.success("Đã tạo danh mục");
       setSelectedCategoryId(createdCategory.id);
       await Promise.all([
         queryClient.invalidateQueries({
@@ -349,7 +349,7 @@ export function useProductLogic() {
       });
     },
     onSuccess: async () => {
-      toast.success("Category updated");
+      toast.success("Đã cập nhật danh mục");
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ["categories", context?.organizationId],
@@ -372,7 +372,7 @@ export function useProductLogic() {
       return category;
     },
     onSuccess: async (category) => {
-      toast.success(`Deleted ${category.name}`);
+      toast.success(`Đã xoá ${category.name}`);
       if (selectedCategoryId === category.id) {
         setSelectedCategoryId(undefined);
       }

@@ -58,7 +58,7 @@ export const createOrderBodySchema = z.object({
   recipientPhone: optionalText,
   recipientAddress: optionalText,
   expectedDeliveryAt: z.string().datetime().optional(),
-  items: z.array(orderItemSchema).min(1),
+  items: z.array(orderItemSchema).min(1).max(100),
 });
 
 export const updateOrderStatusBodySchema = z

@@ -1213,6 +1213,119 @@ export async function revokeApiKey(context: ApiContext, apiKeyId: string) {
   return response.data.data;
 }
 
+// ---------------------------------------------------------------------------
+// Dashboard
+// ---------------------------------------------------------------------------
+
+export type DashboardSummaryMetrics = {
+  revenue: number;
+  orderCount: number;
+  unitsSold: number;
+  newCustomers: number;
+  processingOrders: number;
+  paidRevenue: number;
+  refundAmount: number;
+  pendingPaymentCount: number;
+  activeCustomers: number;
+  repeatCustomers: number;
+  averageCustomerSpend: number;
+};
+
+export type DashboardSummary = {
+  current: DashboardSummaryMetrics;
+  previous: DashboardSummaryMetrics;
+  cashflow: {
+    current: CashflowSummary;
+    previous: CashflowSummary;
+  };
+};
+
+export type DashboardChartRow = {
+  date: string;
+  revenue: number;
+  profit: number;
+  orders: number;
+  newCustomers: number;
+  cashIn: number;
+  cashOut: number;
+  cashNet: number;
+  buyers: number;
+};
+
+export type DashboardTopCustomer = {
+  key: string;
+  name: string;
+  revenue: number;
+  orders: number;
+};
+
+export type DashboardTopProduct = {
+  key: string;
+  name: string;
+  quantity: number;
+  revenue: number;
+};
+
+export type DashboardStockRisk = {
+  id: string;
+  name: string;
+  currentStock: number;
+  reorderPoint: number | null;
+  lowStockThreshold: number | null;
+};
+
+export async function getDashboardSummary(
+  context: ApiContext,
+  params: { from?: string; to?: string; previousFrom?: string; previousTo?: string },
+) {
+  const response = await api.get<ApiEnvelope<DashboardSummary>>("/dashboard/summary", {
+    ...withContext(context),
+    params,
+  });
+  return response.data.data;
+}
+
+export async function getDashboardChart(
+  context: ApiContext,
+  params: { from: string; to: string },
+) {
+  const response = await api.get<ApiEnvelope<DashboardChartRow[]>>("/dashboard/chart", {
+    ...withContext(context),
+    params,
+  });
+  return response.data.data;
+}
+
+export async function getDashboardTopCustomers(
+  context: ApiContext,
+  params?: { from?: string; to?: string },
+) {
+  const response = await api.get<ApiEnvelope<DashboardTopCustomer[]>>("/dashboard/top-customers", {
+    ...withContext(context),
+    params,
+  });
+  return response.data.data;
+}
+
+export async function getDashboardTopProducts(
+  context: ApiContext,
+  params?: { from?: string; to?: string },
+) {
+  const response = await api.get<ApiEnvelope<DashboardTopProduct[]>>("/dashboard/top-products", {
+    ...withContext(context),
+    params,
+  });
+  return response.data.data;
+}
+
+export async function getDashboardStockRisk(context: ApiContext) {
+  const response = await api.get<ApiEnvelope<DashboardStockRisk[]>>(
+    "/dashboard/stock-risk",
+    withContext(context),
+  );
+  return response.data.data;
+}
+
 export function getApiErrorMessage(error: unknown) {
   if (axios.isAxiosError(error)) {
     const body = error.response?.data as ApiErrorEnvelope | undefined;

@@ -2,27 +2,28 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Owner" as Owner
-actor "Member" as Member
+actor "Quản trị / Chủ cửa hàng" as Owner
 
-usecase "Login" as L
-usecase "Manage stock" as S0
-usecase "Nhap kho" as S1
-usecase "Xuat kho" as S2
-usecase "Dieu chinh kho" as S3
-usecase "View stock by product" as S4
-usecase "View stock transaction history" as S5
+' Danh sách các Use Case
+usecase "Đăng nhập" as L
+usecase "Nhập kho" as S1
+usecase "Xuất kho" as S2
+usecase "Điều chỉnh tồn kho" as S3
+usecase "Xem tồn kho theo sản phẩm" as S4
+usecase "Xem lịch sử giao dịch kho" as S5
 
-Owner --> S0
-Member --> S0
+' Các hành động cụ thể của Owner
+Owner --> S1
+Owner --> S2
+Owner --> S3
+Owner --> S4
+Owner --> S5
 
-S0 ..> L : <<include>>
-S0 ..> S1 : <<include>>
-S0 ..> S2 : <<include>>
-S0 ..> S3 : <<include>>
-S0 ..> S4 : <<include>>
-S0 ..> S5 : <<include>>
+' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập
+S1 ..> L : <<include>>
+S2 ..> L : <<include>>
+S3 ..> L : <<include>>
+S4 ..> L : <<include>>
+S5 ..> L : <<include>>
 
 @enduml
-
-

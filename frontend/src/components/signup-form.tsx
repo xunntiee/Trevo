@@ -26,9 +26,9 @@ export function SignupForm({
         name,
       });
       if (error) {
-        toast.error(error.message || "Sign up failed");
+        toast.error(error.message || "Đăng ký thất bại");
       } else {
-        toast.success("Account created successfully!");
+        toast.success("Tạo tài khoản thành công!");
         window.location.href = "/";
       }
     } catch (err) {
@@ -45,17 +45,17 @@ export function SignupForm({
           <form className="p-6 md:p-8" onSubmit={handleRegister}>
             <div className="flex flex-col gap-6">
               <div className="flex flex-col items-center text-center">
-                <h1 className="text-2xl font-bold">Create an account</h1>
+                <h1 className="text-2xl font-bold">Tạo tài khoản</h1>
                 <p className="text-balance text-muted-foreground">
-                  Enter your details below to sync your Trevo workspace
+                  Nhập thông tin để đồng bộ không gian làm việc Trevo
                 </p>
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="name">Full Name</Label>
+                <Label htmlFor="name">Họ và tên</Label>
                 <Input
                   id="name"
                   type="text"
-                  placeholder="John Doe"
+                  placeholder="Nguyễn Văn A"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
@@ -73,7 +73,7 @@ export function SignupForm({
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">Mật khẩu</Label>
                 <Input
                   id="password"
                   type="password"
@@ -83,11 +83,11 @@ export function SignupForm({
                 />
               </div>
               <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Creating account..." : "Sign up"}
+                {loading ? "Đang tạo tài khoản..." : "Đăng ký"}
               </Button>
               <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
                 <span className="relative z-10 bg-background px-2 text-muted-foreground">
-                  Or continue with
+                  Hoặc tiếp tục với
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -98,7 +98,7 @@ export function SignupForm({
                       fill="currentColor"
                     />
                   </svg>
-                  <span className="sr-only">Login with Google</span>
+                  <span className="sr-only">Đăng ký với Google</span>
                   Google
                 </Button>
                 <Button variant="outline" className="w-full" type="button">
@@ -108,17 +108,17 @@ export function SignupForm({
                       fill="currentColor"
                     />
                   </svg>
-                  <span className="sr-only">Login with GitHub</span>
+                  <span className="sr-only">Đăng ký với GitHub</span>
                   GitHub
                 </Button>
               </div>
               <div className="text-center text-sm">
-                Already have an account?{" "}
+                Đã có tài khoản?{" "}
                 <a
                   href="/login"
                   className="underline underline-offset-4 hover:text-primary"
                 >
-                  Sign in
+                  Đăng nhập
                 </a>
               </div>
             </div>
@@ -126,15 +126,15 @@ export function SignupForm({
           <div className="relative hidden bg-muted md:block">
             <img
               src="https://images.unsplash.com/photo-1555099962-4199c345e5dd?q=80&w=1500&auto=format&fit=crop"
-              alt="Image"
+              alt="Hình minh họa"
               className="absolute inset-0 h-full w-full object-cover dark:brightness-[0.2] dark:grayscale"
             />
           </div>
         </CardContent>
       </Card>
       <div className="text-balance text-center text-xs text-muted-foreground [&_a]:underline [&_a]:underline-offset-4 hover:[&_a]:text-primary">
-        By clicking continue, you agree to our <a href="#">Terms of Service</a>{" "}
-        and <a href="#">Privacy Policy</a>.
+        Bằng việc tiếp tục, bạn đồng ý với <a href="#">Điều khoản dịch vụ</a>{" "}
+        và <a href="#">Chính sách bảo mật</a> của chúng tôi.
       </div>
     </div>
   );

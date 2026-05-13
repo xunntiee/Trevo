@@ -155,20 +155,20 @@ export function ProductFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>{product ? "Edit product" : "Create product"}</DialogTitle>
+          <DialogTitle>{product ? "Sửa sản phẩm" : "Tạo sản phẩm"}</DialogTitle>
           <DialogDescription>
-            Keep product information precise so orders, stock, and reporting stay reliable.
+            Giữ thông tin sản phẩm chính xác để đơn hàng, tồn kho và báo cáo luôn đáng tin cậy.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="product-name">Name</Label>
+            <Label htmlFor="product-name">Tên sản phẩm</Label>
             <Input
               id="product-name"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Example: Matcha bottle 350ml"
+              placeholder="Ví dụ: Trà sữa matcha 350ml"
             />
             {fieldErrors.name ? (
               <p className="text-xs text-destructive">{fieldErrors.name}</p>
@@ -182,39 +182,39 @@ export function ProductFormDialog({
                 id="product-sku"
                 value={sku}
                 onChange={(event) => setSku(event.target.value)}
-                placeholder="Optional internal code"
+                placeholder="Mã nội bộ (không bắt buộc)"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="product-barcode">Barcode</Label>
+              <Label htmlFor="product-barcode">Mã vạch</Label>
               <Input
                 id="product-barcode"
                 value={barcode}
                 onChange={(event) => setBarcode(event.target.value)}
-                placeholder="Retail barcode"
+                placeholder="Mã vạch bán lẻ"
               />
             </div>
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="product-brand">Brand</Label>
+              <Label htmlFor="product-brand">Thương hiệu</Label>
               <Input
                 id="product-brand"
                 value={brand}
                 onChange={(event) => setBrand(event.target.value)}
-                placeholder="Brand or manufacturer"
+                placeholder="Thương hiệu hoặc nhà sản xuất"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="product-unit">Unit</Label>
+              <Label htmlFor="product-unit">Đơn vị</Label>
               <Input
                 id="product-unit"
                 value={unit}
                 onChange={(event) => setUnit(event.target.value)}
-                placeholder="piece, box, bottle..."
+                placeholder="cái, hộp, chai..."
               />
               {fieldErrors.unit ? (
                 <p className="text-xs text-destructive">{fieldErrors.unit}</p>
@@ -223,7 +223,7 @@ export function ProductFormDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="product-image-url">Image URL</Label>
+            <Label htmlFor="product-image-url">URL hình ảnh</Label>
             <Input
               id="product-image-url"
               value={imageUrl}
@@ -233,13 +233,13 @@ export function ProductFormDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="product-category">Category</Label>
+            <Label htmlFor="product-category">Danh mục</Label>
             <Select value={categoryId} onValueChange={setCategoryId}>
               <SelectTrigger id="product-category">
-                <SelectValue placeholder="Select category" />
+                <SelectValue placeholder="Chọn danh mục" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">No category</SelectItem>
+                <SelectItem value="none">Không có danh mục</SelectItem>
                 {categories.map((category) => (
                   <SelectItem key={category.id} value={category.id}>
                     {category.name}
@@ -253,28 +253,28 @@ export function ProductFormDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="product-short-description">Short description</Label>
+            <Label htmlFor="product-short-description">Mô tả ngắn</Label>
             <Input
               id="product-short-description"
               value={shortDescription}
               onChange={(event) => setShortDescription(event.target.value)}
-              placeholder="One-line merchandising summary"
+              placeholder="Tóm tắt sản phẩm trong một dòng"
             />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="product-description">Description</Label>
+            <Label htmlFor="product-description">Mô tả chi tiết</Label>
             <Textarea
               id="product-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Detailed product, packaging, or usage notes"
+              placeholder="Thông tin chi tiết về sản phẩm, đóng gói hoặc cách sử dụng"
             />
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="product-cost-price">Cost price</Label>
+              <Label htmlFor="product-cost-price">Giá vốn</Label>
               <Input
                 id="product-cost-price"
                 type="number"
@@ -288,7 +288,7 @@ export function ProductFormDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="product-list-price">List price</Label>
+              <Label htmlFor="product-list-price">Giá niêm yết</Label>
               <Input
                 id="product-list-price"
                 type="number"
@@ -304,7 +304,7 @@ export function ProductFormDialog({
 
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="product-current-selling-price">Current selling price</Label>
+              <Label htmlFor="product-current-selling-price">Giá bán hiện tại</Label>
               <Input
                 id="product-current-selling-price"
                 type="number"
@@ -321,7 +321,7 @@ export function ProductFormDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="product-sale-price">Legacy sale price</Label>
+              <Label htmlFor="product-sale-price">Giá bán cũ</Label>
               <Input
                 id="product-sale-price"
                 type="number"
@@ -340,18 +340,18 @@ export function ProductFormDialog({
 
           <div className="grid gap-3 md:grid-cols-3">
             <div className="space-y-2">
-              <Label htmlFor="product-promo-price">Promo price</Label>
+              <Label htmlFor="product-promo-price">Giá khuyến mãi</Label>
               <Input
                 id="product-promo-price"
                 type="number"
                 min={0}
                 value={promoPrice}
                 onChange={(event) => setPromoPrice(event.target.value)}
-                placeholder="Optional"
+                placeholder="Không bắt buộc"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="product-promo-start">Promo start</Label>
+              <Label htmlFor="product-promo-start">Bắt đầu KM</Label>
               <Input
                 id="product-promo-start"
                 type="datetime-local"
@@ -360,7 +360,7 @@ export function ProductFormDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="product-promo-end">Promo end</Label>
+              <Label htmlFor="product-promo-end">Kết thúc KM</Label>
               <Input
                 id="product-promo-end"
                 type="datetime-local"
@@ -375,7 +375,7 @@ export function ProductFormDialog({
 
           <div className="grid gap-3 md:grid-cols-4">
             <div className="space-y-2">
-              <Label htmlFor="product-min-order-qty">Min order qty</Label>
+              <Label htmlFor="product-min-order-qty">SL tối thiểu</Label>
               <Input
                 id="product-min-order-qty"
                 type="number"
@@ -385,7 +385,7 @@ export function ProductFormDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="product-order-qty-step">Order step</Label>
+              <Label htmlFor="product-order-qty-step">Bước đặt hàng</Label>
               <Input
                 id="product-order-qty-step"
                 type="number"
@@ -395,25 +395,25 @@ export function ProductFormDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="product-low-stock-threshold">Low stock</Label>
+              <Label htmlFor="product-low-stock-threshold">Ngưỡng tồn thấp</Label>
               <Input
                 id="product-low-stock-threshold"
                 type="number"
                 min={0}
                 value={lowStockThreshold}
                 onChange={(event) => setLowStockThreshold(event.target.value)}
-                placeholder="Optional"
+                placeholder="Không bắt buộc"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="product-reorder-point">Reorder point</Label>
+              <Label htmlFor="product-reorder-point">Điểm đặt lại hàng</Label>
               <Input
                 id="product-reorder-point"
                 type="number"
                 min={0}
                 value={reorderPoint}
                 onChange={(event) => setReorderPoint(event.target.value)}
-                placeholder="Optional"
+                placeholder="Không bắt buộc"
               />
             </div>
           </div>
@@ -426,9 +426,9 @@ export function ProductFormDialog({
                 onCheckedChange={(checked) => setIsPublic(Boolean(checked))}
               />
               <div>
-                <Label htmlFor="product-is-public">Public catalog</Label>
+                <Label htmlFor="product-is-public">Hiển thị công khai</Label>
                 <p className="text-xs text-muted-foreground">
-                  Show this product in public ordering flows.
+                  Hiển thị sản phẩm này trong trang đặt hàng công khai.
                 </p>
               </div>
             </div>
@@ -440,9 +440,9 @@ export function ProductFormDialog({
                 onCheckedChange={(checked) => setIsFeatured(Boolean(checked))}
               />
               <div>
-                <Label htmlFor="product-is-featured">Featured product</Label>
+                <Label htmlFor="product-is-featured">Sản phẩm nổi bật</Label>
                 <p className="text-xs text-muted-foreground">
-                  Highlight this item in curated catalog views later.
+                  Đánh dấu nổi bật trong các danh mục được tuyển chọn.
                 </p>
               </div>
             </div>
@@ -451,7 +451,7 @@ export function ProductFormDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            Huỷ
           </Button>
           <Button
             disabled={
@@ -466,12 +466,12 @@ export function ProductFormDialog({
             {isPending ? (
               <>
                 <LoaderCircle className="mr-2 size-4 animate-spin" />
-                Saving...
+                Đang lưu...
               </>
             ) : product ? (
-              "Save product"
+              "Lưu sản phẩm"
             ) : (
-              "Create product"
+              "Tạo sản phẩm"
             )}
           </Button>
         </DialogFooter>

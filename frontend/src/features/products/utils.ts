@@ -38,20 +38,20 @@ export function formatCurrency(value: number) {
 export function getStockStatus(quantity: number) {
   if (quantity <= 0) {
     return {
-      label: "Out of stock",
+      label: "Hết hàng",
       className: "border-red-500/30 bg-red-500/5 text-red-600",
     };
   }
 
   if (quantity <= 5) {
     return {
-      label: "Low stock",
+      label: "Tồn thấp",
       className: "border-amber-500/30 bg-amber-500/5 text-amber-600",
     };
   }
 
   return {
-    label: "In stock",
+    label: "Còn hàng",
     className: "border-emerald-500/30 bg-emerald-500/5 text-emerald-600",
   };
 }
