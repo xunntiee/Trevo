@@ -43,21 +43,38 @@ The project is still not production-ready. The main remaining work is hardening,
 
 ## Issues and Risks
 
-### 1. Dashboard is frontend-derived
-The dashboard computes several analytics from list endpoints. This is acceptable for demo data, but weak for larger datasets.
+### 1. Order creation does not reserve or deduct stock immediately
+New orders are created with `shippingStatus = pending`, and stock only moves later when the order is transitioned to `shipping`.
 
 Impact:
-- unnecessary payload size
-- list endpoint limits can distort analytics
-- dashboard performance will degrade as orders grow
+- available stock can look healthier than the real demand queue
+- two pending orders can both be accepted against the same inventory
+- public and internal orders can oversubscribe hot SKUs during peak usage
 
 Recommended fix:
-- add backend dashboard endpoints for revenue trend, top products, top customers, stock risk, and order cadence.
-- keep the current frontend layout, but move aggregation server-side.
+- choose one explicit policy:
+- reserve stock at order creation, or
+- deduct stock immediately and add compensating return/cancel flows.
 
-Priority: high after demo polish
+Priority: high before production
 
-### 2. Rate limiting is in-memory
+### 2. Stock deduction is not fully concurrency-safe
+The shipping flow checks `currentStock` first and then creates outbound stock transactions, but it does not use a reservation model or explicit row-locking strategy for concurrent fulfillment.
+
+Impact:
+- parallel shipping requests can still race on the same SKU
+- oversell protection depends on timing, not a hard concurrency guarantee
+- higher traffic or multiple workers will increase the risk surface
+
+Recommended fix:
+- add a concurrency-safe stock strategy:
+- row-level locking on product stock rows, or
+- atomic conditional updates, or
+- a dedicated reservation table plus fulfillment reconciliation.
+
+Priority: high before production
+
+### 3. Rate limiting is in-memory
 External API rate limiting uses a process-local map.
 
 Impact:
@@ -70,7 +87,7 @@ Recommended fix:
 
 Priority: high before production
 
-### 3. Payment is demo/mock oriented
+### 4. Payment is demo/mock oriented
 Public payment status is enough for a demo, but not a real gateway model.
 
 Impact:
@@ -85,29 +102,16 @@ Recommended fix:
 
 Priority: medium
 
-### 4. Workspace member management is incomplete
-The app can show members, but owner-level member CRUD is not complete.
+### 5. Workspace member management is incomplete
+The app can show members and edit job-role permissions, but owner-level member lifecycle CRUD is not complete.
 
 Impact:
 - demo can show role separation, but not full workspace administration.
 
 Recommended fix:
 - add invite member flow
-- add role update where Better Auth organization plugin supports it
-- add revoke/remove member flow with guardrails.
-
-Priority: medium
-
-### 5. Frontend bundle still warns
-Vite build passes, but there are large chunk warnings.
-
-Impact:
-- slower initial load
-- poorer production delivery story
-
-Recommended fix:
-- add `manualChunks` for React/vendor, charting, auth, and UI primitives.
-- consider loading Recharts only on dashboard route.
+- add revoke/remove member flow with guardrails
+- keep role editing aligned with Better Auth organization capabilities.
 
 Priority: medium
 
@@ -159,20 +163,21 @@ Priority: medium
 ### Not enough for production
 - payment reconciliation
 - distributed rate limiting
-- order stock reservation before shipping
+- stock reservation or immediate deduction at order creation
+- concurrency-safe stock deduction under parallel requests
 - background job retry model
 - warehouse/location support
 - role customization beyond owner/member
 
 ## Recommended Fix Order
 
-1. Add dashboard backend aggregation endpoints.
-2. Add frontend manual chunks and bundle budget.
+1. Add stock reservation or immediate-deduction policy for order creation.
+2. Add a concurrency-safe stock deduction strategy for parallel fulfillment.
 3. Add Playwright smoke tests for demo-critical flows.
 4. Add payment transaction table and callback idempotency.
 5. Add owner member management CRUD/invite flow.
 6. Move external rate limiting to Redis.
-7. Add CI for backend build, frontend build, and backend tests.
+7. Add observability plus backup/restore runbooks for deployment.
 
 ## What Not To Add Yet
 

@@ -7,20 +7,26 @@ actor "Quản trị / Chủ cửa hàng" as Owner
 
 ' Tổng quan hệ thống
 rectangle "Hệ thống Trevo" {
-  usecase "Đăng ký / Đăng nhập" as L
+  usecase "Đăng ký tài khoản" as U1
+  usecase "Đăng nhập" as L
+
   usecase "Quản lý tổ chức & thành viên" as UC01
-  usecase "Quản lý API Key" as UC02
-  usecase "Quản lý thu/chi" as UC03
-  usecase "Xem dashboard" as UC04
+  usecase "Quản lý danh mục / sản phẩm" as UC02
+  usecase "Quản lý kho" as UC03
+  usecase "Quản lý khách hàng" as UC04
   usecase "Quản lý đơn hàng" as UC05
-  usecase "Quản lý khách hàng" as UC06
-  usecase "Quản lý kho" as UC07
-  usecase "Quản lý danh mục/sản phẩm" as UC08
+  usecase "Quản lý thu/chi" as UC06
+  usecase "Xem dashboard" as UC07
+  usecase "Quản lý API Key" as UC08
   usecase "Đặt hàng công khai" as UC09
   usecase "Tích hợp qua API" as UC10
 }
 
+' Đăng ký & Đăng nhập
+Owner --> U1
 Owner --> L
+
+' Các chức năng chính (yêu cầu đăng nhập)
 Owner --> UC01
 Owner --> UC02
 Owner --> UC03
@@ -31,5 +37,16 @@ Owner --> UC07
 Owner --> UC08
 Owner --> UC09
 Owner --> UC10
+
+UC01 ..> L : <<include>>
+UC02 ..> L : <<include>>
+UC03 ..> L : <<include>>
+UC04 ..> L : <<include>>
+UC05 ..> L : <<include>>
+UC06 ..> L : <<include>>
+UC07 ..> L : <<include>>
+UC08 ..> L : <<include>>
+UC09 ..> L : <<include>>
+UC10 ..> L : <<include>>
 
 @enduml

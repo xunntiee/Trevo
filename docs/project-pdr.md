@@ -72,18 +72,18 @@ Trevo is serious-demo ready when:
 
 ## Current Weak Points
 
-- dashboard aggregates mostly on the frontend
+- order creation does not reserve or deduct stock immediately
+- shipping-time stock deduction is not fully concurrency-safe
 - external rate limit is in-memory
-- payment flow is mock/demo oriented
+- payment flow is mock/demo oriented and lacks a durable transaction ledger
 - workspace member management is not full CRUD
 - no frontend smoke tests
-- no CI/CD or monitoring story
+- CI exists for build and backend integration tests, but there is still no CD/monitoring story
 
 ## Product Recommendation
 
 Do not expand into RFQ, contracts, attendance, or document management yet. The next product work should make the existing system more reliable:
-- backend dashboard endpoints
-- frontend bundle optimization
+- stock reservation / concurrency hardening
 - browser smoke tests
 - member administration
 - payment transaction logging

@@ -16,10 +16,32 @@ const optionalText = z
   .nullable()
   .optional();
 
+// ---------------------------------------------------------------------------
+// Products
+// ---------------------------------------------------------------------------
+
 export const listExternalProductsQuerySchema = z.object({
   search: z.string().trim().optional(),
   categoryId: z.string().trim().optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
 });
+
+export const getExternalProductParamsSchema = z.object({
+  id: z.string().trim().min(1),
+});
+
+// ---------------------------------------------------------------------------
+// Categories
+// ---------------------------------------------------------------------------
+
+export const getExternalCategoryParamsSchema = z.object({
+  id: z.string().trim().min(1),
+});
+
+// ---------------------------------------------------------------------------
+// Orders
+// ---------------------------------------------------------------------------
 
 export const createExternalOrderBodySchema = z.object({
   customerId: z.string().trim().optional(),
@@ -46,3 +68,58 @@ export const createExternalOrderBodySchema = z.object({
     .max(100),
 });
 
+const orderStatusSchema = z.enum(["draft", "pending", "confirmed", "completed", "cancelled"]);
+
+export const listExternalOrdersQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  status: orderStatusSchema.optional(),
+  paymentStatus: paymentStatusSchema.optional(),
+  shippingStatus: shippingStatusSchema.optional(),
+});
+
+export const getExternalOrderParamsSchema = z.object({
+  id: z.string().trim().min(1),
+});
+
+export const updateExternalOrderStatusBodySchema = z.object({
+  status: z.enum(["pending", "confirmed", "completed", "cancelled"]).optional(),
+  paymentStatus: paymentStatusSchema.optional(),
+  shippingStatus: shippingStatusSchema.optional(),
+  notes: optionalText,
+});
+
+// ---------------------------------------------------------------------------
+// Customers
+// ---------------------------------------------------------------------------
+
+export const createExternalCustomerBodySchema = z.object({
+  name: z.string().trim().min(1),
+  customerCode: optionalText,
+  customerType: z.enum(["retail", "wholesale", "distributor", "company"]).optional(),
+  phone: optionalText,
+  email: optionalText,
+  address: optionalText,
+  notes: optionalText,
+  companyName: optionalText,
+  taxCode: optionalText,
+  contactPerson: optionalText,
+});
+
+export const listExternalCustomersQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  search: z.string().trim().optional(),
+});
+
+export const getExternalCustomerParamsSchema = z.object({
+  id: z.string().trim().min(1),
+});
+
+// ---------------------------------------------------------------------------
+// Stock
+// ---------------------------------------------------------------------------
+
+export const getExternalStockQuerySchema = z.object({
+  productIds: z.string().trim().optional(),
+});

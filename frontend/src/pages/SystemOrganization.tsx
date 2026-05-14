@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   Building2,
   ImageIcon,
   PencilLine,
@@ -704,12 +705,23 @@ export default function SystemOrganizationPage() {
               <StatCard icon={Users} label="Thành viên" value={String(memberCount)} hint="Nhân sự nội bộ đang tham gia" />
             </div>
 
+            <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              <div>
+                <p className="font-medium">Han che ky thuat</p>
+                <p className="mt-0.5 text-xs">
+                  Tinh nang moi/xoa thanh vien qua UI chua duoc trien khai. Hien tai thanh vien duoc quan ly truc tiep qua database hoac API.
+                  Chuc nang invite qua email va phan quyen chi tiet dang trong lo trinh phat trien.
+                </p>
+              </div>
+            </div>
+
             <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
-                  <CardTitle className="text-base">Danh sách thành viên</CardTitle>
+                  <CardTitle className="text-base">Danh sach thanh vien</CardTitle>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Quản lý hồ sơ nội bộ, phòng ban, vai trò và trạng thái tham gia.
+                    Quan ly ho so noi bo, phong ban, vai tro va trang thai tham gia.
                   </p>
                 </div>
               </CardHeader>

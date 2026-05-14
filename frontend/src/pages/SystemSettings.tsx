@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Copy, HardDrive, Landmark, Webhook } from "lucide-react";
+import { AlertTriangle, Copy, HardDrive, Landmark, Webhook } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { PageHeader } from "@/components/page-header";
@@ -169,9 +169,19 @@ export default function SystemSettingsPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
-        <CardHeader>
+      <Card className="border-amber-200 bg-amber-50/30 shadow-sm shadow-black/[0.02] dark:border-amber-800/50 dark:bg-amber-950/10">
+        <CardHeader className="space-y-3">
           <CardTitle className="text-base">Cấu hình thanh toán</CardTitle>
+          <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <div>
+              <p className="font-medium">Han che ky thuat</p>
+              <p className="mt-0.5 text-xs">
+                Hien tai Trevo su dung mock payment (thanh toan gia lap) phuc vu demo. Chua tich hop cong thanh toan that nhu VNPay, MoMo, ZaloPay.
+                Cau hinh ben duoi chi luu tru thong tin ngan hang de hien thi, khong xu ly giao dich that.
+              </p>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">

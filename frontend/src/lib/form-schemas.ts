@@ -27,17 +27,17 @@ function validateCsvEntries(value: string | undefined, predicate: (entry: string
 }
 
 export const customerFormSchema = z.object({
-  name: z.string().trim().min(2, "Customer name must be at least 2 characters."),
+  name: z.string().trim().min(2, "Tên khách hàng phải có ít nhất 2 ký tự."),
   customerCode: optionalTrimmedText,
   customerType: z.enum(["retail", "wholesale", "distributor", "company"]),
   status: z.enum(["active", "blocked", "archived"]),
   phone: optionalTrimmedText.refine(
     (value) => !value || value.length >= 5,
-    "Phone number must be at least 5 characters."
+    "Số điện thoại phải có ít nhất 5 ký tự."
   ),
   email: optionalTrimmedText.refine(
     (value) => !value || z.email().safeParse(value).success,
-    "Email must be valid."
+    "Email không hợp lệ."
   ),
   address: optionalTrimmedText,
   notes: optionalTrimmedText,
@@ -46,7 +46,7 @@ export const customerFormSchema = z.object({
   contactPerson: optionalTrimmedText,
   avatarUrl: optionalTrimmedText.refine(
     (value) => !value || z.url().safeParse(value).success,
-    "Avatar URL must be valid."
+    "URL ảnh đại diện không hợp lệ."
   ),
   sourceChannel: optionalTrimmedText,
   preferredPaymentMethod: optionalTrimmedText,
@@ -58,7 +58,7 @@ export const customerFormSchema = z.object({
 });
 
 export const apiKeyFormSchema = z.object({
-  name: z.string().trim().min(3, "API key name must be at least 3 characters."),
+  name: z.string().trim().min(3, "Tên API key phải có ít nhất 3 ký tự."),
   allowedIps: z
     .string()
     .trim()
@@ -66,7 +66,7 @@ export const apiKeyFormSchema = z.object({
     .refine(
       (value) =>
         validateCsvEntries(value, (entry) => entry === "localhost" || ipv4Pattern.test(entry)),
-      "Allowed IPs must be comma-separated IPv4 addresses or localhost."
+      "IP cho phép phải là danh sách IPv4 hoặc localhost, cách nhau bằng dấu phẩy."
     ),
   allowedOrigins: z
     .string()
@@ -82,18 +82,18 @@ export const apiKeyFormSchema = z.object({
             return false;
           }
         }),
-      "Allowed origins must be comma-separated valid http/https URLs."
+      "Origin cho phép phải là danh sách URL http/https hợp lệ, cách nhau bằng dấu phẩy."
     ),
 });
 
 export const posOrderFormSchema = z
   .object({
     customerId: z.string().min(1),
-    assignedMemberId: z.string().trim().min(1, "Assignee is required."),
-    paymentMethod: z.string().trim().min(1, "Payment method is required."),
+    assignedMemberId: z.string().trim().min(1, "Vui lòng chọn người phụ trách."),
+    paymentMethod: z.string().trim().min(1, "Vui lòng chọn phương thức thanh toán."),
     paymentStatus: z.enum(["pending", "paid"]),
-    discountAmount: z.number().min(0, "Discount cannot be negative."),
-    shippingFee: z.number().min(0, "Shipping fee cannot be negative."),
+    discountAmount: z.number().min(0, "Giảm giá không được âm."),
+    shippingFee: z.number().min(0, "Phí giao hàng không được âm."),
     notes: optionalTrimmedText,
     recipientName: optionalTrimmedText,
     recipientPhone: optionalTrimmedText,
@@ -109,7 +109,7 @@ export const posOrderFormSchema = z
           quantity: z.number().int().positive(),
         })
       )
-      .min(1, "Order needs at least one product."),
+      .min(1, "Đơn hàng cần ít nhất một sản phẩm."),
   })
   .superRefine((value, ctx) => {
     if (value.customerId === "guest") {
@@ -117,7 +117,7 @@ export const posOrderFormSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["recipientName"],
-          message: "Guest orders require a recipient name.",
+          message: "Đơn khách vãng lai cần có tên người nhận.",
         });
       }
 
@@ -125,7 +125,7 @@ export const posOrderFormSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["recipientPhone"],
-          message: "Guest orders require a valid recipient phone number.",
+          message: "Đơn khách vãng lai cần có số điện thoại người nhận.",
         });
       }
     }
@@ -134,15 +134,15 @@ export const posOrderFormSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["expectedDeliveryDate"],
-        message: "Provide both delivery date and time, or leave both empty.",
+        message: "Vui lòng nhập cả ngày và giờ giao hàng, hoặc để trống cả hai.",
       });
     }
   });
 
 export const publicOrderFormSchema = z.object({
-  customerName: z.string().trim().min(2, "Customer name must be at least 2 characters."),
-  customerPhone: z.string().trim().min(5, "Phone number must be at least 5 characters."),
-  customerAddress: z.string().trim().min(5, "Address must be at least 5 characters."),
+  customerName: z.string().trim().min(2, "Tên khách hàng phải có ít nhất 2 ký tự."),
+  customerPhone: z.string().trim().min(5, "Số điện thoại phải có ít nhất 5 ký tự."),
+  customerAddress: z.string().trim().min(5, "Địa chỉ phải có ít nhất 5 ký tự."),
   notes: optionalTrimmedText,
   items: z
     .array(
@@ -151,23 +151,23 @@ export const publicOrderFormSchema = z.object({
         quantity: z.number().int().positive(),
       })
     )
-    .min(1, "Choose at least one product before placing the order."),
+    .min(1, "Vui lòng chọn ít nhất một sản phẩm trước khi đặt hàng."),
 });
 
 export const organizationInfoFormSchema = z.object({
-  name: z.string().trim().min(2, "Organization name must be at least 2 characters."),
+  name: z.string().trim().min(2, "Tên tổ chức phải có ít nhất 2 ký tự."),
   slug: z
     .string()
     .trim()
-    .min(2, "Slug must be at least 2 characters.")
-    .regex(/^[a-z0-9-]+$/, "Slug can only contain lowercase letters, numbers, and hyphens."),
+    .min(2, "Đường dẫn phải có ít nhất 2 ký tự.")
+    .regex(/^[a-z0-9-]+$/, "Đường dẫn chỉ được chứa chữ thường, số và dấu gạch ngang."),
   logo: z
     .string()
     .trim()
     .optional()
     .refine(
       (value) => !value || z.url().safeParse(value).success,
-      "Logo must be a valid URL."
+      "URL logo không hợp lệ."
     ),
   legalName: z.string().trim().optional(),
   organizationCode: z.string().trim().optional(),
@@ -177,29 +177,29 @@ export const organizationInfoFormSchema = z.object({
     .string()
     .trim()
     .optional()
-    .refine((value) => !value || z.email().safeParse(value).success, "Email must be valid."),
+    .refine((value) => !value || z.email().safeParse(value).success, "Email không hợp lệ."),
   address: z.string().trim().optional(),
   website: z
     .string()
     .trim()
     .optional()
-    .refine((value) => !value || z.url().safeParse(value).success, "Website must be a valid URL."),
+    .refine((value) => !value || z.url().safeParse(value).success, "URL website không hợp lệ."),
   supportPhone: z.string().trim().optional(),
   supportEmail: z
     .string()
     .trim()
     .optional()
-    .refine((value) => !value || z.email().safeParse(value).success, "Support email must be valid."),
-  currencyCode: z.string().trim().min(3, "Currency code must be at least 3 characters."),
-  locale: z.string().trim().min(2, "Locale is required."),
-  timezone: z.string().trim().min(2, "Timezone is required."),
+    .refine((value) => !value || z.email().safeParse(value).success, "Email hỗ trợ không hợp lệ."),
+  currencyCode: z.string().trim().min(3, "Mã tiền tệ phải có ít nhất 3 ký tự."),
+  locale: z.string().trim().min(2, "Vui lòng chọn ngôn ngữ."),
+  timezone: z.string().trim().min(2, "Vui lòng chọn múi giờ."),
   coverImageUrl: z
     .string()
     .trim()
     .optional()
     .refine(
       (value) => !value || z.url().safeParse(value).success,
-      "Cover image must be a valid URL."
+      "URL ảnh bìa không hợp lệ."
     ),
   brandColor: z
     .string()
@@ -207,42 +207,42 @@ export const organizationInfoFormSchema = z.object({
     .optional()
     .refine(
       (value) => !value || /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(value),
-      "Brand color must be a valid hex color."
+      "Màu thương hiệu phải là mã hex hợp lệ."
     ),
   storefrontHeadline: z.string().trim().optional(),
-  orderPrefix: z.string().trim().min(2, "Order prefix is required."),
-  invoicePrefix: z.string().trim().min(2, "Invoice prefix is required."),
+  orderPrefix: z.string().trim().min(2, "Tiền tố đơn hàng là bắt buộc."),
+  invoicePrefix: z.string().trim().min(2, "Tiền tố hoá đơn là bắt buộc."),
 });
 
 export const organizationPaymentFormSchema = z.object({
-  bankName: z.string().trim().min(2, "Bank name must be at least 2 characters."),
-  accountNumber: z.string().trim().min(4, "Account number must be at least 4 characters."),
-  accountHolder: z.string().trim().min(2, "Account holder must be at least 2 characters."),
-  webhookSecret: z.string().trim().min(6, "Webhook secret must be at least 6 characters."),
+  bankName: z.string().trim().min(2, "Tên ngân hàng phải có ít nhất 2 ký tự."),
+  accountNumber: z.string().trim().min(4, "Số tài khoản phải có ít nhất 4 ký tự."),
+  accountHolder: z.string().trim().min(2, "Chủ tài khoản phải có ít nhất 2 ký tự."),
+  webhookSecret: z.string().trim().min(6, "Webhook secret phải có ít nhất 6 ký tự."),
 });
 
 export const accountProfileFormSchema = z.object({
-  name: z.string().trim().min(2, "Display name must be at least 2 characters."),
+  name: z.string().trim().min(2, "Tên hiển thị phải có ít nhất 2 ký tự."),
 });
 
 export const accountPasswordFormSchema = z
   .object({
-    currentPassword: z.string().min(6, "Current password is required."),
-    newPassword: z.string().min(6, "New password must be at least 6 characters."),
-    confirmPassword: z.string().min(6, "Please confirm your new password."),
+    currentPassword: z.string().min(6, "Vui lòng nhập mật khẩu hiện tại."),
+    newPassword: z.string().min(6, "Mật khẩu mới phải có ít nhất 6 ký tự."),
+    confirmPassword: z.string().min(6, "Vui lòng xác nhận mật khẩu mới."),
   })
   .superRefine((value, ctx) => {
     if (value.newPassword !== value.confirmPassword) {
       ctx.addIssue({
         code: "custom",
         path: ["confirmPassword"],
-        message: "Password confirmation does not match.",
+        message: "Mật khẩu xác nhận không khớp.",
       });
     }
   });
 
 export const workspaceDepartmentFormSchema = z.object({
-  name: z.string().trim().min(2, "Department name must be at least 2 characters."),
+  name: z.string().trim().min(2, "Tên phòng ban phải có ít nhất 2 ký tự."),
   code: optionalTrimmedText,
   description: optionalTrimmedText,
   parentDepartmentId: optionalTrimmedText,
@@ -264,7 +264,7 @@ const workspacePermissionMatrixShape = Object.fromEntries(
 export const workspacePermissionMatrixSchema = z.object(workspacePermissionMatrixShape);
 
 export const workspaceJobRoleFormSchema = z.object({
-  name: z.string().trim().min(2, "Job role name must be at least 2 characters."),
+  name: z.string().trim().min(2, "Tên vai trò phải có ít nhất 2 ký tự."),
   description: optionalTrimmedText,
   permissions: workspacePermissionMatrixSchema,
   isActive: z.boolean(),
@@ -273,14 +273,14 @@ export const workspaceJobRoleFormSchema = z.object({
 export const workspaceMemberProfileFormSchema = z.object({
   avatarUrl: optionalTrimmedText.refine(
     (value) => !value || z.url().safeParse(value).success,
-    "Avatar URL must be valid."
+    "URL ảnh đại diện không hợp lệ."
   ),
   memberCode: optionalTrimmedText,
   employeeCode: optionalTrimmedText,
   jobTitle: optionalTrimmedText,
   phone: optionalTrimmedText.refine(
     (value) => !value || value.length >= 5,
-    "Phone number must be at least 5 characters."
+    "Số điện thoại phải có ít nhất 5 ký tự."
   ),
   address: optionalTrimmedText,
   status: z.enum(["active", "probation", "on-leave", "inactive"]),
@@ -292,6 +292,6 @@ export const workspaceMemberProfileFormSchema = z.object({
     .optional()
     .refine(
       (value) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value),
-      "Joined date must be a valid date."
+      "Ngày gia nhập không hợp lệ."
     ),
 });
