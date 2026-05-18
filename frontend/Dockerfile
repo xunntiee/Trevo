@@ -18,6 +18,6 @@ RUN npm install -g serve
 
 COPY --from=build /app/dist ./dist
 
-EXPOSE 5100
+EXPOSE 7617
 
-CMD ["serve", "-s", "dist", "-l", "5100"]
+CMD ["serve", "-s", "dist", "-l", "7617"]

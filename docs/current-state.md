@@ -17,7 +17,7 @@ Trevo is a serious-demo mini ERP for retail operations. It is inspired by Ritel,
 - immutable stock transaction history
 - customer management with own/all access scope
 - internal order list, filters, detail page, status update, and POS creation
-- order stock side effects on shipping/return paths
+- order stock deduction at creation with cancel/return recovery paths
 - paid order to income sync
 - cashflow summary, incomes, expenses, and recovery sync endpoints
 - public order page by organization slug
@@ -70,11 +70,10 @@ These gaps do not block a serious demo, but they matter before calling Trevo pro
 - external API rate limiting is in-memory and not shared across instances
 - no monitoring, tracing, or alerting
 - no automated database backup/restore workflow
-- workspace membership lifecycle is still partial: no invite/remove flow through UI yet
+- workspace membership lifecycle now supports invite/cancel/remove in UI and onboarding accept/reject, but invitation delivery is still in-app only
 - invoice is browser-print HTML, not a PDF/export pipeline
-- internal and public orders do not reserve or deduct stock at order-creation time; stock only moves when shipping starts
-- shipping-time stock deduction is still exposed to race-condition / oversell risk because availability is checked before movement without a reservation or locking strategy
-- public payment is demo/mock oriented, not a real payment gateway integration with a durable transaction ledger
+- public unpaid orders now have automatic timeout cleanup, but the scheduler is still in-process and not coordinated across multiple backend instances
+- public payment has a durable mock transaction ledger and idempotent callbacks, but it is still not a real gateway integration
 
 ## Current Readiness
 

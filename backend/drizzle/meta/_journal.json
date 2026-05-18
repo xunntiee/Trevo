@@ -36,6 +36,13 @@
       "when": 1778218669298,
       "tag": "0004_slow_alex_power",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1778738166758,
+      "tag": "0005_deep_micromax",
+      "breakpoints": true
     }
   ]
 }

@@ -127,6 +127,7 @@ export default function PublicOrderPage() {
       const init = await initPublicPayment(orgSlug, trackingOrderId);
       return mockPublicPaymentCallback({
         paymentToken: init.paymentToken,
+        providerTransactionId: init.providerTransactionId,
         status: "paid",
       });
     },
@@ -156,6 +157,10 @@ export default function PublicOrderPage() {
       return 3000;
     },
   });
+
+  const canMockPay =
+    orderStatusQuery.data?.paymentStatus === "pending" &&
+    orderStatusQuery.data?.status !== "cancelled";
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -433,7 +438,7 @@ export default function PublicOrderPage() {
                         </span>
                       </div>
                     </div>
-                    {orderStatusQuery.data?.paymentStatus !== "paid" ? (
+                    {canMockPay ? (
                       <Button
                         variant="outline"
                         className="w-full"

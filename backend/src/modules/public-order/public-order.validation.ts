@@ -27,6 +27,6 @@ export const createPublicOrderBodySchema = z.object({
 
 export const mockPaymentCallbackBodySchema = z.object({
   paymentToken: z.string().trim().min(10),
+  providerTransactionId: z.string().trim().min(1),
   status: z.enum(["paid", "failed"]),
 });
-

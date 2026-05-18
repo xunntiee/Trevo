@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { toast } from "sonner";
+import { useNavigate } from "react-router-dom";
 
 export function SignupForm({
   className,
@@ -15,6 +16,7 @@ export function SignupForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,7 +31,7 @@ export function SignupForm({
         toast.error(error.message || "Đăng ký thất bại");
       } else {
         toast.success("Tạo tài khoản thành công!");
-        window.location.href = "/";
+        navigate("/", { replace: true });
       }
     } catch (err) {
       console.error(err);

@@ -438,6 +438,47 @@ export const orderItems = pgTable(
   ]
 );
 
+export const paymentTransactions = pgTable(
+  "payment_transactions",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    providerTransactionId: text("provider_transaction_id").notNull(),
+    paymentToken: text("payment_token"),
+    amount: doublePrecision("amount").notNull(),
+    currency: text("currency").notNull().default("VND"),
+    status: text("status").notNull().default("pending"),
+    requestPayload: text("request_payload"),
+    callbackPayload: text("callback_payload"),
+    initiatedAt: timestamp("initiated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    failedAt: timestamp("failed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("payment_tx_organization_id_idx").on(table.organizationId),
+    index("payment_tx_order_id_idx").on(table.orderId),
+    index("payment_tx_status_idx").on(table.status),
+    uniqueIndex("payment_tx_provider_tx_uidx").on(
+      table.provider,
+      table.providerTransactionId
+    ),
+  ]
+);
+
 export const incomes = pgTable(
   "incomes",
   {

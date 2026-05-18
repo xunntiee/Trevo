@@ -10,7 +10,6 @@ import {
   orderItems,
   orders,
   products,
-  stockTransactions,
   user,
 } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
@@ -23,7 +22,7 @@ import {
 } from "../product/product-pricing";
 import {
   createStockTransactionsTx,
-  getCurrentStockByProductIds,
+  getReferenceStockMovementState,
 } from "../stock/stock.shared";
 
 type OrderStatus = "draft" | "pending" | "confirmed" | "completed" | "cancelled";
@@ -205,6 +204,31 @@ function buildInternalDeliveryInfo(input: {
     recipientAddress: recipientAddress || null,
     expectedDeliveryAt: expectedDeliveryAt || null,
   });
+}
+
+function buildOrderStockTransactions(
+  items: Array<{ productId: string; quantity: number }>,
+  input: {
+    organizationId: string;
+    userId?: string;
+    orderId: string;
+    orderNumber: string;
+    type: "in" | "out";
+    notes: string;
+    createdAt: Date;
+  }
+) {
+  return items.map((item) => ({
+    organizationId: input.organizationId,
+    userId: input.userId,
+    productId: item.productId,
+    type: input.type,
+    quantity: item.quantity,
+    referenceType: "order",
+    referenceId: input.orderId,
+    notes: input.notes,
+    createdAt: input.createdAt,
+  }));
 }
 
 export async function listOrdersService(input: ListOrdersInput) {
@@ -560,6 +584,19 @@ export async function createOrderService(input: CreateOrderInput) {
       }))
     );
 
+    await createStockTransactionsTx(
+      tx,
+      buildOrderStockTransactions(computedItems, {
+        organizationId,
+        userId: access.userId,
+        orderId,
+        orderNumber,
+        type: "out",
+        notes: `Create order ${orderNumber}`,
+        createdAt: now,
+      })
+    );
+
     if (customerId) {
       await tx
         .update(customers)
@@ -736,7 +773,29 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
 
   const nextStatus = status ?? (existing.status as OrderStatus);
   const nextPaymentStatus = paymentStatus ?? (existing.paymentStatus as PaymentStatus);
-  const nextShippingStatus = shippingStatus ?? (existing.shippingStatus as ShippingStatus);
+  let nextShippingStatus = shippingStatus ?? (existing.shippingStatus as ShippingStatus);
+
+  if (
+    nextStatus === "cancelled" &&
+    shippingStatus === undefined &&
+    nextShippingStatus !== "cancelled" &&
+    nextShippingStatus !== "returned"
+  ) {
+    if (
+      !canTransition(
+        existing.shippingStatus as ShippingStatus,
+        "cancelled",
+        shippingStatusTransitions
+      )
+    ) {
+      throw new HttpError(
+        400,
+        `Invalid shipping transition: ${existing.shippingStatus} -> cancelled`
+      );
+    }
+
+    nextShippingStatus = "cancelled";
+  }
 
   if (nextStatus === "completed" && nextShippingStatus !== "completed") {
     throw new HttpError(400, "Order can only be completed after shipping is completed");
@@ -748,60 +807,52 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
 
   const now = new Date();
   await db.transaction(async (tx) => {
+    const stockState = await getReferenceStockMovementState(
+      organizationId,
+      "order",
+      existing.id,
+      tx
+    );
+
     if (
+      !stockState.hasOutbound &&
       shippingStatus === "shipping" &&
       (existing.shippingStatus as ShippingStatus) === "pending"
     ) {
-      const productIds = [...new Set(existingItems.map((item) => item.productId))];
-      const stockByProductId = await getCurrentStockByProductIds(
-        organizationId,
-        productIds,
-        tx
-      );
-
-      for (const item of existingItems) {
-        const available = stockByProductId.get(item.productId) ?? 0;
-        if (available < item.quantity) {
-          throw new HttpError(
-            409,
-            `Insufficient stock for product ${item.productId}: need ${item.quantity}, available ${available}`
-          );
-        }
-      }
-
       await createStockTransactionsTx(
         tx,
-        existingItems.map((item) => ({
+        buildOrderStockTransactions(existingItems, {
           organizationId,
           userId: access.userId,
-          productId: item.productId,
-          type: "out" as const,
-          quantity: item.quantity,
-          referenceType: "order",
-          referenceId: existing.id,
+          orderId: existing.id,
+          orderNumber: existing.orderNumber,
+          type: "out",
           notes: `Shipping order ${existing.orderNumber}`,
           createdAt: now,
-        }))
+        })
       );
     }
 
     if (
-      (shippingStatus === "cancelled" || shippingStatus === "returned") &&
-      (existing.shippingStatus as ShippingStatus) === "shipping"
+      stockState.hasOutbound &&
+      !stockState.hasInbound &&
+      (
+        nextStatus === "cancelled" ||
+        nextShippingStatus === "cancelled" ||
+        nextShippingStatus === "returned"
+      )
     ) {
       await createStockTransactionsTx(
         tx,
-        existingItems.map((item) => ({
+        buildOrderStockTransactions(existingItems, {
           organizationId,
           userId: access.userId,
-          productId: item.productId,
-          type: "in" as const,
-          quantity: item.quantity,
-          referenceType: "order",
-          referenceId: existing.id,
+          orderId: existing.id,
+          orderNumber: existing.orderNumber,
+          type: "in",
           notes: `Return/cancel order ${existing.orderNumber}`,
           createdAt: now,
-        }))
+        })
       );
     }
 

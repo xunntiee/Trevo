@@ -3,7 +3,9 @@ import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { and, eq } from "drizzle-orm";
 import { app } from "../app";
+import { env } from "../config/env";
 import { closeDb, db } from "../db";
+import { expireStalePublicOrdersService } from "../modules/public-order/public-order.service";
 import {
   apiKeys,
   auditLogs,
@@ -12,10 +14,19 @@ import {
   member,
   orders,
   organization,
-  user,
+  paymentTransactions,
+  stockTransactions,
 } from "../db/schema";
 
 type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
+type AuthenticatedUser = {
+  cookieHeader: string;
+  userId: string;
+};
+type AuthenticatedMember = AuthenticatedUser & {
+  organizationId: string;
+  memberId: string;
+};
 
 async function main() {
   const server = app.listen(0);
@@ -23,7 +34,9 @@ async function main() {
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
   try {
-    const ownerMembership = await ensureOwnerMembership();
+    const ownerMembership = await createAuthenticatedOwner(baseUrl);
+    const unique = Date.now().toString();
+    const orgSlug = await ensureOrganizationSlug(ownerMembership.organizationId, unique);
 
     const org = await db.query.organization.findFirst({
       where: eq(organization.id, ownerMembership.organizationId),
@@ -31,18 +44,10 @@ async function main() {
     });
     assert(org, "Owner organization does not exist");
 
-    const memberUserId = await ensureMemberUser(ownerMembership.organizationId);
+    const memberAccount = await createAuthenticatedMember(baseUrl, ownerMembership.organizationId, "default");
 
-    const ownerHeaders = {
-      "x-organization-id": ownerMembership.organizationId,
-      "x-user-id": ownerMembership.userId,
-    };
-    const memberHeaders = {
-      "x-organization-id": ownerMembership.organizationId,
-      "x-user-id": memberUserId,
-    };
-
-    const unique = Date.now().toString();
+    const ownerHeaders = buildInternalApiHeaders(ownerMembership);
+    const memberHeaders = buildInternalApiHeaders(memberAccount);
 
     const category = await request(baseUrl, "POST", "/api/v1/categories", {
       headers: ownerHeaders,
@@ -125,11 +130,19 @@ async function main() {
     });
     assert(workspaceMembers.length >= 2);
 
-    const roleMember = await createMemberUser(ownerMembership.organizationId, "role");
-    const roleMemberHeaders = {
-      "x-organization-id": ownerMembership.organizationId,
-      "x-user-id": roleMember.userId,
-    };
+    const spoofedOwnerAttempt = await requestRaw(baseUrl, "POST", "/api/v1/api-keys", {
+      headers: {
+        ...memberHeaders,
+        "x-user-id": ownerMembership.userId,
+      },
+      body: {
+        name: `IT-SPOOF-${unique}`,
+      },
+    });
+    assert.equal(spoofedOwnerAttempt.status, 403);
+
+    const roleMember = await createAuthenticatedMember(baseUrl, ownerMembership.organizationId, "role");
+    const roleMemberHeaders = buildInternalApiHeaders(roleMember);
     const apiRole = await request(baseUrl, "POST", "/api/v1/workspace/job-roles", {
       headers: ownerHeaders,
       body: {
@@ -190,6 +203,14 @@ async function main() {
     });
     const memberOrderId = memberOrder.id as string;
     assert(memberOrderId);
+
+    const qtyAfterCreate = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${productId}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(qtyAfterCreate.quantities[productId], 27);
 
     const invalidCompleteResponse = await requestRaw(
       baseUrl,
@@ -264,6 +285,336 @@ async function main() {
     });
     const ownerOrderId = ownerOrder.id as string;
     assert(ownerOrderId);
+
+    const qtyAfterOwnerOrder = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${productId}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(qtyAfterOwnerOrder.quantities[productId], 26);
+
+    await request(baseUrl, "PATCH", `/api/v1/orders/${ownerOrderId}/status`, {
+      headers: ownerHeaders,
+      body: {
+        status: "cancelled",
+      },
+    });
+
+    const qtyAfterOwnerCancel = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${productId}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(qtyAfterOwnerCancel.quantities[productId], 27);
+
+    const publicOrder = await request(baseUrl, "POST", `/api/public/${orgSlug}/orders`, {
+      body: {
+        customerName: `Public Buyer ${unique}`,
+        customerPhone: "0900000099",
+        customerAddress: "Ho Chi Minh City",
+        items: [{ productId, quantity: 2 }],
+      },
+    });
+    assert(publicOrder.id);
+
+    const qtyAfterPublicOrder = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${productId}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(qtyAfterPublicOrder.quantities[productId], 25);
+
+    const publicPaymentInit = await request(
+      baseUrl,
+      "POST",
+      `/api/public/${orgSlug}/orders/${publicOrder.id}/payment/init`
+    );
+    assert.equal(typeof publicPaymentInit.paymentToken, "string");
+    assert.equal(typeof publicPaymentInit.providerTransactionId, "string");
+
+    await request(baseUrl, "POST", "/api/public/payments/mock-callback", {
+      body: {
+        paymentToken: publicPaymentInit.paymentToken,
+        providerTransactionId: publicPaymentInit.providerTransactionId,
+        status: "failed",
+      },
+    });
+
+    const publicOrderStatus = await request(
+      baseUrl,
+      "GET",
+      `/api/public/${orgSlug}/orders/${publicOrder.id}/status`
+    );
+    assert.equal(publicOrderStatus.paymentStatus, "failed");
+    assert.equal(publicOrderStatus.status, "cancelled");
+    assert.equal(publicOrderStatus.shippingStatus, "cancelled");
+
+    const qtyAfterPublicFailure = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${productId}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(qtyAfterPublicFailure.quantities[productId], 27);
+
+    const failedPaymentTx = await db.query.paymentTransactions.findFirst({
+      where: and(
+        eq(paymentTransactions.orderId, publicOrder.id),
+        eq(paymentTransactions.providerTransactionId, publicPaymentInit.providerTransactionId)
+      ),
+      columns: {
+        id: true,
+        status: true,
+        failedAt: true,
+      },
+    });
+    assert(failedPaymentTx);
+    assert.equal(failedPaymentTx.status, "failed");
+    assert.notEqual(failedPaymentTx.failedAt, null);
+
+    await request(baseUrl, "POST", "/api/public/payments/mock-callback", {
+      body: {
+        paymentToken: publicPaymentInit.paymentToken,
+        providerTransactionId: publicPaymentInit.providerTransactionId,
+        status: "failed",
+      },
+    });
+
+    const qtyAfterDuplicatePublicFailure = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${productId}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(qtyAfterDuplicatePublicFailure.quantities[productId], 27);
+
+    const publicOrderStockRows = await db.query.stockTransactions.findMany({
+      where: and(
+        eq(stockTransactions.referenceType, "order"),
+        eq(stockTransactions.referenceId, publicOrder.id)
+      ),
+      columns: {
+        type: true,
+      },
+    });
+    assert.equal(publicOrderStockRows.filter((row) => row.type === "out").length, 1);
+    assert.equal(publicOrderStockRows.filter((row) => row.type === "in").length, 1);
+
+    const paidPublicOrder = await request(baseUrl, "POST", `/api/public/${orgSlug}/orders`, {
+      body: {
+        customerName: `Public Paid Buyer ${unique}`,
+        customerPhone: "0900000088",
+        customerAddress: "Ho Chi Minh City",
+        items: [{ productId, quantity: 1 }],
+      },
+    });
+    assert(paidPublicOrder.id);
+
+    const qtyAfterPaidPublicOrder = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${productId}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(qtyAfterPaidPublicOrder.quantities[productId], 26);
+
+    const paidPaymentInit = await request(
+      baseUrl,
+      "POST",
+      `/api/public/${orgSlug}/orders/${paidPublicOrder.id}/payment/init`
+    );
+    assert.equal(typeof paidPaymentInit.paymentToken, "string");
+    assert.equal(typeof paidPaymentInit.providerTransactionId, "string");
+
+    await request(baseUrl, "POST", "/api/public/payments/mock-callback", {
+      body: {
+        paymentToken: paidPaymentInit.paymentToken,
+        providerTransactionId: paidPaymentInit.providerTransactionId,
+        status: "paid",
+      },
+    });
+
+    await request(baseUrl, "POST", "/api/public/payments/mock-callback", {
+      body: {
+        paymentToken: paidPaymentInit.paymentToken,
+        providerTransactionId: paidPaymentInit.providerTransactionId,
+        status: "paid",
+      },
+    });
+
+    const paidPublicOrderStatus = await request(
+      baseUrl,
+      "GET",
+      `/api/public/${orgSlug}/orders/${paidPublicOrder.id}/status`
+    );
+    assert.equal(paidPublicOrderStatus.paymentStatus, "paid");
+    assert.equal(paidPublicOrderStatus.status, "confirmed");
+    assert.equal(paidPublicOrderStatus.shippingStatus, "pending");
+
+    const qtyAfterPaidCallbackReplay = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${productId}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(qtyAfterPaidCallbackReplay.quantities[productId], 26);
+
+    const paidOrderIncomes = await db.query.incomes.findMany({
+      where: and(eq(incomes.referenceId, paidPublicOrder.id), eq(incomes.categoryId, "orders")),
+      columns: { id: true },
+    });
+    assert.equal(paidOrderIncomes.length, 1);
+
+    const paidPaymentTxRows = await db.query.paymentTransactions.findMany({
+      where: and(
+        eq(paymentTransactions.orderId, paidPublicOrder.id),
+        eq(paymentTransactions.providerTransactionId, paidPaymentInit.providerTransactionId)
+      ),
+      columns: {
+        id: true,
+        status: true,
+        completedAt: true,
+      },
+    });
+    assert.equal(paidPaymentTxRows.length, 1);
+    assert.equal(paidPaymentTxRows[0]?.status, "paid");
+    assert.notEqual(paidPaymentTxRows[0]?.completedAt ?? null, null);
+
+    const timedOutNoInitOrder = await request(baseUrl, "POST", `/api/public/${orgSlug}/orders`, {
+      body: {
+        customerName: `Timed Out No Init ${unique}`,
+        customerPhone: "0900000077",
+        customerAddress: "Ho Chi Minh City",
+        items: [{ productId, quantity: 1 }],
+      },
+    });
+    assert(timedOutNoInitOrder.id);
+
+    const timedOutWithInitOrder = await request(
+      baseUrl,
+      "POST",
+      `/api/public/${orgSlug}/orders`,
+      {
+        body: {
+          customerName: `Timed Out With Init ${unique}`,
+          customerPhone: "0900000066",
+          customerAddress: "Ho Chi Minh City",
+          items: [{ productId, quantity: 2 }],
+        },
+      }
+    );
+    assert(timedOutWithInitOrder.id);
+
+    const qtyBeforeTimeoutCleanup = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${productId}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(qtyBeforeTimeoutCleanup.quantities[productId], 23);
+
+    const timedOutPaymentInit = await request(
+      baseUrl,
+      "POST",
+      `/api/public/${orgSlug}/orders/${timedOutWithInitOrder.id}/payment/init`
+    );
+    assert.equal(typeof timedOutPaymentInit.paymentToken, "string");
+    assert.equal(typeof timedOutPaymentInit.providerTransactionId, "string");
+
+    const staleDate = new Date(Date.now() - 16 * 60 * 1000);
+    await db
+      .update(orders)
+      .set({
+        createdAt: staleDate,
+        updatedAt: staleDate,
+      })
+      .where(
+        and(
+          eq(orders.id, timedOutNoInitOrder.id),
+          eq(orders.organizationId, ownerMembership.organizationId)
+        )
+      );
+    await db
+      .update(orders)
+      .set({
+        createdAt: staleDate,
+        updatedAt: staleDate,
+      })
+      .where(
+        and(
+          eq(orders.id, timedOutWithInitOrder.id),
+          eq(orders.organizationId, ownerMembership.organizationId)
+        )
+      );
+    await db
+      .update(paymentTransactions)
+      .set({
+        initiatedAt: staleDate,
+        createdAt: staleDate,
+        updatedAt: staleDate,
+      })
+      .where(
+        and(
+          eq(paymentTransactions.orderId, timedOutWithInitOrder.id),
+          eq(paymentTransactions.providerTransactionId, timedOutPaymentInit.providerTransactionId)
+        )
+      );
+
+    const timeoutCleanupResult = await expireStalePublicOrdersService({
+      now: new Date(),
+    });
+    assert.equal(timeoutCleanupResult.expiredOrderCount >= 2, true);
+    assert.equal(timeoutCleanupResult.failedPaymentTransactionCount >= 1, true);
+
+    const timedOutNoInitStatus = await request(
+      baseUrl,
+      "GET",
+      `/api/public/${orgSlug}/orders/${timedOutNoInitOrder.id}/status`
+    );
+    assert.equal(timedOutNoInitStatus.status, "cancelled");
+    assert.equal(timedOutNoInitStatus.paymentStatus, "failed");
+    assert.equal(timedOutNoInitStatus.shippingStatus, "cancelled");
+
+    const timedOutWithInitStatus = await request(
+      baseUrl,
+      "GET",
+      `/api/public/${orgSlug}/orders/${timedOutWithInitOrder.id}/status`
+    );
+    assert.equal(timedOutWithInitStatus.status, "cancelled");
+    assert.equal(timedOutWithInitStatus.paymentStatus, "failed");
+    assert.equal(timedOutWithInitStatus.shippingStatus, "cancelled");
+
+    const qtyAfterTimeoutCleanup = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${productId}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(qtyAfterTimeoutCleanup.quantities[productId], 26);
+
+    const timedOutPaymentTxRows = await db.query.paymentTransactions.findMany({
+      where: and(
+        eq(paymentTransactions.orderId, timedOutWithInitOrder.id),
+        eq(paymentTransactions.providerTransactionId, timedOutPaymentInit.providerTransactionId)
+      ),
+      columns: {
+        id: true,
+        status: true,
+        failedAt: true,
+      },
+    });
+    assert.equal(timedOutPaymentTxRows.length, 1);
+    assert.equal(timedOutPaymentTxRows[0]?.status, "failed");
+    assert.notEqual(timedOutPaymentTxRows[0]?.failedAt ?? null, null);
+
+    const timeoutCleanupReplay = await expireStalePublicOrdersService({
+      now: new Date(),
+    });
+    assert.equal(timeoutCleanupReplay.expiredOrderCount, 0);
+    assert.equal(timeoutCleanupReplay.failedPaymentTransactionCount, 0);
 
     const memberOrderList = await request(baseUrl, "GET", "/api/v1/orders", {
       headers: memberHeaders,
@@ -404,30 +755,11 @@ async function main() {
   }
 }
 
-async function ensureOwnerMembership() {
-  const existing = await db.query.member.findFirst({
-    where: eq(member.role, "owner"),
-    columns: { id: true, organizationId: true, userId: true },
-  });
-
-  if (existing) {
-    return existing;
-  }
-
-  const userId = `it-owner-${randomUUID()}`;
+async function createAuthenticatedOwner(baseUrl: string): Promise<AuthenticatedMember> {
+  const authUser = await signUpTestUser(baseUrl, "Integration Owner", `it-owner-${randomUUID()}`);
   const organizationId = `it-org-${randomUUID()}`;
   const memberId = `it-owner-row-${randomUUID()}`;
   const now = new Date();
-
-  await db.insert(user).values({
-    id: userId,
-    name: "Integration Owner",
-    email: `${userId}@example.com`,
-    emailVerified: true,
-    image: null,
-    createdAt: now,
-    updatedAt: now,
-  });
 
   await db.insert(organization).values({
     id: organizationId,
@@ -441,77 +773,126 @@ async function ensureOwnerMembership() {
   await db.insert(member).values({
     id: memberId,
     organizationId,
-    userId,
+    userId: authUser.userId,
     role: "owner",
     createdAt: now,
   });
 
   return {
-    id: memberId,
+    ...authUser,
+    memberId,
     organizationId,
-    userId,
   };
 }
 
-async function ensureMemberUser(organizationId: string) {
-  const existing = await db.query.member.findFirst({
-    where: and(eq(member.organizationId, organizationId), eq(member.role, "member")),
-    columns: { userId: true },
-  });
-  if (existing) {
-    return existing.userId;
-  }
-
-  const userId = `it-member-${randomUUID()}`;
-  await db.insert(user).values({
-    id: userId,
-    name: "Integration Member",
-    email: `${userId}@example.com`,
-    emailVerified: true,
-    image: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  });
-
-  await db.insert(member).values({
-    id: `it-member-row-${randomUUID()}`,
-    organizationId,
-    userId,
-    role: "member",
-    createdAt: new Date(),
-  });
-
-  return userId;
-}
-
-async function createMemberUser(
+async function createAuthenticatedMember(
+  baseUrl: string,
   organizationId: string,
   label: string
-) {
-  const userId = `it-member-${label}-${randomUUID()}`;
+): Promise<AuthenticatedMember> {
+  const authUser = await signUpTestUser(
+    baseUrl,
+    `Integration Member ${label}`,
+    `it-member-${label}-${randomUUID()}`
+  );
   const memberId = `it-member-row-${label}-${randomUUID()}`;
-  await db.insert(user).values({
-    id: userId,
-    name: `Integration Member ${label}`,
-    email: `${userId}@example.com`,
-    emailVerified: true,
-    image: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  });
 
   await db.insert(member).values({
     id: memberId,
     organizationId,
-    userId,
+    userId: authUser.userId,
     role: "member",
     createdAt: new Date(),
   });
 
   return {
+    ...authUser,
+    organizationId,
     memberId,
-    userId,
   };
+}
+
+function buildInternalApiHeaders(memberContext: AuthenticatedMember) {
+  return {
+    Cookie: memberContext.cookieHeader,
+    "x-organization-id": memberContext.organizationId,
+  };
+}
+
+async function signUpTestUser(
+  baseUrl: string,
+  name: string,
+  emailPrefix: string
+): Promise<AuthenticatedUser> {
+  const email = `${emailPrefix}@example.com`;
+  const password = `Pass-${randomUUID()}-123`;
+  const signUpResponse = await fetch(`${baseUrl}/api/auth/sign-up/email`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: env.APP_BASE_URL,
+    },
+    body: JSON.stringify({
+      name,
+      email,
+      password,
+    }),
+  });
+
+  const signUpBodyText = await signUpResponse.text();
+  const signUpBody = signUpBodyText ? JSON.parse(signUpBodyText) : null;
+  if (!signUpResponse.ok) {
+    throw new Error(
+      `Auth sign-up failed: ${signUpResponse.status} ${JSON.stringify(signUpBody)}`
+    );
+  }
+
+  const cookieHeader = toCookieHeader(signUpResponse.headers);
+  if (!cookieHeader) {
+    throw new Error("Auth sign-up did not return a session cookie");
+  }
+
+  const sessionResponse = await fetch(`${baseUrl}/api/auth/get-session`, {
+    method: "GET",
+    headers: {
+      Cookie: cookieHeader,
+    },
+  });
+
+  const sessionBodyText = await sessionResponse.text();
+  const sessionBody = sessionBodyText ? JSON.parse(sessionBodyText) : null;
+  if (!sessionResponse.ok || !sessionBody?.user?.id) {
+    throw new Error(
+      `Auth session lookup failed: ${sessionResponse.status} ${JSON.stringify(sessionBody)}`
+    );
+  }
+
+  return {
+    cookieHeader,
+    userId: sessionBody.user.id,
+  };
+}
+
+async function ensureOrganizationSlug(
+  organizationId: string,
+  suffix: string
+) {
+  const existing = await db.query.organization.findFirst({
+    where: eq(organization.id, organizationId),
+    columns: { slug: true },
+  });
+
+  if (existing?.slug) {
+    return existing.slug;
+  }
+
+  const slug = `it-org-${suffix}`;
+  await db
+    .update(organization)
+    .set({ slug })
+    .where(eq(organization.id, organizationId));
+
+  return slug;
 }
 
 async function request(
@@ -568,6 +949,30 @@ async function requestRaw(
     data: normalizedData,
     headers: response.headers,
   };
+}
+
+function toCookieHeader(headers: Headers) {
+  const setCookieHeaders =
+    (headers as Headers & { getSetCookie?: () => string[] }).getSetCookie?.() ??
+    [];
+
+  if (setCookieHeaders.length === 0) {
+    const singleHeader = headers.get("set-cookie");
+    if (!singleHeader) {
+      return "";
+    }
+
+    return singleHeader
+      .split(/,(?=[^;]+=[^;]+)/)
+      .map((cookie) => cookie.split(";")[0]?.trim())
+      .filter((cookie): cookie is string => Boolean(cookie))
+      .join("; ");
+  }
+
+  return setCookieHeaders
+    .map((cookie) => cookie.split(";")[0]?.trim())
+    .filter((cookie): cookie is string => Boolean(cookie))
+    .join("; ");
 }
 
 async function wait(ms: number) {

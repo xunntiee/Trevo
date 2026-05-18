@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireInternalApiSessionMiddleware } from "../middlewares/require-internal-api-session.middleware";
 import { requireOrgContextMiddleware } from "../middlewares/require-org-context.middleware";
 import productRouter from "../modules/product/product.route";
 import categoryRouter from "../modules/category/category.route";
@@ -20,6 +21,7 @@ v1Router.get("/", (_req, res) => {
   });
 });
 
+v1Router.use(requireInternalApiSessionMiddleware);
 v1Router.use(requireOrgContextMiddleware);
 v1Router.use("/dashboard", dashboardRouter);
 v1Router.use("/products", productRouter);

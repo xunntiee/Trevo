@@ -42,6 +42,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatePanel } from "@/components/state-panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -53,6 +60,7 @@ type WorkspaceOrganization = {
   slug?: string | null;
   logo?: string | null;
   metadata?: unknown;
+  invitations?: WorkspaceInvitation[];
 };
 
 type DeactivateTarget = {
@@ -60,6 +68,32 @@ type DeactivateTarget = {
   id: string;
   name: string;
 } | null;
+
+type WorkspaceInvitation = {
+  id: string;
+  email: string;
+  role: string;
+  status: "pending" | "accepted" | "rejected" | "canceled" | string;
+  expiresAt?: string | Date | null;
+  createdAt?: string | Date | null;
+};
+
+type RemoveMemberTarget = WorkspaceMember | null;
+
+const organizationMembershipApi = authClient.organization as typeof authClient.organization & {
+  createInvitation: (input: {
+    email: string;
+    role: "member" | "owner";
+    organizationId: string;
+  }) => Promise<{ data?: WorkspaceInvitation; error?: { message?: string } }>;
+  cancelInvitation: (input: {
+    invitationId: string;
+  }) => Promise<{ data?: WorkspaceInvitation; error?: { message?: string } }>;
+  removeMember: (input: {
+    memberIdOrEmail: string;
+    organizationId: string;
+  }) => Promise<{ data?: unknown; error?: { message?: string } }>;
+};
 
 function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
   const nextErrors: Record<string, string> = {};
@@ -72,12 +106,17 @@ function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: s
   return nextErrors;
 }
 
-function formatDateLabel(value: string | null | undefined) {
+function formatDateLabel(value: string | Date | null | undefined) {
   if (!value) {
     return "-";
   }
 
-  return new Date(value).toLocaleDateString();
+  const parsed = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return "-";
+  }
+
+  return parsed.toLocaleDateString();
 }
 
 function OrganizationSkeleton() {
@@ -95,6 +134,7 @@ export default function SystemOrganizationPage() {
   const { access, can, isPending: accessPending } = useWorkspaceAccess();
   const { data: activeOrg } = authClient.useActiveOrganization();
   const { data: orgs } = authClient.useListOrganizations();
+  const activeOrganization = activeOrg as WorkspaceOrganization | undefined;
 
   const organization = useMemo(
     () => ((activeOrg ?? orgs?.[0]) as WorkspaceOrganization | undefined),
@@ -191,6 +231,10 @@ export default function SystemOrganizationPage() {
   const [memberDialogOpen, setMemberDialogOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<WorkspaceMember | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget>(null);
+  const [removeMemberTarget, setRemoveMemberTarget] = useState<RemoveMemberTarget>(null);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"member" | "owner">("member");
+  const [inviteError, setInviteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!organization) {
@@ -226,6 +270,17 @@ export default function SystemOrganizationPage() {
   const jobRoles = jobRolesQuery.data ?? [];
   const ownerCount = members.filter((item) => item.role === "owner").length;
   const memberCount = members.filter((item) => item.role === "member").length;
+  const invitations = useMemo(
+    () =>
+      [...(activeOrganization?.invitations ?? [])].sort((left, right) => {
+        const leftTime = left.createdAt ? new Date(left.createdAt).getTime() : 0;
+        const rightTime = right.createdAt ? new Date(right.createdAt).getTime() : 0;
+        return rightTime - leftTime;
+      }),
+    [activeOrganization?.invitations],
+  );
+  const pendingInvitationCount = invitations.filter((item) => item.status === "pending").length;
+  const canManageMemberLifecycle = canUpdateMembers && access?.isOwner === true;
 
   const memberNameById = useMemo(
     () => new Map(members.map((item) => [item.memberId, item.name])),
@@ -393,6 +448,86 @@ export default function SystemOrganizationPage() {
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error));
+    },
+  });
+
+  const inviteMemberMutation = useMutation({
+    mutationFn: async () => {
+      if (!organization) {
+        throw new Error("Missing organization context");
+      }
+
+      const normalizedEmail = inviteEmail.trim().toLowerCase();
+      if (!normalizedEmail) {
+        throw new Error("Nhap email thanh vien.");
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+        throw new Error("Email khong hop le.");
+      }
+
+      const { data, error } = await organizationMembershipApi.createInvitation({
+        organizationId: organization.id,
+        email: normalizedEmail,
+        role: inviteRole,
+      });
+
+      if (error) {
+        throw new Error(error.message || "Failed to invite member");
+      }
+
+      return data;
+    },
+    onSuccess: () => {
+      toast.success("Da tao loi moi thanh vien");
+      setInviteEmail("");
+      setInviteRole("member");
+      setInviteError(null);
+    },
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : "Failed to invite member";
+      setInviteError(message);
+      toast.error(message);
+    },
+  });
+
+  const cancelInvitationMutation = useMutation({
+    mutationFn: async (invitationId: string) => {
+      const { error } = await organizationMembershipApi.cancelInvitation({ invitationId });
+
+      if (error) {
+        throw new Error(error.message || "Failed to cancel invitation");
+      }
+    },
+    onSuccess: () => {
+      toast.success("Da huy loi moi");
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "Failed to cancel invitation");
+    },
+  });
+
+  const removeMemberMutation = useMutation({
+    mutationFn: async (target: NonNullable<RemoveMemberTarget>) => {
+      if (!organization) {
+        throw new Error("Missing organization context");
+      }
+
+      const { error } = await organizationMembershipApi.removeMember({
+        organizationId: organization.id,
+        memberIdOrEmail: target.memberId,
+      });
+
+      if (error) {
+        throw new Error(error.message || "Failed to remove member");
+      }
+    },
+    onSuccess: async () => {
+      toast.success("Da xoa thanh vien khoi workspace");
+      setRemoveMemberTarget(null);
+      await queryClient.invalidateQueries({ queryKey: ["workspace-members", context?.organizationId] });
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : "Failed to remove member");
     },
   });
 
@@ -708,13 +843,137 @@ export default function SystemOrganizationPage() {
             <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               <div>
-                <p className="font-medium">Han che ky thuat</p>
+                <p className="font-medium">Luu y phan quyen</p>
                 <p className="mt-0.5 text-xs">
-                  Tinh nang moi/xoa thanh vien qua UI chua duoc trien khai. Hien tai thanh vien duoc quan ly truc tiep qua database hoac API.
-                  Chuc nang invite qua email va phan quyen chi tiet dang trong lo trinh phat trien.
+                  {canManageMemberLifecycle
+                    ? "Owner co the moi, huy loi moi va xoa thanh vien ngay tren giao dien nay. Luong tu roi workspace van di qua trang Account de tranh xoa nham session dang dung."
+                    : "Ban co the xem va cap nhat ho so noi bo theo quyen hien tai, nhung chi owner moi duoc moi, huy loi moi va xoa thanh vien khoi workspace."}
                 </p>
               </div>
             </div>
+
+            <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+              <CardHeader className="flex flex-row items-start justify-between gap-4">
+                <div>
+                  <CardTitle className="text-base">Invite va loi moi dang cho</CardTitle>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Theo doi cac loi moi tham gia workspace va thu hoi loi moi chua duoc chap nhan.
+                  </p>
+                </div>
+                <Badge variant="outline">{pendingInvitationCount} pending</Badge>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {canManageMemberLifecycle ? (
+                  <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_auto]">
+                    <div className="space-y-2">
+                      <Label htmlFor="invite-email">Email thanh vien</Label>
+                      <Input
+                        id="invite-email"
+                        value={inviteEmail}
+                        onChange={(event) => {
+                          setInviteEmail(event.target.value);
+                          if (inviteError) {
+                            setInviteError(null);
+                          }
+                        }}
+                        placeholder="member@company.vn"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="invite-role">Vai tro</Label>
+                      <Select
+                        value={inviteRole}
+                        onValueChange={(value: "member" | "owner") => setInviteRole(value)}
+                      >
+                        <SelectTrigger id="invite-role">
+                          <SelectValue placeholder="Chon vai tro" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="member">member</SelectItem>
+                          <SelectItem value="owner">owner</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-end">
+                      <Button
+                        className="w-full md:w-auto"
+                        disabled={inviteMemberMutation.isPending}
+                        onClick={() => inviteMemberMutation.mutate()}
+                      >
+                        <Plus className="mr-2 size-4" />
+                        {inviteMemberMutation.isPending ? "Dang gui..." : "Moi thanh vien"}
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {inviteError ? <p className="text-sm text-destructive">{inviteError}</p> : null}
+
+                {invitations.length === 0 ? (
+                  <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                    Chua co loi moi nao duoc tao cho workspace nay.
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Vai tro</TableHead>
+                        <TableHead>Trang thai</TableHead>
+                        <TableHead>Tao luc</TableHead>
+                        <TableHead>Het han</TableHead>
+                        {canManageMemberLifecycle ? <TableHead className="text-right">Thao tac</TableHead> : null}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {invitations.map((invitation) => (
+                        <TableRow key={invitation.id}>
+                          <TableCell className="font-medium">{invitation.email}</TableCell>
+                          <TableCell>
+                            <Badge variant={invitation.role === "owner" ? "default" : "secondary"}>
+                              {invitation.role}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={
+                                invitation.status === "pending"
+                                  ? "outline"
+                                  : invitation.status === "accepted"
+                                    ? "default"
+                                    : "secondary"
+                              }
+                            >
+                              {invitation.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>{formatDateLabel(invitation.createdAt)}</TableCell>
+                          <TableCell>{formatDateLabel(invitation.expiresAt)}</TableCell>
+                          {canManageMemberLifecycle ? (
+                            <TableCell className="text-right">
+                              {invitation.status === "pending" ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-destructive hover:text-destructive"
+                                  disabled={cancelInvitationMutation.isPending}
+                                  onClick={() => cancelInvitationMutation.mutate(invitation.id)}
+                                >
+                                  <Trash2 className="mr-2 size-4" />
+                                  Thu hoi
+                                </Button>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">Da khoa</span>
+                              )}
+                            </TableCell>
+                          ) : null}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
 
             <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
               <CardHeader className="flex flex-row items-start justify-between gap-4">
@@ -774,17 +1033,34 @@ export default function SystemOrganizationPage() {
                           <TableCell className="text-right">{item.assignedOrderCount ?? 0}</TableCell>
                           {canUpdateMembers ? (
                             <TableCell className="text-right">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setEditingMember(item);
-                                  setMemberDialogOpen(true);
-                                }}
-                              >
-                                <PencilLine className="mr-2 size-4" />
-                                Sửa
-                              </Button>
+                              <div className="flex justify-end gap-2">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setEditingMember(item);
+                                    setMemberDialogOpen(true);
+                                  }}
+                                >
+                                  <PencilLine className="mr-2 size-4" />
+                                  Sửa
+                                </Button>
+                                {canManageMemberLifecycle && item.userId !== context.userId ? (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-destructive hover:text-destructive"
+                                    disabled={
+                                      removeMemberMutation.isPending ||
+                                      (item.role === "owner" && ownerCount <= 1)
+                                    }
+                                    onClick={() => setRemoveMemberTarget(item)}
+                                  >
+                                    <Trash2 className="mr-2 size-4" />
+                                    Xoa
+                                  </Button>
+                                ) : null}
+                              </div>
                             </TableCell>
                           ) : null}
                         </TableRow>
@@ -1115,6 +1391,30 @@ export default function SystemOrganizationPage() {
           }
 
           deactivateMutation.mutate(deactivateTarget);
+        }}
+      />
+
+      <ConfirmActionDialog
+        open={Boolean(removeMemberTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRemoveMemberTarget(null);
+          }
+        }}
+        title="Xoa thanh vien khoi workspace?"
+        description={
+          removeMemberTarget
+            ? `Thanh vien "${removeMemberTarget.name}" se mat quyen truy cap vao workspace hien tai.`
+            : ""
+        }
+        confirmLabel="Xac nhan xoa"
+        isPending={removeMemberMutation.isPending}
+        onConfirm={() => {
+          if (!removeMemberTarget) {
+            return;
+          }
+
+          removeMemberMutation.mutate(removeMemberTarget);
         }}
       />
     </>

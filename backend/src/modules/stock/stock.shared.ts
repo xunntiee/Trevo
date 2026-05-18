@@ -7,6 +7,7 @@ import { HttpError } from "../../lib/http-error";
 type StockTransactionType = "in" | "out" | "adjustment";
 
 type DbLike = Pick<typeof db, "insert" | "update" | "query">;
+type QueryLike = Pick<typeof db, "query">;
 
 type CreateStockTransactionTxInput = {
   organizationId: string;
@@ -42,7 +43,7 @@ export function normalizeStockQuantity(
 export async function getCurrentStockByProductIds(
   organizationId: string,
   productIds: string[],
-  querySource: Pick<typeof db, "query"> = db
+  querySource: QueryLike = db
 ) {
   if (!productIds.length) {
     return new Map<string, number>();
@@ -62,6 +63,29 @@ export async function getCurrentStockByProductIds(
   return new Map(rows.map((row) => [row.id, row.currentStock]));
 }
 
+export async function getReferenceStockMovementState(
+  organizationId: string,
+  referenceType: string,
+  referenceId: string,
+  querySource: QueryLike = db
+) {
+  const rows = await querySource.query.stockTransactions.findMany({
+    where: and(
+      eq(stockTransactions.organizationId, organizationId),
+      eq(stockTransactions.referenceType, referenceType),
+      eq(stockTransactions.referenceId, referenceId)
+    ),
+    columns: {
+      type: true,
+    },
+  });
+
+  return {
+    hasOutbound: rows.some((row) => row.type === "out"),
+    hasInbound: rows.some((row) => row.type === "in"),
+  };
+}
+
 export async function createStockTransactionTx(
   tx: DbLike,
   input: CreateStockTransactionTxInput
@@ -78,19 +102,49 @@ export async function createStockTransactionTx(
     createdAt = new Date(),
   } = input;
 
-  const product = await tx.query.products.findFirst({
-    where: and(eq(products.id, productId), eq(products.organizationId, organizationId)),
-    columns: {
-      id: true,
-      currentStock: true,
-    },
-  });
-
-  if (!product) {
-    throw new HttpError(404, "Product not found");
-  }
-
   const normalizedQuantity = normalizeStockQuantity(type, quantity);
+  const [updatedProduct] = await tx
+    .update(products)
+    .set({
+      currentStock: sql`${products.currentStock} + ${normalizedQuantity}`,
+      updatedAt: createdAt,
+    })
+    .where(
+      normalizedQuantity < 0
+        ? and(
+            eq(products.id, productId),
+            eq(products.organizationId, organizationId),
+            sql`${products.currentStock} >= ${Math.abs(normalizedQuantity)}`
+          )
+        : and(eq(products.id, productId), eq(products.organizationId, organizationId))
+    )
+    .returning({
+      id: products.id,
+      currentStock: products.currentStock,
+    });
+
+  if (!updatedProduct) {
+    const product = await tx.query.products.findFirst({
+      where: and(eq(products.id, productId), eq(products.organizationId, organizationId)),
+      columns: {
+        id: true,
+        currentStock: true,
+      },
+    });
+
+    if (!product) {
+      throw new HttpError(404, "Product not found");
+    }
+
+    if (normalizedQuantity < 0) {
+      throw new HttpError(
+        409,
+        `Insufficient stock for product ${productId}: need ${Math.abs(normalizedQuantity)}, available ${product.currentStock}`
+      );
+    }
+
+    throw new HttpError(409, "Stock update failed");
+  }
 
   const [created] = await tx
     .insert(stockTransactions)
@@ -108,25 +162,9 @@ export async function createStockTransactionTx(
     })
     .returning();
 
-  const [updatedProduct] = await tx
-    .update(products)
-    .set({
-      currentStock: sql`${products.currentStock} + ${normalizedQuantity}`,
-      updatedAt: createdAt,
-    })
-    .where(and(eq(products.id, productId), eq(products.organizationId, organizationId)))
-    .returning({
-      id: products.id,
-      currentStock: products.currentStock,
-    });
-
-  if (!updatedProduct) {
-    throw new HttpError(404, "Product not found during stock update");
-  }
-
   return {
     transaction: created,
-    previousStock: product.currentStock,
+    previousStock: updatedProduct.currentStock - normalizedQuantity,
     currentStock: updatedProduct.currentStock,
   };
 }
@@ -136,8 +174,11 @@ export async function createStockTransactionsTx(
   inputs: CreateStockTransactionTxInput[]
 ) {
   const createdRows = [];
+  const orderedInputs = [...inputs].sort((left, right) =>
+    left.productId.localeCompare(right.productId)
+  );
 
-  for (const input of inputs) {
+  for (const input of orderedInputs) {
     createdRows.push(await createStockTransactionTx(tx, input));
   }
 

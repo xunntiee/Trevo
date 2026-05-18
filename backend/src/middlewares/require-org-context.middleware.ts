@@ -3,7 +3,6 @@ import { HttpError } from "../lib/http-error";
 
 export const requireOrgContextMiddleware: RequestHandler = (req, _res, next) => {
   const orgIdHeader = req.header("x-organization-id");
-  const userIdHeader = req.header("x-user-id");
 
   if (!orgIdHeader || orgIdHeader.trim().length === 0) {
     throw new HttpError(
@@ -13,6 +12,5 @@ export const requireOrgContextMiddleware: RequestHandler = (req, _res, next) => 
   }
 
   req.organizationId = orgIdHeader.trim();
-  req.userId = userIdHeader?.trim();
   next();
 };

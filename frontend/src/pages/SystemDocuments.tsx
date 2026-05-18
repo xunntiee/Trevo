@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { runtimeApiBaseUrl } from "@/lib/runtime-base-url";
 
 export default function SystemDocumentsPage() {
   const { data: activeOrg } = authClient.useActiveOrganization();
   const { data: orgs } = authClient.useListOrganizations();
   const organization = activeOrg ?? orgs?.[0];
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000";
+  const apiBaseUrl = runtimeApiBaseUrl;
   const frontendBaseUrl = window.location.origin;
   const publicOrderUrl = `${frontendBaseUrl}/${organization?.slug ?? "your-org"}/order`;
 

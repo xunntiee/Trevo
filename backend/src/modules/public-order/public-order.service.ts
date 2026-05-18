@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db } from "../../db";
 import {
   categories,
@@ -7,6 +7,7 @@ import {
   orderItems,
   orders,
   organization,
+  paymentTransactions,
   products,
 } from "../../db/schema";
 import { env } from "../../config/env";
@@ -16,6 +17,10 @@ import {
   resolveEffectiveSellingPrice,
   resolvePriceSource,
 } from "../product/product-pricing";
+import {
+  createStockTransactionsTx,
+  getReferenceStockMovementState,
+} from "../stock/stock.shared";
 
 type PublicOrderItemInput = {
   productId: string;
@@ -36,10 +41,21 @@ type PaymentCallbackStatus = "paid" | "failed";
 type PaymentTokenPayload = {
   organizationId: string;
   orderId: string;
+  provider: string;
+  providerTransactionId: string;
   exp: number;
 };
 
-const PAYMENT_TOKEN_TTL_MS = 15 * 60 * 1000;
+type PublicOrderTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+const PUBLIC_ORDER_TIMEOUT_MS = env.PUBLIC_ORDER_TIMEOUT_MINUTES * 60 * 1000;
+const PAYMENT_TOKEN_TTL_MS = PUBLIC_ORDER_TIMEOUT_MS;
+const MOCK_PAYMENT_PROVIDER = "mock";
+const PUBLIC_ORDER_TIMEOUT_CANCEL_REASON = "payment_timeout";
+
+type IncomeDbLike = Pick<typeof db, "query" | "insert">;
+
+class PublicOrderCleanupConflictError extends Error {}
 
 function generatePublicOrderNumber() {
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
@@ -86,7 +102,13 @@ function verifyPaymentToken(token: string): PaymentTokenPayload {
   } catch {
     throw new HttpError(400, "Invalid payment token payload");
   }
-  if (!payload.organizationId || !payload.orderId || typeof payload.exp !== "number") {
+  if (
+    !payload.organizationId ||
+    !payload.orderId ||
+    !payload.provider ||
+    !payload.providerTransactionId ||
+    typeof payload.exp !== "number"
+  ) {
     throw new HttpError(400, "Invalid payment token payload");
   }
 
@@ -116,10 +138,11 @@ async function getOrganizationBySlug(orgSlug: string) {
 }
 
 async function createIncomeIfMissingForOrder(
+  client: IncomeDbLike,
   organizationId: string,
   orderId: string
 ) {
-  const existing = await db.query.incomes.findFirst({
+  const existing = await client.query.incomes.findFirst({
     where: and(eq(incomes.referenceId, orderId), eq(incomes.categoryId, "orders")),
     columns: { id: true },
   });
@@ -128,7 +151,7 @@ async function createIncomeIfMissingForOrder(
     return;
   }
 
-  const order = await db.query.orders.findFirst({
+  const order = await client.query.orders.findFirst({
     where: and(eq(orders.id, orderId), eq(orders.organizationId, organizationId)),
     columns: {
       id: true,
@@ -144,7 +167,7 @@ async function createIncomeIfMissingForOrder(
   }
 
   const orderDate = new Date(order.createdAt);
-  await db.insert(incomes).values({
+  await client.insert(incomes).values({
     id: randomUUID(),
     organizationId,
     name: order.orderNumber,
@@ -158,6 +181,199 @@ async function createIncomeIfMissingForOrder(
     createdAt: orderDate,
     updatedAt: orderDate,
   });
+}
+
+async function lockPublicOrderTx(
+  tx: PublicOrderTx,
+  input: {
+    organizationId: string;
+    orderId: string;
+    requirePendingLifecycle?: boolean;
+  }
+) {
+  const filters = [
+    eq(orders.id, input.orderId),
+    eq(orders.organizationId, input.organizationId),
+    eq(orders.isPublicOrder, true),
+  ];
+
+  if (input.requirePendingLifecycle) {
+    filters.push(
+      eq(orders.status, "pending"),
+      eq(orders.paymentStatus, "pending"),
+      eq(orders.shippingStatus, "pending")
+    );
+  }
+
+  const [lockedOrder] = await tx
+    .update(orders)
+    .set({
+      updatedAt: sql`${orders.updatedAt}`,
+    })
+    .where(and(...filters))
+    .returning({
+      id: orders.id,
+      organizationId: orders.organizationId,
+      orderNumber: orders.orderNumber,
+      total: orders.total,
+      status: orders.status,
+      paymentStatus: orders.paymentStatus,
+      shippingStatus: orders.shippingStatus,
+      createdAt: orders.createdAt,
+      updatedAt: orders.updatedAt,
+    });
+
+  return lockedOrder ?? null;
+}
+
+async function listPendingMockPaymentTransactionsTx(
+  tx: PublicOrderTx,
+  organizationId: string,
+  orderId: string
+) {
+  return tx.query.paymentTransactions.findMany({
+    where: and(
+      eq(paymentTransactions.organizationId, organizationId),
+      eq(paymentTransactions.orderId, orderId),
+      eq(paymentTransactions.provider, MOCK_PAYMENT_PROVIDER),
+      eq(paymentTransactions.status, "pending")
+    ),
+    columns: {
+      id: true,
+      paymentToken: true,
+      providerTransactionId: true,
+      initiatedAt: true,
+    },
+    orderBy: [desc(paymentTransactions.initiatedAt)],
+  });
+}
+
+function getLatestPublicOrderActivityMs(
+  orderCreatedAt: Date | string,
+  pendingPaymentRows: Array<{ initiatedAt: Date | string }>
+) {
+  const orderCreatedAtMs = new Date(orderCreatedAt).getTime();
+  const latestPaymentActivityMs = pendingPaymentRows.reduce((latest, row) => {
+    return Math.max(latest, new Date(row.initiatedAt).getTime());
+  }, 0);
+
+  return Math.max(orderCreatedAtMs, latestPaymentActivityMs);
+}
+
+async function failPendingMockPaymentTransactionsTx(
+  tx: PublicOrderTx,
+  input: {
+    organizationId: string;
+    orderId: string;
+    now: Date;
+    reason: "timeout_cleanup" | "replaced_by_new_init";
+    expectedPendingCount?: number;
+  }
+) {
+  const callbackPayload = JSON.stringify({
+    source: input.reason,
+    provider: MOCK_PAYMENT_PROVIDER,
+    status: "failed",
+    handledAt: input.now.toISOString(),
+  });
+
+  const failedRows = await tx
+    .update(paymentTransactions)
+    .set({
+      status: "failed",
+      callbackPayload,
+      failedAt: input.now,
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(paymentTransactions.organizationId, input.organizationId),
+        eq(paymentTransactions.orderId, input.orderId),
+        eq(paymentTransactions.provider, MOCK_PAYMENT_PROVIDER),
+        eq(paymentTransactions.status, "pending")
+      )
+    )
+    .returning({
+      id: paymentTransactions.id,
+    });
+
+  if (
+    input.expectedPendingCount !== undefined &&
+    failedRows.length !== input.expectedPendingCount
+  ) {
+    throw new PublicOrderCleanupConflictError(
+      "Pending payment transactions changed while finalizing public order"
+    );
+  }
+
+  return failedRows;
+}
+
+async function restorePublicOrderStockIfNeededTx(
+  tx: PublicOrderTx,
+  input: {
+    organizationId: string;
+    orderId: string;
+    orderNumber: string;
+    now: Date;
+    notes: string;
+  }
+) {
+  const stockState = await getReferenceStockMovementState(
+    input.organizationId,
+    "order",
+    input.orderId,
+    tx
+  );
+
+  if (!stockState.hasOutbound || stockState.hasInbound) {
+    return false;
+  }
+
+  const existingItems = await tx.query.orderItems.findMany({
+    where: eq(orderItems.orderId, input.orderId),
+    columns: {
+      productId: true,
+      quantity: true,
+    },
+  });
+
+  await createStockTransactionsTx(
+    tx,
+    buildPublicOrderStockTransactions(existingItems, {
+      organizationId: input.organizationId,
+      orderId: input.orderId,
+      orderNumber: input.orderNumber,
+      type: "in",
+      notes: input.notes,
+      createdAt: input.now,
+    })
+  );
+
+  return true;
+}
+
+function buildPublicOrderStockTransactions(
+  items: Array<{ productId: string; quantity: number }>,
+  input: {
+    organizationId: string;
+    orderId: string;
+    orderNumber: string;
+    type: "in" | "out";
+    notes: string;
+    createdAt: Date;
+  }
+) {
+  return items.map((item) => ({
+    organizationId: input.organizationId,
+    productId: item.productId,
+    type: input.type,
+    quantity: item.quantity,
+    referenceType: "order",
+    referenceId: input.orderId,
+    notes: input.notes,
+    createdAt: input.createdAt,
+  }));
 }
 
 export async function listPublicProductsService(orgSlug: string) {
@@ -352,6 +568,18 @@ export async function createPublicOrderService(input: CreatePublicOrderInput) {
         createdAt: now,
       }))
     );
+
+    await createStockTransactionsTx(
+      tx,
+      buildPublicOrderStockTransactions(computedItems, {
+        organizationId: org.id,
+        orderId,
+        orderNumber,
+        type: "out",
+        notes: `Create public order ${orderNumber}`,
+        createdAt: now,
+      })
+    );
   });
 
   return {
@@ -395,79 +623,423 @@ export async function getPublicOrderStatusService(orgSlug: string, orderId: stri
 
 export async function initPublicPaymentService(orgSlug: string, orderId: string) {
   const org = await getOrganizationBySlug(orgSlug);
-  const order = await db.query.orders.findFirst({
-    where: and(
-      eq(orders.id, orderId),
-      eq(orders.organizationId, org.id),
-      eq(orders.isPublicOrder, true)
-    ),
-    columns: {
-      id: true,
-      orderNumber: true,
-      paymentStatus: true,
-      total: true,
-    },
+  return db.transaction(async (tx) => {
+    const lockedOrder = await lockPublicOrderTx(tx, {
+      organizationId: org.id,
+      orderId,
+      requirePendingLifecycle: true,
+    });
+
+    if (!lockedOrder) {
+      const existingOrder = await tx.query.orders.findFirst({
+        where: and(
+          eq(orders.id, orderId),
+          eq(orders.organizationId, org.id),
+          eq(orders.isPublicOrder, true)
+        ),
+        columns: {
+          id: true,
+          status: true,
+          paymentStatus: true,
+          shippingStatus: true,
+        },
+      });
+
+      if (!existingOrder) {
+        throw new HttpError(404, "Public order not found");
+      }
+
+      if (existingOrder.paymentStatus !== "pending") {
+        throw new HttpError(409, "Payment can only be initialized for pending public orders");
+      }
+
+      throw new HttpError(409, "Cancelled public orders cannot accept payment");
+    }
+
+    const now = new Date();
+    const pendingPaymentRows = await listPendingMockPaymentTransactionsTx(
+      tx,
+      lockedOrder.organizationId,
+      lockedOrder.id
+    );
+    const activePendingTx = pendingPaymentRows.find((row) => {
+      return now.getTime() - new Date(row.initiatedAt).getTime() < PAYMENT_TOKEN_TTL_MS;
+    });
+
+    if (activePendingTx?.paymentToken) {
+      return {
+        orderId: lockedOrder.id,
+        orderNumber: lockedOrder.orderNumber,
+        total: lockedOrder.total,
+        paymentStatus: lockedOrder.paymentStatus,
+        paymentToken: activePendingTx.paymentToken,
+        providerTransactionId: activePendingTx.providerTransactionId,
+        expiresInSeconds: Math.floor(PAYMENT_TOKEN_TTL_MS / 1000),
+      };
+    }
+
+    if (pendingPaymentRows.length > 0) {
+      await failPendingMockPaymentTransactionsTx(tx, {
+        organizationId: lockedOrder.organizationId,
+        orderId: lockedOrder.id,
+        now,
+        reason: "replaced_by_new_init",
+        expectedPendingCount: pendingPaymentRows.length,
+      });
+    }
+
+    const providerTransactionId = `${MOCK_PAYMENT_PROVIDER}_${randomUUID()}`;
+    const paymentToken = buildPaymentToken({
+      organizationId: lockedOrder.organizationId,
+      orderId: lockedOrder.id,
+      provider: MOCK_PAYMENT_PROVIDER,
+      providerTransactionId,
+      exp: now.getTime() + PAYMENT_TOKEN_TTL_MS,
+    });
+
+    await tx.insert(paymentTransactions).values({
+      id: randomUUID(),
+      organizationId: lockedOrder.organizationId,
+      orderId: lockedOrder.id,
+      provider: MOCK_PAYMENT_PROVIDER,
+      providerTransactionId,
+      paymentToken,
+      amount: lockedOrder.total,
+      currency: "VND",
+      status: "pending",
+      requestPayload: JSON.stringify({
+        orderId: lockedOrder.id,
+        orderNumber: lockedOrder.orderNumber,
+        provider: MOCK_PAYMENT_PROVIDER,
+        providerTransactionId,
+        expiresInSeconds: Math.floor(PAYMENT_TOKEN_TTL_MS / 1000),
+      }),
+      callbackPayload: null,
+      initiatedAt: now,
+      completedAt: null,
+      failedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    return {
+      orderId: lockedOrder.id,
+      orderNumber: lockedOrder.orderNumber,
+      total: lockedOrder.total,
+      paymentStatus: lockedOrder.paymentStatus,
+      paymentToken,
+      providerTransactionId,
+      expiresInSeconds: Math.floor(PAYMENT_TOKEN_TTL_MS / 1000),
+    };
   });
-
-  if (!order) {
-    throw new HttpError(404, "Public order not found");
-  }
-
-  const paymentToken = buildPaymentToken({
-    organizationId: org.id,
-    orderId: order.id,
-    exp: Date.now() + PAYMENT_TOKEN_TTL_MS,
-  });
-
-  return {
-    orderId: order.id,
-    orderNumber: order.orderNumber,
-    total: order.total,
-    paymentStatus: order.paymentStatus,
-    paymentToken,
-    expiresInSeconds: Math.floor(PAYMENT_TOKEN_TTL_MS / 1000),
-  };
 }
 
 export async function confirmPublicPaymentByTokenService(
   paymentToken: string,
-  status: PaymentCallbackStatus
+  status: PaymentCallbackStatus,
+  providerTransactionId: string
 ) {
   const payload = verifyPaymentToken(paymentToken);
+  if (payload.provider !== MOCK_PAYMENT_PROVIDER) {
+    throw new HttpError(400, "Unsupported payment provider");
+  }
+
+  if (providerTransactionId !== payload.providerTransactionId) {
+    throw new HttpError(400, "Payment transaction mismatch");
+  }
+
   const targetPaymentStatus = status === "paid" ? "paid" : "failed";
   const now = new Date();
 
-  const [updated] = await db
-    .update(orders)
-    .set({
-      status:
-        status === "paid"
-          ? sql`CASE WHEN ${orders.status} IN ('draft', 'pending') THEN 'confirmed' ELSE ${orders.status} END`
-          : orders.status,
-      paymentStatus: targetPaymentStatus,
-      updatedAt: now,
-    })
-    .where(
-      and(
-        eq(orders.id, payload.orderId),
-        eq(orders.organizationId, payload.organizationId),
-        eq(orders.isPublicOrder, true)
-      )
-    )
-    .returning({
-      id: orders.id,
-      orderNumber: orders.orderNumber,
-      paymentStatus: orders.paymentStatus,
-      updatedAt: orders.updatedAt,
+  const updated = await db.transaction(async (tx) => {
+    const lockedOrder = await lockPublicOrderTx(tx, {
+      organizationId: payload.organizationId,
+      orderId: payload.orderId,
     });
+
+    if (!lockedOrder) {
+      throw new HttpError(404, "Public order not found for payment callback");
+    }
+
+    const getCurrentOrderStatus = async () => {
+      const order = await tx.query.orders.findFirst({
+        where: and(
+          eq(orders.id, payload.orderId),
+          eq(orders.organizationId, payload.organizationId),
+          eq(orders.isPublicOrder, true)
+        ),
+        columns: {
+          id: true,
+          orderNumber: true,
+          total: true,
+          status: true,
+          paymentStatus: true,
+          shippingStatus: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+
+      if (!order) {
+        throw new HttpError(404, "Public order not found for payment callback");
+      }
+
+      return order;
+    };
+
+    const existingPaymentTx = await tx.query.paymentTransactions.findFirst({
+      where: and(
+        eq(paymentTransactions.orderId, payload.orderId),
+        eq(paymentTransactions.organizationId, payload.organizationId),
+        eq(paymentTransactions.provider, payload.provider),
+        eq(paymentTransactions.providerTransactionId, payload.providerTransactionId)
+      ),
+      columns: {
+        id: true,
+        status: true,
+      },
+    });
+
+    if (!existingPaymentTx) {
+      throw new HttpError(404, "Payment transaction not found");
+    }
+
+    if (existingPaymentTx.status !== "pending") {
+      if (existingPaymentTx.status === targetPaymentStatus) {
+        return getCurrentOrderStatus();
+      }
+
+      throw new HttpError(409, "Payment transaction has already been finalized");
+    }
+
+    const [updatedPaymentTx] = await tx
+      .update(paymentTransactions)
+      .set({
+        status: targetPaymentStatus,
+        callbackPayload: JSON.stringify({
+          paymentToken,
+          provider: payload.provider,
+          providerTransactionId,
+          status,
+        }),
+        completedAt: status === "paid" ? now : null,
+        failedAt: status === "failed" ? now : null,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(paymentTransactions.id, existingPaymentTx.id),
+          eq(paymentTransactions.status, "pending")
+        )
+      )
+      .returning({
+        id: paymentTransactions.id,
+      });
+
+    if (!updatedPaymentTx) {
+      const latestPaymentTx = await tx.query.paymentTransactions.findFirst({
+        where: eq(paymentTransactions.id, existingPaymentTx.id),
+        columns: {
+          status: true,
+        },
+      });
+
+      if (!latestPaymentTx) {
+        throw new HttpError(404, "Payment transaction not found");
+      }
+
+      if (latestPaymentTx.status === targetPaymentStatus) {
+        return getCurrentOrderStatus();
+      }
+
+      throw new HttpError(409, "Payment transaction has already been finalized");
+    }
+
+    const nextStatus =
+      status === "paid"
+        ? (["draft", "pending"].includes(lockedOrder.status) ? "confirmed" : lockedOrder.status)
+        : (lockedOrder.paymentStatus === "paid" ? lockedOrder.status : "cancelled");
+    const nextShippingStatus =
+      status === "failed" &&
+      lockedOrder.paymentStatus !== "paid" &&
+      lockedOrder.shippingStatus === "pending"
+        ? "cancelled"
+        : lockedOrder.shippingStatus;
+
+    const [updatedOrder] = await tx
+      .update(orders)
+      .set({
+        status: nextStatus,
+        paymentStatus:
+          lockedOrder.paymentStatus === "paid" && status === "failed"
+            ? lockedOrder.paymentStatus
+            : targetPaymentStatus,
+        shippingStatus: nextShippingStatus,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(orders.id, payload.orderId),
+          eq(orders.organizationId, payload.organizationId),
+          eq(orders.isPublicOrder, true)
+        )
+      )
+      .returning({
+        id: orders.id,
+        orderNumber: orders.orderNumber,
+        total: orders.total,
+        status: orders.status,
+        paymentStatus: orders.paymentStatus,
+        shippingStatus: orders.shippingStatus,
+        createdAt: orders.createdAt,
+        updatedAt: orders.updatedAt,
+      });
+
+    if (
+      status === "failed" &&
+      lockedOrder.paymentStatus !== "paid"
+    ) {
+      await restorePublicOrderStockIfNeededTx(tx, {
+        organizationId: payload.organizationId,
+        orderId: payload.orderId,
+        orderNumber: lockedOrder.orderNumber,
+        now,
+        notes: `Payment failed for public order ${lockedOrder.orderNumber}`,
+      });
+    }
+
+    if (targetPaymentStatus === "paid") {
+      await createIncomeIfMissingForOrder(tx, payload.organizationId, payload.orderId);
+    }
+
+    return updatedOrder;
+  });
 
   if (!updated) {
     throw new HttpError(404, "Public order not found for payment callback");
   }
 
-  if (targetPaymentStatus === "paid") {
-    await createIncomeIfMissingForOrder(payload.organizationId, payload.orderId);
+  return updated;
+}
+
+export async function expireStalePublicOrdersService(input?: { now?: Date }) {
+  const now = input?.now ?? new Date();
+  const cutoff = new Date(now.getTime() - PUBLIC_ORDER_TIMEOUT_MS);
+
+  const candidateOrders = await db.query.orders.findMany({
+    where: and(
+      eq(orders.isPublicOrder, true),
+      eq(orders.status, "pending"),
+      eq(orders.paymentStatus, "pending"),
+      eq(orders.shippingStatus, "pending"),
+      lte(orders.createdAt, cutoff)
+    ),
+    columns: {
+      id: true,
+      organizationId: true,
+    },
+  });
+
+  let expiredOrderCount = 0;
+  let failedPaymentTransactionCount = 0;
+
+  for (const candidateOrder of candidateOrders) {
+    try {
+      const expired = await db.transaction(async (tx) => {
+        const lockedOrder = await lockPublicOrderTx(tx, {
+          organizationId: candidateOrder.organizationId,
+          orderId: candidateOrder.id,
+          requirePendingLifecycle: true,
+        });
+
+        if (!lockedOrder) {
+          return null;
+        }
+
+        const pendingPaymentRows = await listPendingMockPaymentTransactionsTx(
+          tx,
+          lockedOrder.organizationId,
+          lockedOrder.id
+        );
+
+        if (
+          getLatestPublicOrderActivityMs(lockedOrder.createdAt, pendingPaymentRows) >
+          cutoff.getTime()
+        ) {
+          return null;
+        }
+
+        const failedPendingPaymentRows =
+          pendingPaymentRows.length > 0
+            ? await failPendingMockPaymentTransactionsTx(tx, {
+                organizationId: lockedOrder.organizationId,
+                orderId: lockedOrder.id,
+                now,
+                reason: "timeout_cleanup",
+                expectedPendingCount: pendingPaymentRows.length,
+              })
+            : [];
+
+        const [updatedOrder] = await tx
+          .update(orders)
+          .set({
+            status: "cancelled",
+            paymentStatus: "failed",
+            shippingStatus: "cancelled",
+            cancelReason: PUBLIC_ORDER_TIMEOUT_CANCEL_REASON,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(orders.id, lockedOrder.id),
+              eq(orders.organizationId, lockedOrder.organizationId),
+              eq(orders.isPublicOrder, true),
+              eq(orders.status, "pending"),
+              eq(orders.paymentStatus, "pending"),
+              eq(orders.shippingStatus, "pending")
+            )
+          )
+          .returning({
+            id: orders.id,
+          });
+
+        if (!updatedOrder) {
+          throw new PublicOrderCleanupConflictError(
+            "Public order changed while timeout cleanup was running"
+          );
+        }
+
+        await restorePublicOrderStockIfNeededTx(tx, {
+          organizationId: lockedOrder.organizationId,
+          orderId: lockedOrder.id,
+          orderNumber: lockedOrder.orderNumber,
+          now,
+          notes: `Public order ${lockedOrder.orderNumber} expired before payment completion`,
+        });
+
+        return {
+          failedPaymentTransactionCount: failedPendingPaymentRows.length,
+        };
+      });
+
+      if (!expired) {
+        continue;
+      }
+
+      expiredOrderCount += 1;
+      failedPaymentTransactionCount += expired.failedPaymentTransactionCount;
+    } catch (error) {
+      if (error instanceof PublicOrderCleanupConflictError) {
+        continue;
+      }
+
+      throw error;
+    }
   }
 
-  return updated;
+  return {
+    expiredOrderCount,
+    failedPaymentTransactionCount,
+    cutoff: cutoff.toISOString(),
+  };
 }

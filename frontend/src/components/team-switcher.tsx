@@ -1,7 +1,8 @@
 import * as React from "react";
-import { ChevronsUpDown, Plus, Trash2 } from "lucide-react";
+import { ChevronsUpDown, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -19,15 +20,14 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 export function TeamSwitcher({
   teams,
@@ -42,18 +42,18 @@ export function TeamSwitcher({
   const { isMobile } = useSidebar();
   const { data: activeOrg } = authClient.useActiveOrganization();
   const activeTeam = teams.find((team) => team.id === activeOrg?.id) ?? teams[0];
-
   const [createOpen, setCreateOpen] = React.useState(false);
   const [orgName, setOrgName] = React.useState("");
   const [orgSlug, setOrgSlug] = React.useState("");
   const [creating, setCreating] = React.useState(false);
-  const [deletingId, setDeletingId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (createOpen) {
-      setOrgName("");
-      setOrgSlug("");
+    if (!createOpen) {
+      return;
     }
+
+    setOrgName("");
+    setOrgSlug("");
   }, [createOpen]);
 
   React.useEffect(() => {
@@ -65,50 +65,35 @@ export function TeamSwitcher({
     );
   }, [orgName]);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!orgName.trim()) return;
+  const handleCreate = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!orgName.trim()) {
+      return;
+    }
+
     setCreating(true);
+
     try {
       const { data, error } = await authClient.organization.create({
         name: orgName.trim(),
-        slug: orgSlug.trim() || undefined,
+        slug: orgSlug.trim(),
       });
+
       if (error) {
-        toast.error(error.message || "Không thể tạo tổ chức");
-      } else if (data) {
+        toast.error(error.message || "Khong the tao to chuc");
+        return;
+      }
+
+      if (data) {
         await authClient.organization.setActive({ organizationId: data.id });
-        toast.success("Đã tạo tổ chức mới");
+        toast.success("Da tao to chuc moi");
         setCreateOpen(false);
-        window.location.reload();
+        window.location.href = "/";
       }
     } catch {
-      toast.error("Đã xảy ra lỗi");
+      toast.error("Da xay ra loi");
     } finally {
       setCreating(false);
-    }
-  };
-
-  const handleDelete = async (teamId: string, teamName: string) => {
-    if (teamId === activeTeam?.id) {
-      toast.error("Không thể xóa tổ chức đang hoạt động");
-      return;
-    }
-    setDeletingId(teamId);
-    try {
-      const { error } = await authClient.organization.delete({
-        organizationId: teamId,
-      });
-      if (error) {
-        toast.error(error.message || `Không thể xóa "${teamName}"`);
-      } else {
-        toast.success(`Đã xóa "${teamName}"`);
-        window.location.reload();
-      }
-    } catch {
-      toast.error("Đã xảy ra lỗi");
-    } finally {
-      setDeletingId(null);
     }
   };
 
@@ -143,7 +128,7 @@ export function TeamSwitcher({
               sideOffset={4}
             >
               <DropdownMenuLabel className="text-xs text-muted-foreground">
-                Tổ chức
+                To chuc
               </DropdownMenuLabel>
               {teams.map((team, index) => (
                 <DropdownMenuItem
@@ -160,30 +145,14 @@ export function TeamSwitcher({
                   </div>
                   <span className="flex-1">{team.name}</span>
                   <DropdownMenuShortcut>Cmd {index + 1}</DropdownMenuShortcut>
-                  {team.id !== activeTeam.id && (
-                    <button
-                      type="button"
-                      className="ml-1 rounded p-0.5 text-muted-foreground hover:text-destructive"
-                      disabled={deletingId === team.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete(team.id, team.name);
-                      }}
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  )}
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="gap-2 p-2"
-                onClick={() => setCreateOpen(true)}
-              >
+              <DropdownMenuItem className="gap-2 p-2" onClick={() => setCreateOpen(true)}>
                 <div className="flex size-6 items-center justify-center rounded-md border bg-background">
                   <Plus className="size-4" />
                 </div>
-                <div className="font-medium text-muted-foreground">Thêm tổ chức</div>
+                <span className="font-medium text-muted-foreground">Them to chuc</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -193,37 +162,37 @@ export function TeamSwitcher({
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Tạo tổ chức mới</DialogTitle>
+            <DialogTitle>Tao to chuc moi</DialogTitle>
             <DialogDescription>
-              Thiết lập không gian làm việc mới cho tổ chức của bạn.
+              Thiet lap khong gian lam viec moi cho to chuc cua ban.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreate} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="new-org-name">Tên tổ chức</Label>
+              <Label htmlFor="new-org-name">Ten to chuc</Label>
               <Input
                 id="new-org-name"
-                placeholder="VD: Công ty ABC"
+                placeholder="VD: Cong ty ABC"
                 value={orgName}
-                onChange={(e) => setOrgName(e.target.value)}
+                onChange={(event) => setOrgName(event.target.value)}
                 required
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="new-org-slug">Đường dẫn URL</Label>
+              <Label htmlFor="new-org-slug">Duong dan URL</Label>
               <Input
                 id="new-org-slug"
                 placeholder="cong-ty-abc"
                 value={orgSlug}
-                onChange={(e) => setOrgSlug(e.target.value)}
+                onChange={(event) => setOrgSlug(event.target.value)}
               />
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-                Hủy
+                Huy
               </Button>
               <Button type="submit" disabled={creating || !orgName.trim()}>
-                {creating ? "Đang tạo..." : "Tạo tổ chức"}
+                {creating ? "Dang tao..." : "Tao to chuc"}
               </Button>
             </DialogFooter>
           </form>

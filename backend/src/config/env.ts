@@ -34,14 +34,18 @@ const envSchema = z.object({
   CORS_ORIGINS: z
     .string()
     .default(
-      "http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://localhost:5175"
+      "http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5517,http://127.0.0.1:5517"
+      + ",http://localhost:7617,http://127.0.0.1:7617"
     ),
   TRUSTED_ORIGINS: z
     .string()
     .default(
-      "http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176"
+      "http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5517,http://127.0.0.1:5517"
+      + ",http://localhost:7617,http://127.0.0.1:7617"
     ),
   PUBLIC_PAYMENT_SECRET: z.string().min(1, "PUBLIC_PAYMENT_SECRET is required"),
+  PUBLIC_ORDER_TIMEOUT_MINUTES: z.coerce.number().int().positive().default(15),
+  PUBLIC_ORDER_CLEANUP_INTERVAL_SECONDS: z.coerce.number().int().nonnegative().default(60),
   EXTERNAL_API_RATE_LIMIT: z.coerce.number().int().positive().default(120),
 });
 

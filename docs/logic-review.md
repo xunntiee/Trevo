@@ -28,7 +28,7 @@ The project is still not production-ready. The main remaining work is hardening,
 - order list supports search, status filters, payment filters, shipping filters, assignee filters, and customer filters.
 - order detail gives a proper demo surface instead of only list rows.
 - order completion is constrained by payment and shipping state.
-- order shipping can trigger stock movement.
+- order creation now deducts stock immediately, and cancel/return flows can restore stock.
 - paid orders can create income records idempotently.
 
 ### Access control
@@ -43,38 +43,22 @@ The project is still not production-ready. The main remaining work is hardening,
 
 ## Issues and Risks
 
-### 1. Order creation does not reserve or deduct stock immediately
-New orders are created with `shippingStatus = pending`, and stock only moves later when the order is transitioned to `shipping`.
+### 1. Public unpaid orders still need stronger expiry orchestration
+Public orders now deduct stock at creation time and also have a scheduled timeout cleanup. That removes abandoned holds automatically, but the cleanup is still an in-process scheduler.
 
 Impact:
-- available stock can look healthier than the real demand queue
-- two pending orders can both be accepted against the same inventory
-- public and internal orders can oversubscribe hot SKUs during peak usage
+- each backend instance would run its own cleanup loop
+- multi-instance deployments still need leader election or an external scheduler
+- expiry policy is time-based and not yet tied to a real gateway/session lifecycle
 
 Recommended fix:
-- choose one explicit policy:
-- reserve stock at order creation, or
-- deduct stock immediately and add compensating return/cancel flows.
+- move timeout cleanup to a distributed job runner or a single scheduled worker
+- store expiry/session state more explicitly if a real gateway is introduced
+- add operational visibility for cleanup runs and failures
 
-Priority: high before production
+Priority: medium-high before production
 
-### 2. Stock deduction is not fully concurrency-safe
-The shipping flow checks `currentStock` first and then creates outbound stock transactions, but it does not use a reservation model or explicit row-locking strategy for concurrent fulfillment.
-
-Impact:
-- parallel shipping requests can still race on the same SKU
-- oversell protection depends on timing, not a hard concurrency guarantee
-- higher traffic or multiple workers will increase the risk surface
-
-Recommended fix:
-- add a concurrency-safe stock strategy:
-- row-level locking on product stock rows, or
-- atomic conditional updates, or
-- a dedicated reservation table plus fulfillment reconciliation.
-
-Priority: high before production
-
-### 3. Rate limiting is in-memory
+### 2. Rate limiting is in-memory
 External API rate limiting uses a process-local map.
 
 Impact:
@@ -87,35 +71,37 @@ Recommended fix:
 
 Priority: high before production
 
-### 4. Payment is demo/mock oriented
-Public payment status is enough for a demo, but not a real gateway model.
+### 3. Payment is still demo/mock oriented
+Public payment now records durable transaction rows and handles duplicate callbacks safely, but it is still not a real gateway model.
 
 Impact:
-- no durable payment transaction table
-- no gateway event history
-- limited reconciliation story
+- no real gateway capture/settlement flow
+- no provider signature verification or webhook authenticity checks
+- reconciliation is still limited to the internal mock payment flow
 
 Recommended fix:
-- add `payment_transactions`
-- store provider, external transaction ID, amount, status, raw callback summary, and timestamps.
-- make callbacks idempotent by provider transaction ID.
+- integrate a real payment provider
+- verify provider callbacks/webhook signatures
+- add reconciliation and retry workflows beyond the mock callback path
 
 Priority: medium
 
-### 5. Workspace member management is incomplete
-The app can show members and edit job-role permissions, but owner-level member lifecycle CRUD is not complete.
+### 4. Workspace invitation delivery is still basic
+The app now supports owner-side invite/cancel/remove flows and onboarding accept/reject, but the invitation experience still depends on in-app surfaces.
 
 Impact:
-- demo can show role separation, but not full workspace administration.
+- no configured invitation email delivery yet
+- invitation acceptance is available in onboarding, but not broadly surfaced across the product
+- workspace administration works for demo, but notification/discovery is still thin
 
 Recommended fix:
-- add invite member flow
-- add revoke/remove member flow with guardrails
-- keep role editing aligned with Better Auth organization capabilities.
+- configure Better Auth `sendInvitationEmail`
+- surface pending invitations in account/dashboard areas, not only onboarding
+- add lightweight audit/notification handling around membership changes
 
 Priority: medium
 
-### 6. Soft delete is uneven
+### 5. Soft delete is uneven
 Products and customers have `deletedAt`. Other domain entities rely on status or hard presence.
 
 Impact:
@@ -130,7 +116,7 @@ Recommended fix:
 
 Priority: low-medium
 
-### 7. API envelope consistency must stay enforced
+### 6. API envelope consistency must stay enforced
 Many modules now use a consistent success/error shape, but this can regress as endpoints grow.
 
 Recommended fix:
@@ -139,7 +125,7 @@ Recommended fix:
 
 Priority: medium
 
-### 8. Missing frontend automated tests
+### 7. Missing frontend automated tests
 Backend integration tests exist. Frontend behavior is currently protected mostly by TypeScript build.
 
 Impact:
@@ -154,6 +140,7 @@ Priority: medium
 
 ### Good enough for demo
 - stock-in/out and `currentStock`
+- order creation stock deduction with rollback on cancel/return paths
 - order status/payment/shipping transition checks
 - paid order to income sync
 - public order creation and status tracking
@@ -163,21 +150,18 @@ Priority: medium
 ### Not enough for production
 - payment reconciliation
 - distributed rate limiting
-- stock reservation or immediate deduction at order creation
-- concurrency-safe stock deduction under parallel requests
+- distributed timeout cleanup coordination
 - background job retry model
-- warehouse/location support
 - role customization beyond owner/member
 
 ## Recommended Fix Order
 
-1. Add stock reservation or immediate-deduction policy for order creation.
-2. Add a concurrency-safe stock deduction strategy for parallel fulfillment.
-3. Add Playwright smoke tests for demo-critical flows.
-4. Add payment transaction table and callback idempotency.
-5. Add owner member management CRUD/invite flow.
-6. Move external rate limiting to Redis.
-7. Add observability plus backup/restore runbooks for deployment.
+1. Add payment transaction table and callback idempotency.
+2. Move public order timeout cleanup to a distributed scheduler.
+3. Add invitation delivery and broader acceptance UX.
+4. Add Playwright smoke tests for demo-critical flows.
+5. Move external rate limiting to Redis.
+6. Add observability plus backup/restore runbooks for deployment.
 
 ## What Not To Add Yet
 

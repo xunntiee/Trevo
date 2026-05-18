@@ -5,6 +5,7 @@ import {
   type WorkspaceAccessSummary,
   type WorkspacePermissionMatrix,
 } from "@/lib/workspace-permissions";
+import { runtimeApiBaseUrl } from "@/lib/runtime-base-url";
 
 export type ApiContext = {
   organizationId: string;
@@ -327,6 +328,7 @@ export type PublicPaymentInit = {
   total: number;
   paymentStatus: string;
   paymentToken: string;
+  providerTransactionId: string;
   expiresInSeconds: number;
 };
 
@@ -443,7 +445,7 @@ type StockQuantitiesResponse = {
   quantities: Record<string, number>;
 };
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000";
+const apiBaseUrl = runtimeApiBaseUrl;
 
 const api = axios.create({
   baseURL: `${apiBaseUrl}/api/v1`,
@@ -459,7 +461,6 @@ function withContext(context: ApiContext) {
   return {
     headers: {
       "x-organization-id": context.organizationId,
-      "x-user-id": context.userId,
     },
   };
 }
@@ -1255,6 +1256,7 @@ export async function initPublicPayment(orgSlug: string, orderId: string) {
 
 export async function mockPublicPaymentCallback(payload: {
   paymentToken: string;
+  providerTransactionId: string;
   status: "paid" | "failed";
 }) {
   const response = await publicApi.post<ApiEnvelope<PublicOrderStatus>>(

@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { toast } from "sonner";
+import { useLocation, useNavigate } from "react-router-dom";
 
 export function LoginForm({
   className,
@@ -14,6 +15,8 @@ export function LoginForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,8 +30,18 @@ export function LoginForm({
         toast.error(error.message || "Đăng nhập thất bại");
       } else {
         toast.success("Đăng nhập thành công!");
-        // Force a hard refresh to ensure no previous user state is retained
-        window.location.href = "/";
+        const redirectTo =
+          typeof location.state === "object" &&
+          location.state !== null &&
+          "from" in location.state &&
+          typeof location.state.from === "object" &&
+          location.state.from !== null &&
+          "pathname" in location.state.from &&
+          typeof location.state.from.pathname === "string"
+            ? location.state.from.pathname
+            : "/";
+
+        navigate(redirectTo, { replace: true });
       }
     } catch (err) {
       console.error(err);

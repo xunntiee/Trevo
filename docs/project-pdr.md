@@ -72,19 +72,18 @@ Trevo is serious-demo ready when:
 
 ## Current Weak Points
 
-- order creation does not reserve or deduct stock immediately
-- shipping-time stock deduction is not fully concurrency-safe
+- public unpaid orders now have timeout cleanup, but it still runs as an in-process scheduler
 - external rate limit is in-memory
-- payment flow is mock/demo oriented and lacks a durable transaction ledger
-- workspace member management is not full CRUD
+- payment flow is still mock/demo oriented, even though it now has a durable internal transaction ledger
+- workspace invitation delivery is still basic and relies on in-app acceptance
 - no frontend smoke tests
 - CI exists for build and backend integration tests, but there is still no CD/monitoring story
 
 ## Product Recommendation
 
 Do not expand into RFQ, contracts, attendance, or document management yet. The next product work should make the existing system more reliable:
-- stock reservation / concurrency hardening
+- distributed public order timeout cleanup
 - browser smoke tests
-- member administration
-- payment transaction logging
+- invitation delivery and workspace admin polish
+- real payment gateway integration and reconciliation
 - production deployment hardening

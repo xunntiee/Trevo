@@ -48,7 +48,8 @@ export const mockPaymentCallbackController: RequestHandler = async (req, res) =>
 
   const data = await confirmPublicPaymentByTokenService(
     body.paymentToken,
-    body.status
+    body.status,
+    body.providerTransactionId
   );
   sendSuccess(res, data);
 };
