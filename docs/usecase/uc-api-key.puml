@@ -2,7 +2,7 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Quản trị / Chủ cửa hàng" as Owner
+actor "Quản trị " as Owner
 actor "Hệ thống ngoài" as External
 
 ' Danh sách các Use Case

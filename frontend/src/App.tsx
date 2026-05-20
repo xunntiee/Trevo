@@ -27,6 +27,7 @@ const SystemDocumentsPage = lazy(() => import("./pages/SystemDocuments"));
 const SystemOrganizationPage = lazy(() => import("./pages/SystemOrganization"));
 const SystemSettingsPage = lazy(() => import("./pages/SystemSettings"));
 const SystemAccountPage = lazy(() => import("./pages/SystemAccount"));
+const RevenueReportPage = lazy(() => import("./pages/RevenueReport"));
 
 function RouteFallback() {
   return (
@@ -54,6 +55,7 @@ function App() {
             <Route element={<ProtectedRoute />}>
               <Route path="/onboarding" element={<OnboardingPage />} />
               <Route path="/orders/:orderId/print" element={<OrderInvoicePage />} />
+              <Route path="/report/revenue" element={<RevenueReportPage />} />
 
               <Route element={<DashboardLayout />}>
                 <Route path="/" element={<DashboardPage />} />

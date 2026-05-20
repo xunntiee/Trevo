@@ -10,6 +10,9 @@
     "db:migrate": "npm run db:migrate --prefix backend",
     "demo:seed": "npm run demo:seed --prefix backend",
     "demo:reset": "npm run demo:reset --prefix backend",
+    "demo:nexis": "npm run demo:nexis --prefix backend",
+    "test": "npm run test --prefix backend",
+    "test:flows": "npm run test:flows --prefix backend",
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\""
   },
   "devDependencies": {

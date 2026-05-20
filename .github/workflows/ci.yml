@@ -57,3 +57,11 @@ jobs:
           PUBLIC_PAYMENT_SECRET: ci-test-payment-secret-not-for-production
           PORT: 4000
           APP_BASE_URL: http://localhost:4000
+
+      - name: Run five-flow integration tests
+        run: npm run test:flows --prefix backend
+        env:
+          DATABASE_URL: postgresql://trevo:ci_test_password@localhost:5433/trevo_db
+          PUBLIC_PAYMENT_SECRET: ci-test-payment-secret-not-for-production
+          PORT: 4001
+          APP_BASE_URL: http://localhost:4001

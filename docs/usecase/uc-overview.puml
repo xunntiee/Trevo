@@ -1,52 +1,54 @@
 @startuml
 left to right direction
 skinparam actorStyle stickman
-skinparam packageStyle rectangle
 
-actor "Quản trị / Chủ cửa hàng" as Owner
+actor "Quản trị" as Owner
+actor "Nhân viên" as Staff
+actor "Khách hàng" as Customer
 
-' Tổng quan hệ thống
 rectangle "Hệ thống Trevo" {
-  usecase "Đăng ký tài khoản" as U1
-  usecase "Đăng nhập" as L
-
-  usecase "Quản lý tổ chức & thành viên" as UC01
-  usecase "Quản lý danh mục / sản phẩm" as UC02
-  usecase "Quản lý kho" as UC03
-  usecase "Quản lý khách hàng" as UC04
-  usecase "Quản lý đơn hàng" as UC05
-  usecase "Quản lý thu/chi" as UC06
-  usecase "Xem dashboard" as UC07
-  usecase "Quản lý API Key" as UC08
-  usecase "Đặt hàng công khai" as UC09
-  usecase "Tích hợp qua API" as UC10
+    ' Use Case của Admin/Owner
+    usecase "Quản lý tổ chức &\nthành viên" as UC1
+    usecase "Quản lý danh mục/sản phẩm" as UC2
+    usecase "Quản lý kho" as UC3
+    usecase "Quản lý khách hàng" as UC4
+    usecase "Quản lý đơn hàng" as UC5
+    usecase "Quản lý dashboard" as UC6
+    usecase "Quản lý thu/chi" as UC7
+    usecase "Quản lý API Key" as UC8
+    usecase "Đăng ký/Đăng nhập" as UC9
+    
+    ' Use Case của Nhân viên
+    usecase "Thao tác sản phẩm/\ndanh mục/kho" as UC10
+    usecase "Tạo & cập nhật đơn hàng" as UC11
+    
+    ' Use Case của Khách hàng
+    usecase "Truy cập trang đặt hàng\ncông khai theo cửa hàng" as UC14
+    usecase "Chọn sản phẩm" as UC15
+    usecase "Tạo đơn hàng công khai" as UC16
+    usecase "Theo dõi trạng thái\nthanh toán" as UC17
 }
 
-' Đăng ký & Đăng nhập
-Owner --> U1
-Owner --> L
+' Kết nối của Quản trị / Chủ cửa hàng
+Owner -- UC1
+Owner -- UC2
+Owner -- UC3
+Owner -- UC4
+Owner -- UC5
+Owner -- UC6
+Owner -- UC7
+Owner -- UC8
+Owner -- UC9
 
-' Các chức năng chính (yêu cầu đăng nhập)
-Owner --> UC01
-Owner --> UC02
-Owner --> UC03
-Owner --> UC04
-Owner --> UC05
-Owner --> UC06
-Owner --> UC07
-Owner --> UC08
-Owner --> UC09
-Owner --> UC10
+' Kết nối của Nhân viên
+Staff -- UC9
+Staff -- UC10
+Staff -- UC11
 
-UC01 ..> L : <<include>>
-UC02 ..> L : <<include>>
-UC03 ..> L : <<include>>
-UC04 ..> L : <<include>>
-UC05 ..> L : <<include>>
-UC06 ..> L : <<include>>
-UC07 ..> L : <<include>>
-UC08 ..> L : <<include>>
-UC09 ..> L : <<include>>
-UC10 ..> L : <<include>>
+' Kết nối của Khách hàng
+Customer -- UC14
+Customer -- UC15
+Customer -- UC16
+Customer -- UC17
 
 @enduml

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   CalendarDays,
   CircleDollarSign,
+  FileText,
   Package2,
   ReceiptText,
   Truck,
@@ -38,7 +39,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useApiContext } from "@/hooks/use-api-context";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import { authClient } from "@/lib/auth-client";
@@ -638,8 +639,14 @@ export default function DashboardPage() {
       ) : null}
 
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div>
+        <div className="flex items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">Tổng quan</h1>
+          <Button variant="outline" size="sm" className="gap-2" asChild>
+            <Link to="/report/revenue">
+              <FileText className="size-4" />
+              In báo cáo
+            </Link>
+          </Button>
         </div>
 
         <div className="flex flex-col gap-3 xl:items-end">

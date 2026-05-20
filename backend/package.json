@@ -12,8 +12,10 @@
     "db:studio": "drizzle-kit studio",
     "demo:seed": "npm run build && node dist/scripts/seed-demo.js",
     "demo:reset": "npm run build && node dist/scripts/reset-demo.js",
+    "demo:nexis": "npm run build && node dist/scripts/seed-nexis-demo.js",
     "test": "npm run test:integration",
-    "test:integration": "npm run build && node dist/tests/integration.test.js"
+    "test:integration": "npm run build && node dist/tests/integration.test.js",
+    "test:flows": "npm run build && node dist/tests/five-flows.test.js"
   },
   "keywords": [],
   "author": "",

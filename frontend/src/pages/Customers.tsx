@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState, type FormEvent } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ContactRound,
+  Download,
   Edit3,
   Eye,
   Mail,
@@ -48,6 +49,7 @@ import {
   type Customer,
   updateCustomer,
 } from "@/lib/api-client";
+import { buildExportFilename, exportToCsv } from "@/lib/export-csv";
 import { customerFormSchema } from "@/lib/form-schemas";
 
 function CustomersSkeleton() {
@@ -368,10 +370,42 @@ export default function CustomersPage() {
         title="Quản lý khách hàng"
         description="Quản lý thông tin liên hệ để lịch sử đơn hàng, thông tin giao hàng và dữ liệu khách hàng luôn chính xác."
         actions={
-          <Button onClick={openCreateDialog} disabled={!canCreateCustomers}>
-            <Plus className="mr-2 size-4" />
-            Thêm khách hàng
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (customers.length === 0) {
+                  toast.info("Chưa có khách hàng nào để xuất");
+                  return;
+                }
+                exportToCsv(buildExportFilename("customers"), customers, [
+                  { header: "Mã KH", value: (c) => c.customerCode ?? "" },
+                  { header: "Tên khách hàng", value: (c) => c.name },
+                  { header: "Loại", value: (c) => c.customerType ?? "" },
+                  { header: "Trạng thái", value: (c) => c.status ?? "" },
+                  { header: "Điện thoại", value: (c) => c.phone ?? "" },
+                  { header: "Email", value: (c) => c.email ?? "" },
+                  { header: "Địa chỉ", value: (c) => c.address ?? "" },
+                  { header: "Công ty", value: (c) => c.companyName ?? "" },
+                  { header: "Mã số thuế", value: (c) => c.taxCode ?? "" },
+                  { header: "Hạng thành viên", value: (c) => c.loyaltyTier ?? "" },
+                  { header: "Điểm tích lũy", value: (c) => c.loyaltyPoints ?? 0 },
+                  { header: "Công nợ", value: (c) => c.currentDebt ?? 0, format: "currency" },
+                  { header: "Hạn mức", value: (c) => c.creditLimit ?? 0, format: "currency" },
+                  { header: "Ngày tạo", value: (c) => c.createdAt, format: "datetime" },
+                  { header: "Mua gần nhất", value: (c) => c.lastPurchasedAt, format: "datetime" },
+                ]);
+                toast.success(`Đã xuất ${customers.length} khách hàng`);
+              }}
+            >
+              <Download className="mr-2 size-4" />
+              Xuất Excel
+            </Button>
+            <Button onClick={openCreateDialog} disabled={!canCreateCustomers}>
+              <Plus className="mr-2 size-4" />
+              Thêm khách hàng
+            </Button>
+          </div>
         }
       />
 

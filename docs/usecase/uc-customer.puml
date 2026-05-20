@@ -2,7 +2,7 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Quản trị / Chủ cửa hàng" as Owner
+actor "Quản trị g" as Owner
 
 ' Danh sách các Use Case
 usecase "Đăng nhập" as L
@@ -15,12 +15,12 @@ usecase "Xem chi tiết khách hàng" as C6
 usecase "Xem đơn hàng gần đây" as C7
 
 ' Các hành động cụ thể của Owner
-Owner --> C1
-Owner --> C2
-Owner --> C3
-Owner --> C4
-Owner --> C5
-Owner --> C6
+Owner -- C1
+Owner -- C2
+Owner -- C3
+Owner -- C4
+Owner -- C5
+Owner -- C6
 
 ' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập
 C1 ..> L : <<include>>

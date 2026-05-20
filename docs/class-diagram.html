@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Trevo Class Diagram</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    body { margin: 0; padding: 20px; background: white; font-family: Arial, sans-serif; }
+    h1 { text-align: center; font-size: 18px; margin-bottom: 20px; }
+    .mermaid { display: flex; justify-content: center; }
+  </style>
+</head>
+<body>
+  <h1>Biểu đồ lớp (Class Diagram) - Hệ thống Trevo</h1>
+  <div class="mermaid">
+classDiagram
+    direction TB
+
+    %% === XÁC THỰC ===
+    class User {
+        +String id
+        +String name
+        +String email
+        +Boolean emailVerified
+        +String image
+        +DateTime createdAt
+        +DateTime updatedAt
+        --
+        +register()
+        +login()
+        +logout()
+    }
+
+    class Session {
+        +String id
+        +String token
+        +DateTime expiresAt
+        +String ipAddress
+        +String userAgent
+        +String userId
+        +String activeOrganizationId
+    }
+
+    class Account {
+        +String id
+        +String accountId
+        +String providerId
+        +String userId
+        +String password
+    }
+
+    %% === TỔ CHỨC ===
+    class Organization {
+        +String id
+        +String name
+        +String slug
+        +String logo
+        +String metadata
+        +DateTime createdAt
+        --
+        +create()
+        +update()
+    }
+
+    class Member {
+        +String id
+        +String organizationId
+        +String userId
+        +String role
+        +DateTime createdAt
+    }
+
+    class Invitation {
+        +String id
+        +String organizationId
+        +String email
+        +String role
+        +String status
+        +DateTime expiresAt
+        +String inviterId
+        --
+        +create()
+        +cancel()
+    }
+
+    class Department {
+        +String id
+        +String organizationId
+        +String code
+        +String name
+        +String description
+        +String parentDepartmentId
+        +String managerMemberId
+        +Boolean isActive
+        --
+        +create()
+        +update()
+        +deactivate()
+    }
+
+    class JobRole {
+        +String id
+        +String organizationId
+        +String name
+        +String description
+        +String permissions
+        +Boolean isSystem
+        +Boolean isActive
+        --
+        +create()
+        +update()
+        +deactivate()
+    }
+
+    class MemberProfile {
+        +String memberId
+        +String organizationId
+        +String memberCode
+        +String employeeCode
+        +String jobTitle
+        +String phone
+        +String status
+        +String departmentId
+        +String jobRoleId
+        --
+        +update()
+    }
+
+    %% === SẢN PHẨM ===
+    class Category {
+        +String id
+        +String organizationId
+        +String name
+        +String description
+        +String parentCategoryId
+        +String createdBy
+        --
+        +create()
+        +update()
+        +delete()
+    }
+
+    class Product {
+        +String id
+        +String organizationId
+        +String categoryId
+        +String name
+        +String sku
+        +String barcode
+        +String brand
+        +Double salePrice
+        +Double costPrice
+        +Double promoPrice
+        +Integer currentStock
+        +String unit
+        +String imageUrl
+        +Boolean isActive
+        --
+        +create()
+        +update()
+        +softDelete()
+        +resolvePrice()
+    }
+
+    class StockTransaction {
+        +String id
+        +String organizationId
+        +String productId
+        +String type
+        +Integer quantity
+        +String referenceType
+        +String referenceId
+        +String notes
+        --
+        +create()
+    }
+
+    %% === KHÁCH HÀNG ===
+    class Customer {
+        +String id
+        +String organizationId
+        +String customerCode
+        +String name
+        +String customerType
+        +String status
+        +String phone
+        +String email
+        +String address
+        +Double creditLimit
+        +Double currentDebt
+        +String loyaltyTier
+        +Integer loyaltyPoints
+        +String assignedTo
+        --
+        +create()
+        +update()
+        +softDelete()
+    }
+
+    %% === ĐƠN HÀNG ===
+    class Order {
+        +String id
+        +String organizationId
+        +String customerId
+        +String orderNumber
+        +String status
+        +String paymentStatus
+        +String shippingStatus
+        +String paymentMethod
+        +String source
+        +Double subtotal
+        +Double discountAmount
+        +Double shippingFee
+        +Double total
+        +String notes
+        +Boolean isPublicOrder
+        +String deliveryInfo
+        --
+        +create()
+        +updateStatus()
+        +cancel()
+    }
+
+    class OrderItem {
+        +String id
+        +String orderId
+        +String productId
+        +String productName
+        +String productSku
+        +Integer quantity
+        +Double unitPrice
+        +Double sellingPrice
+        +Double subtotal
+    }
+
+    class PaymentTransaction {
+        +String id
+        +String organizationId
+        +String orderId
+        +String provider
+        +String providerTransactionId
+        +Double amount
+        +String currency
+        +String status
+        --
+        +initiate()
+        +confirm()
+        +fail()
+    }
+
+    %% === TÀI CHÍNH ===
+    class Income {
+        +String id
+        +String organizationId
+        +String name
+        +String categoryId
+        +String referenceId
+        +Double amount
+        +DateTime expectedDate
+        +DateTime receivedDate
+        --
+        +syncFromOrders()
+    }
+
+    class Expense {
+        +String id
+        +String organizationId
+        +String name
+        +String categoryId
+        +String referenceId
+        +Double amount
+        +DateTime dueDate
+        +DateTime completedDate
+        --
+        +syncFromStockIn()
+    }
+
+    %% === HỆ THỐNG ===
+    class AuditLog {
+        +String id
+        +String organizationId
+        +String actorUserId
+        +String action
+        +String entityType
+        +String entityId
+        +String beforeData
+        +String afterData
+    }
+
+    class ApiKey {
+        +String id
+        +String organizationId
+        +String name
+        +String keyHash
+        +String keyPrefix
+        +String allowedIps
+        +String allowedOrigins
+        +DateTime expiresAt
+        +DateTime revokedAt
+        --
+        +create()
+        +revoke()
+    }
+
+    %% === QUAN HỆ ===
+    User "1" --> "*" Session : co
+    User "1" --> "*" Account : co
+    User "1" --> "*" Member : tham gia
+    Organization "1" --> "*" Member : chua
+    Organization "1" --> "*" Invitation : gui
+    User "1" --> "*" Invitation : moi
+
+    Member "1" --> "0..1" MemberProfile : co
+    Organization "1" --> "*" Department : co
+    Organization "1" --> "*" JobRole : co
+    Department "0..1" --> "*" Department : cha
+    Member "0..1" --> "*" Department : quan ly
+    Department "0..1" --> "*" MemberProfile : thuoc
+    JobRole "0..1" --> "*" MemberProfile : gan
+
+    Organization "1" --> "*" Category : co
+    Organization "1" --> "*" Product : co
+    Category "0..1" --> "*" Category : cha
+    Category "0..1" --> "*" Product : phan loai
+    Product "1" --> "*" StockTransaction : lien quan
+
+    Organization "1" --> "*" Customer : co
+    Member "0..1" --> "*" Customer : phu trach
+
+    Organization "1" --> "*" Order : co
+    Customer "0..1" --> "*" Order : dat
+    Order "1" --> "*" OrderItem : chua
+    Product "1" --> "*" OrderItem : tham chieu
+    Order "1" --> "*" PaymentTransaction : thanh toan
+
+    Organization "1" --> "*" Income : ghi nhan
+    Organization "1" --> "*" Expense : ghi nhan
+    Organization "1" --> "*" AuditLog : ghi nhan
+    Organization "1" --> "*" ApiKey : co
+  </div>
+  <script>mermaid.initialize({ startOnLoad: true, theme: 'default', class: { defaultRenderer: 'elk' } });</script>
+</body>
+</html>

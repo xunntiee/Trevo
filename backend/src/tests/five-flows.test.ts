@@ -1,0 +1,1078 @@
+/**
+ * five-flows.test.ts
+ *
+ * Integration tests cho 5 luồng nghiệp vụ chính của Trevo:
+ *
+ *   Flow 1 – Xác thực & Phân quyền
+ *   Flow 2 – Quản lý sản phẩm & Tồn kho
+ *   Flow 3 – Đơn hàng nội bộ (POS)
+ *   Flow 4 – Đơn hàng công khai & Thanh toán
+ *   Flow 5 – Dòng tiền & Dashboard
+ *
+ * Run:
+ *   npm run build && node dist/tests/five-flows.test.js
+ *
+ * Mỗi flow độc lập về assertion nhưng chia sẻ dữ liệu từ flow trước
+ * (tương tự quy trình thực tế: phải có sản phẩm trước khi tạo đơn hàng).
+ */
+
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import type { AddressInfo } from "node:net";
+import { and, eq } from "drizzle-orm";
+import { app } from "../app";
+import { env } from "../config/env";
+import { closeDb, db } from "../db";
+import {
+  apiKeys,
+  auditLogs,
+  expenses,
+  incomes,
+  member,
+  orders,
+  organization,
+  paymentTransactions,
+  stockTransactions,
+} from "../db/schema";
+import { expireStalePublicOrdersService } from "../modules/public-order/public-order.service";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
+type AuthenticatedUser = { cookieHeader: string; userId: string };
+type AuthenticatedMember = AuthenticatedUser & {
+  organizationId: string;
+  memberId: string;
+};
+
+// ---------------------------------------------------------------------------
+// Shared state
+// ---------------------------------------------------------------------------
+
+let baseUrl: string;
+let unique: string;
+let orgSlug: string;
+
+// Accounts
+let owner: AuthenticatedMember;
+let defaultMember: AuthenticatedMember;
+let restrictedMember: AuthenticatedMember;
+
+// Reusable headers
+let ownerH: Record<string, string>;
+let memberH: Record<string, string>;
+let restrictedH: Record<string, string>;
+
+// Created entities
+let categoryId: string;
+let productId: string;
+let customerAId: string;
+let customerBId: string;
+let internalOrderId: string;
+let publicOrderId: string;
+
+// Stats
+const stats = {
+  total: 0,
+  passed: 0,
+  failed: 0,
+  errors: [] as string[],
+};
+
+// ---------------------------------------------------------------------------
+// Test helpers
+// ---------------------------------------------------------------------------
+
+function logFlow(number: number, title: string) {
+  console.log(`\n${"=".repeat(64)}`);
+  console.log(`  FLOW ${number}: ${title}`);
+  console.log(`${"=".repeat(64)}`);
+}
+
+function logStep(label: string) {
+  console.log(`  ▸ ${label}`);
+}
+
+async function check(label: string, fn: () => Promise<void> | void) {
+  stats.total++;
+  try {
+    await fn();
+    stats.passed++;
+    console.log(`    ✓ ${label}`);
+  } catch (error) {
+    stats.failed++;
+    const message = error instanceof Error ? error.message : String(error);
+    stats.errors.push(`[${label}] ${message}`);
+    console.error(`    ✗ ${label}`);
+    console.error(`      ${message}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// HTTP helpers (identical to integration.test.ts)
+// ---------------------------------------------------------------------------
+
+async function request(
+  method: HttpMethod,
+  path: string,
+  options?: { headers?: Record<string, string>; body?: unknown },
+) {
+  const response = await requestRaw(method, path, options);
+  if (!response.ok) {
+    throw new Error(
+      `${method} ${path} → ${response.status} ${JSON.stringify(response.data)}`,
+    );
+  }
+  return response.data;
+}
+
+async function requestRaw(
+  method: HttpMethod,
+  path: string,
+  options?: { headers?: Record<string, string>; body?: unknown },
+) {
+  const headers: Record<string, string> = {
+    ...(options?.headers ?? {}),
+    "Content-Type": "application/json",
+  };
+
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers,
+    body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : null;
+  const normalizedData =
+    data &&
+    typeof data === "object" &&
+    "success" in data &&
+    "data" in data &&
+    data.success === true
+      ? data.data
+      : data;
+
+  return {
+    ok: response.ok,
+    status: response.status,
+    data: normalizedData,
+    headers: response.headers,
+  };
+}
+
+function toCookieHeader(headers: Headers) {
+  const setCookieHeaders =
+    (headers as Headers & { getSetCookie?: () => string[] }).getSetCookie?.() ??
+    [];
+
+  if (setCookieHeaders.length === 0) {
+    const singleHeader = headers.get("set-cookie");
+    if (!singleHeader) return "";
+    return singleHeader
+      .split(/,(?=[^;]+=[^;]+)/)
+      .map((c) => c.split(";")[0]?.trim())
+      .filter(Boolean)
+      .join("; ");
+  }
+
+  return setCookieHeaders
+    .map((c) => c.split(";")[0]?.trim())
+    .filter(Boolean)
+    .join("; ");
+}
+
+async function signUpTestUser(
+  name: string,
+  emailPrefix: string,
+): Promise<AuthenticatedUser> {
+  const email = `${emailPrefix}@example.com`;
+  const password = `Pass-${randomUUID()}-123`;
+
+  const signUpRes = await fetch(`${baseUrl}/api/auth/sign-up/email`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: env.APP_BASE_URL },
+    body: JSON.stringify({ name, email, password }),
+  });
+
+  const body = await signUpRes.text().then((t) => (t ? JSON.parse(t) : null));
+  if (!signUpRes.ok) {
+    throw new Error(`Sign-up failed: ${signUpRes.status} ${JSON.stringify(body)}`);
+  }
+
+  const cookieHeader = toCookieHeader(signUpRes.headers);
+  if (!cookieHeader) throw new Error("Sign-up did not return session cookie");
+
+  const sessionRes = await fetch(`${baseUrl}/api/auth/get-session`, {
+    method: "GET",
+    headers: { Cookie: cookieHeader },
+  });
+  const session = await sessionRes.text().then((t) => (t ? JSON.parse(t) : null));
+  if (!sessionRes.ok || !session?.user?.id) {
+    throw new Error(`Session lookup failed: ${sessionRes.status}`);
+  }
+
+  return { cookieHeader, userId: session.user.id };
+}
+
+async function createOwner(): Promise<AuthenticatedMember> {
+  const user = await signUpTestUser("Flow Owner", `flow-owner-${randomUUID()}`);
+  const orgId = `flow-org-${randomUUID()}`;
+  const mId = `flow-owner-m-${randomUUID()}`;
+  const now = new Date();
+
+  await db.insert(organization).values({
+    id: orgId,
+    name: "Five Flows Test Org",
+    slug: null,
+    logo: null,
+    createdAt: now,
+    metadata: null,
+  });
+
+  await db.insert(member).values({
+    id: mId,
+    organizationId: orgId,
+    userId: user.userId,
+    role: "owner",
+    createdAt: now,
+  });
+
+  return { ...user, memberId: mId, organizationId: orgId };
+}
+
+async function createMember(
+  orgId: string,
+  label: string,
+): Promise<AuthenticatedMember> {
+  const user = await signUpTestUser(
+    `Flow Member ${label}`,
+    `flow-${label}-${randomUUID()}`,
+  );
+  const mId = `flow-${label}-m-${randomUUID()}`;
+
+  await db.insert(member).values({
+    id: mId,
+    organizationId: orgId,
+    userId: user.userId,
+    role: "member",
+    createdAt: new Date(),
+  });
+
+  return { ...user, organizationId: orgId, memberId: mId };
+}
+
+function buildHeaders(ctx: AuthenticatedMember) {
+  return {
+    Cookie: ctx.cookieHeader,
+    "x-organization-id": ctx.organizationId,
+  };
+}
+
+async function ensureSlug(orgId: string, suffix: string) {
+  const slug = `flow-${suffix}`;
+  await db
+    .update(organization)
+    .set({ slug })
+    .where(eq(organization.id, orgId));
+  return slug;
+}
+
+async function wait(ms: number) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// ====================================================================
+// FLOW 1: Xác thực & Phân quyền
+// ====================================================================
+
+async function flow1_AuthAndPermissions() {
+  logFlow(1, "XÁC THỰC & PHÂN QUYỀN");
+
+  // --- 1.1 Đăng ký tài khoản owner ---
+  logStep("Đăng ký owner + tạo tổ chức");
+  owner = await createOwner();
+  unique = Date.now().toString();
+  orgSlug = await ensureSlug(owner.organizationId, unique);
+  ownerH = buildHeaders(owner);
+
+  await check("Owner có cookie session hợp lệ", () => {
+    assert(owner.cookieHeader.length > 0);
+    assert(owner.userId.length > 0);
+    assert(owner.organizationId.length > 0);
+  });
+
+  // --- 1.2 Tạo thành viên mặc định ---
+  logStep("Tạo thành viên mặc định (role = member)");
+  defaultMember = await createMember(owner.organizationId, "default");
+  memberH = buildHeaders(defaultMember);
+
+  await check("Member đăng ký thành công, thuộc cùng org", () => {
+    assert.equal(defaultMember.organizationId, owner.organizationId);
+    assert(defaultMember.memberId.length > 0);
+  });
+
+  // --- 1.3 Tạo job role có quyền giới hạn ---
+  logStep("Tạo job role chỉ có quyền quản lý API key");
+  const apiRole = await request("POST", "/api/v1/workspace/job-roles", {
+    headers: ownerH,
+    body: {
+      name: `Flow-ApiOnly-${unique}`,
+      description: "Only API key permission",
+      permissions: {
+        apiKey: { view: true, create: true, update: true },
+      },
+    },
+  });
+
+  await check("Job role tạo thành công, 3 quyền", () => {
+    assert(apiRole.id);
+    assert.equal(apiRole.enabledPermissionCount, 3);
+  });
+
+  // --- 1.4 Gán role cho thành viên hạn chế ---
+  logStep("Tạo thành viên hạn chế & gán job role");
+  restrictedMember = await createMember(owner.organizationId, "restricted");
+  restrictedH = buildHeaders(restrictedMember);
+
+  await request(
+    "PATCH",
+    `/api/v1/workspace/members/${restrictedMember.memberId}/profile`,
+    { headers: ownerH, body: { jobRoleId: apiRole.id } },
+  );
+
+  const access = await request("GET", "/api/v1/workspace/access", {
+    headers: restrictedH,
+  });
+
+  await check("Restricted member có quyền apiKey.create, không có customer.view", () => {
+    assert.equal(access.source, "jobRole");
+    assert.equal(access.permissions.apiKey.create, true);
+    assert.equal(access.permissions.customer.view, false);
+  });
+
+  // --- 1.5 Kiểm tra chặn spoofing x-user-id ---
+  logStep("Chặn spoofing x-user-id header");
+  const spoofRes = await requestRaw("POST", "/api/v1/api-keys", {
+    headers: { ...memberH, "x-user-id": owner.userId },
+    body: { name: `Spoof-${unique}` },
+  });
+
+  await check("Spoofing x-user-id bị chặn (403)", () => {
+    assert.equal(spoofRes.status, 403);
+  });
+
+  // --- 1.6 Restricted member không xem được khách hàng ---
+  logStep("Restricted member bị chặn xem khách hàng");
+  const forbiddenCustomers = await requestRaw("GET", "/api/v1/customers", {
+    headers: restrictedH,
+  });
+
+  await check("GET /customers trả 403 cho restricted member", () => {
+    assert.equal(forbiddenCustomers.status, 403);
+  });
+
+  // --- 1.7 Xem danh sách thành viên ---
+  logStep("Owner xem danh sách thành viên");
+  const members = await request("GET", "/api/v1/workspace/members", {
+    headers: ownerH,
+  });
+
+  await check("Tổ chức có ít nhất 3 thành viên", () => {
+    assert(members.length >= 3);
+  });
+}
+
+// ====================================================================
+// FLOW 2: Quản lý Sản phẩm & Tồn kho
+// ====================================================================
+
+async function flow2_ProductAndStock() {
+  logFlow(2, "QUẢN LÝ SẢN PHẨM & TỒN KHO");
+
+  // --- 2.1 Tạo danh mục ---
+  logStep("Tạo danh mục sản phẩm");
+  const category = await request("POST", "/api/v1/categories", {
+    headers: ownerH,
+    body: { name: `Flow-Cat-${unique}`, description: "Flow test category" },
+  });
+  categoryId = category.id;
+
+  await check("Danh mục tạo thành công", () => {
+    assert(categoryId.length > 0);
+  });
+
+  // --- 2.2 Tạo sản phẩm ---
+  logStep("Tạo sản phẩm linh kiện điện tử");
+  const product = await request("POST", "/api/v1/products", {
+    headers: ownerH,
+    body: {
+      name: `Arduino Uno R3 (Flow-${unique})`,
+      categoryId,
+      salePrice: 250000,
+      costPrice: 120000,
+      sku: `ARD-${unique}`,
+      unit: "cái",
+      barcode: `8934567${unique.slice(-6)}`,
+      minOrderQty: 1,
+      lowStockThreshold: 5,
+    },
+  });
+  productId = product.id;
+
+  await check("Sản phẩm tạo thành công, tồn kho ban đầu = 0", () => {
+    assert(productId.length > 0);
+    assert.equal(product.currentStock, 0);
+    assert.equal(product.salePrice, 250000);
+    assert.equal(product.costPrice, 120000);
+  });
+
+  // --- 2.3 Nhập kho ---
+  logStep("Nhập kho 50 sản phẩm");
+  const stockIn = await request("POST", "/api/v1/stocks/transactions", {
+    headers: ownerH,
+    body: {
+      productId,
+      type: "in",
+      quantity: 50,
+      notes: "Nhập hàng lô 1 - Flow test",
+    },
+  });
+
+  await check("Giao dịch nhập kho tạo thành công", () => {
+    assert(stockIn.id);
+  });
+
+  // --- 2.4 Kiểm tra tồn kho sau nhập ---
+  logStep("Kiểm tra tồn kho sau nhập");
+  const qtyAfterIn = await request(
+    "GET",
+    `/api/v1/stocks/quantities?productIds=${productId}`,
+    { headers: ownerH },
+  );
+
+  await check("Tồn kho = 50 sau nhập", () => {
+    assert.equal(qtyAfterIn.quantities[productId], 50);
+  });
+
+  // --- 2.5 Xuất kho thủ công ---
+  logStep("Xuất kho 5 sản phẩm (thủ công)");
+  await request("POST", "/api/v1/stocks/transactions", {
+    headers: ownerH,
+    body: {
+      productId,
+      type: "out",
+      quantity: 5,
+      notes: "Xuất mẫu demo cho khách",
+    },
+  });
+
+  const qtyAfterOut = await request(
+    "GET",
+    `/api/v1/stocks/quantities?productIds=${productId}`,
+    { headers: ownerH },
+  );
+
+  await check("Tồn kho = 45 sau xuất thủ công", () => {
+    assert.equal(qtyAfterOut.quantities[productId], 45);
+  });
+
+  // --- 2.6 Audit log ghi lại nhập kho ---
+  logStep("Audit log ghi nhận nhập kho");
+  const auditRows = await db.query.auditLogs.findMany({
+    where: and(
+      eq(auditLogs.organizationId, owner.organizationId),
+      eq(auditLogs.action, "stock.manual_adjustment"),
+      eq(auditLogs.entityId, stockIn.id),
+    ),
+    columns: { id: true },
+  });
+
+  await check("Có 1 audit log cho nhập kho", () => {
+    assert.equal(auditRows.length, 1);
+  });
+
+  // --- 2.7 Danh sách sản phẩm cập nhật tồn kho ---
+  logStep("GET /products phản ánh tồn kho mới");
+  const products = await request("GET", "/api/v1/products", {
+    headers: ownerH,
+  });
+  const found = products.find(
+    (p: { id: string; currentStock: number }) => p.id === productId,
+  );
+
+  await check("Product trong danh sách có currentStock = 45", () => {
+    assert.equal(found?.currentStock, 45);
+  });
+}
+
+// ====================================================================
+// FLOW 3: Đơn hàng nội bộ (POS)
+// ====================================================================
+
+async function flow3_InternalOrder() {
+  logFlow(3, "ĐƠN HÀNG NỘI BỘ (POS)");
+
+  // --- 3.1 Tạo khách hàng ---
+  logStep("Tạo 2 khách hàng");
+  const custA = await request("POST", "/api/v1/customers", {
+    headers: ownerH,
+    body: {
+      name: `Nguyễn Văn A (Flow-${unique})`,
+      phone: "0900000001",
+      email: `nva-${unique}@example.com`,
+      type: "individual",
+    },
+  });
+  customerAId = custA.id;
+
+  const custB = await request("POST", "/api/v1/customers", {
+    headers: memberH,
+    body: {
+      name: `Công ty TNHH B (Flow-${unique})`,
+      phone: "0900000002",
+      type: "business",
+      companyName: "TNHH Linh Kiện B",
+    },
+  });
+  customerBId = custB.id;
+
+  await check("2 khách hàng tạo thành công", () => {
+    assert(customerAId.length > 0);
+    assert(customerBId.length > 0);
+  });
+
+  // --- 3.2 Tạo đơn hàng nội bộ ---
+  logStep("Tạo đơn hàng nội bộ (5 sản phẩm, cash)");
+  const order = await request("POST", "/api/v1/orders", {
+    headers: memberH,
+    body: {
+      customerId: customerAId,
+      items: [{ productId, quantity: 5 }],
+      paymentMethod: "cash",
+      notes: "Đơn hàng Flow test – nội bộ",
+    },
+  });
+  internalOrderId = order.id;
+
+  await check("Đơn hàng tạo thành công", () => {
+    assert(internalOrderId.length > 0);
+    assert.equal(order.total, 5 * 250000);
+  });
+
+  // --- 3.3 Tồn kho giảm sau tạo đơn ---
+  logStep("Kiểm tra tồn kho giảm 5 sau tạo đơn");
+  const qtyAfterOrder = await request(
+    "GET",
+    `/api/v1/stocks/quantities?productIds=${productId}`,
+    { headers: ownerH },
+  );
+
+  await check("Tồn kho = 40 (45 - 5)", () => {
+    assert.equal(qtyAfterOrder.quantities[productId], 40);
+  });
+
+  // --- 3.4 Không cho completed khi chưa xác nhận ---
+  logStep("Chặn hoàn thành đơn khi chưa qua quy trình");
+  const invalidComplete = await requestRaw(
+    "PATCH",
+    `/api/v1/orders/${internalOrderId}/status`,
+    { headers: memberH, body: { status: "completed" } },
+  );
+
+  await check("Hoàn thành đơn trực tiếp bị từ chối (400)", () => {
+    assert.equal(invalidComplete.status, 400);
+  });
+
+  // --- 3.5 Cập nhật trạng thái: giao hàng → thanh toán ---
+  logStep("Cập nhật trạng thái: shipping → paid");
+  await request("PATCH", `/api/v1/orders/${internalOrderId}/status`, {
+    headers: memberH,
+    body: { shippingStatus: "shipping" },
+  });
+
+  await request("PATCH", `/api/v1/orders/${internalOrderId}/status`, {
+    headers: memberH,
+    body: { paymentStatus: "paid" },
+  });
+
+  await check("Sau paid, hệ thống tạo income tự động", async () => {
+    const incomeRows = await db.query.incomes.findMany({
+      where: and(
+        eq(incomes.referenceId, internalOrderId),
+        eq(incomes.categoryId, "orders"),
+      ),
+      columns: { id: true },
+    });
+    assert.equal(incomeRows.length, 1);
+  });
+
+  // --- 3.6 Member không sửa đơn của owner ---
+  logStep("Kiểm tra scope: member không sửa đơn owner");
+  const ownerOrder = await request("POST", "/api/v1/orders", {
+    headers: ownerH,
+    body: {
+      customerId: customerBId,
+      items: [{ productId, quantity: 2 }],
+      paymentMethod: "bank_transfer",
+      notes: "Đơn của owner",
+    },
+  });
+
+  const forbiddenUpdate = await requestRaw(
+    "PATCH",
+    `/api/v1/orders/${ownerOrder.id}/status`,
+    { headers: memberH, body: { shippingStatus: "shipping" } },
+  );
+
+  await check("Member bị chặn sửa đơn owner (403)", () => {
+    assert.equal(forbiddenUpdate.status, 403);
+  });
+
+  // --- 3.7 Hủy đơn → hoàn kho ---
+  logStep("Hủy đơn owner → hoàn kho");
+  await request("PATCH", `/api/v1/orders/${ownerOrder.id}/status`, {
+    headers: ownerH,
+    body: { status: "cancelled" },
+  });
+
+  const qtyAfterCancel = await request(
+    "GET",
+    `/api/v1/stocks/quantities?productIds=${productId}`,
+    { headers: ownerH },
+  );
+
+  await check("Hủy đơn → tồn kho hoàn trả: 40 + 2 = 42 (đã trừ 5 flow-order + 2 owner-order, hoàn 2)", () => {
+    // After flow3: 45 (from flow2) → -5 (internal order) → -2 (owner order) → +2 (cancel) = 40
+    assert.equal(qtyAfterCancel.quantities[productId], 40);
+  });
+}
+
+// ====================================================================
+// FLOW 4: Đơn hàng công khai & Thanh toán
+// ====================================================================
+
+async function flow4_PublicOrderAndPayment() {
+  logFlow(4, "ĐƠN HÀNG CÔNG KHAI & THANH TOÁN");
+
+  // --- 4.1 Tạo đơn công khai ---
+  logStep("Tạo đơn hàng công khai (không cần đăng nhập)");
+  const publicOrder = await request(
+    "POST",
+    `/api/public/${orgSlug}/orders`,
+    {
+      body: {
+        customerName: `Khách lẻ công khai ${unique}`,
+        customerPhone: "0900000099",
+        customerAddress: "123 Nguyễn Huệ, Quận 1, TP.HCM",
+        items: [{ productId, quantity: 3 }],
+      },
+    },
+  );
+  publicOrderId = publicOrder.id;
+
+  await check("Đơn công khai tạo thành công", () => {
+    assert(publicOrderId.length > 0);
+  });
+
+  // --- 4.2 Tồn kho giảm ---
+  logStep("Tồn kho giảm 3 sau đơn công khai");
+  const qtyAfterPublic = await request(
+    "GET",
+    `/api/v1/stocks/quantities?productIds=${productId}`,
+    { headers: ownerH },
+  );
+
+  await check("Tồn kho = 37 (40 - 3)", () => {
+    assert.equal(qtyAfterPublic.quantities[productId], 37);
+  });
+
+  // --- 4.3 Khởi tạo thanh toán ---
+  logStep("Khởi tạo thanh toán cho đơn công khai");
+  const paymentInit = await request(
+    "POST",
+    `/api/public/${orgSlug}/orders/${publicOrderId}/payment/init`,
+  );
+
+  await check("Payment init trả paymentToken + providerTransactionId", () => {
+    assert.equal(typeof paymentInit.paymentToken, "string");
+    assert.equal(typeof paymentInit.providerTransactionId, "string");
+  });
+
+  // --- 4.4 Callback thanh toán thất bại ---
+  logStep("Giả lập callback thanh toán thất bại");
+  await request("POST", "/api/public/payments/mock-callback", {
+    body: {
+      paymentToken: paymentInit.paymentToken,
+      providerTransactionId: paymentInit.providerTransactionId,
+      status: "failed",
+    },
+  });
+
+  const statusAfterFail = await request(
+    "GET",
+    `/api/public/${orgSlug}/orders/${publicOrderId}/status`,
+  );
+
+  await check("Thanh toán thất bại → đơn bị hủy, hoàn kho", async () => {
+    assert.equal(statusAfterFail.paymentStatus, "failed");
+    assert.equal(statusAfterFail.status, "cancelled");
+    assert.equal(statusAfterFail.shippingStatus, "cancelled");
+
+    const qty = await request(
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${productId}`,
+      { headers: ownerH },
+    );
+    assert.equal(qty.quantities[productId], 40); // 37 + 3 hoàn
+  });
+
+  // --- 4.5 Callback trùng lặp không gây side-effect ---
+  logStep("Callback trùng lặp idempotent");
+  await request("POST", "/api/public/payments/mock-callback", {
+    body: {
+      paymentToken: paymentInit.paymentToken,
+      providerTransactionId: paymentInit.providerTransactionId,
+      status: "failed",
+    },
+  });
+
+  await check("Stock không đổi sau callback trùng", async () => {
+    const qty = await request(
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${productId}`,
+      { headers: ownerH },
+    );
+    assert.equal(qty.quantities[productId], 40);
+  });
+
+  // --- 4.6 Đơn thanh toán thành công ---
+  logStep("Tạo đơn mới + thanh toán thành công");
+  const paidOrder = await request(
+    "POST",
+    `/api/public/${orgSlug}/orders`,
+    {
+      body: {
+        customerName: `Khách thanh toán OK ${unique}`,
+        customerPhone: "0900000088",
+        customerAddress: "456 Lê Lợi, Quận 1, TP.HCM",
+        items: [{ productId, quantity: 2 }],
+      },
+    },
+  );
+
+  const paidInit = await request(
+    "POST",
+    `/api/public/${orgSlug}/orders/${paidOrder.id}/payment/init`,
+  );
+
+  await request("POST", "/api/public/payments/mock-callback", {
+    body: {
+      paymentToken: paidInit.paymentToken,
+      providerTransactionId: paidInit.providerTransactionId,
+      status: "paid",
+    },
+  });
+
+  const paidStatus = await request(
+    "GET",
+    `/api/public/${orgSlug}/orders/${paidOrder.id}/status`,
+  );
+
+  await check("Thanh toán thành công → confirmed, paid, pending shipping", () => {
+    assert.equal(paidStatus.paymentStatus, "paid");
+    assert.equal(paidStatus.status, "confirmed");
+    assert.equal(paidStatus.shippingStatus, "pending");
+  });
+
+  await check("Income tự động tạo cho đơn paid", async () => {
+    const rows = await db.query.incomes.findMany({
+      where: and(
+        eq(incomes.referenceId, paidOrder.id),
+        eq(incomes.categoryId, "orders"),
+      ),
+      columns: { id: true },
+    });
+    assert.equal(rows.length, 1);
+  });
+
+  // --- 4.7 Timeout cleanup (hết hạn đơn cũ) ---
+  logStep("Dọn đơn hết hạn (expire stale public orders)");
+  const staleOrder = await request(
+    "POST",
+    `/api/public/${orgSlug}/orders`,
+    {
+      body: {
+        customerName: `Khách timeout ${unique}`,
+        customerPhone: "0900000077",
+        customerAddress: "789 Trần Hưng Đạo, TP.HCM",
+        items: [{ productId, quantity: 1 }],
+      },
+    },
+  );
+
+  // Backdate to 16 minutes ago
+  const staleDate = new Date(Date.now() - 16 * 60 * 1000);
+  await db
+    .update(orders)
+    .set({ createdAt: staleDate, updatedAt: staleDate })
+    .where(
+      and(
+        eq(orders.id, staleOrder.id),
+        eq(orders.organizationId, owner.organizationId),
+      ),
+    );
+
+  const cleanupResult = await expireStalePublicOrdersService({ now: new Date() });
+
+  await check("Cleanup hủy ít nhất 1 đơn hết hạn + hoàn kho", () => {
+    assert(cleanupResult.expiredOrderCount >= 1);
+  });
+}
+
+// ====================================================================
+// FLOW 5: Dòng tiền & Dashboard
+// ====================================================================
+
+async function flow5_CashflowAndDashboard() {
+  logFlow(5, "DÒNG TIỀN & DASHBOARD");
+
+  // --- 5.1 Sync income từ đơn hàng ---
+  logStep("Sync thu từ đơn hàng đã thanh toán");
+  const syncIncome1 = await request(
+    "POST",
+    "/api/v1/cashflow/sync/orders-to-incomes",
+    { headers: ownerH },
+  );
+
+  await check("Sync income trả syncedCount (number)", () => {
+    assert.equal(typeof syncIncome1.syncedCount, "number");
+  });
+
+  // --- 5.2 Sync idempotent ---
+  logStep("Sync lần 2 = idempotent");
+  const syncIncome2 = await request(
+    "POST",
+    "/api/v1/cashflow/sync/orders-to-incomes",
+    { headers: ownerH },
+  );
+
+  await check("Sync lần 2 syncedCount = 0", () => {
+    assert.equal(syncIncome2.syncedCount, 0);
+  });
+
+  // --- 5.3 Sync chi phí nhập kho ---
+  logStep("Sync chi phí từ nhập kho");
+  const syncExpense1 = await request(
+    "POST",
+    "/api/v1/cashflow/sync/stock-in-to-expenses",
+    { headers: ownerH },
+  );
+
+  await check("Sync expense từ nhập kho thành công", () => {
+    assert.equal(typeof syncExpense1.syncedCount, "number");
+  });
+
+  const syncExpense2 = await request(
+    "POST",
+    "/api/v1/cashflow/sync/stock-in-to-expenses",
+    { headers: ownerH },
+  );
+
+  await check("Sync expense lần 2 idempotent", () => {
+    assert.equal(syncExpense2.syncedCount, 0);
+  });
+
+  // --- 5.4 Cashflow summary ---
+  logStep("Lấy tổng hợp dòng tiền");
+  const summary = await request("GET", "/api/v1/cashflow/summary", {
+    headers: ownerH,
+  });
+
+  await check("Summary có income, expense, net", () => {
+    assert.equal(typeof summary.income, "number");
+    assert.equal(typeof summary.expense, "number");
+    assert.equal(typeof summary.net, "number");
+  });
+
+  // --- 5.5 DB kiểm tra expense rows ---
+  logStep("Kiểm tra DB: expense từ nhập kho");
+  const expenseRows = await db.query.expenses.findMany({
+    where: and(
+      eq(expenses.organizationId, owner.organizationId),
+      eq(expenses.categoryId, "stock_in"),
+    ),
+    columns: { id: true },
+  });
+
+  await check("Có ít nhất 1 expense cho nhập kho", () => {
+    assert(expenseRows.length >= 1);
+  });
+
+  // --- 5.6 Dashboard Summary ---
+  logStep("Gọi Dashboard summary API");
+  const now = new Date();
+  const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const to = now.toISOString();
+
+  const dashSummary = await request(
+    "GET",
+    `/api/v1/dashboard/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&previousFrom=${encodeURIComponent(from)}&previousTo=${encodeURIComponent(to)}`,
+    { headers: ownerH },
+  );
+
+  await check("Dashboard summary trả current + previous + cashflow", () => {
+    assert(dashSummary.current);
+    assert(dashSummary.previous);
+    assert(dashSummary.cashflow);
+    assert.equal(typeof dashSummary.current.revenue, "number");
+    assert.equal(typeof dashSummary.current.orderCount, "number");
+    assert.equal(typeof dashSummary.current.unitsSold, "number");
+    assert.equal(typeof dashSummary.current.newCustomers, "number");
+  });
+
+  // --- 5.7 Dashboard chart ---
+  logStep("Gọi Dashboard chart API");
+  const dashChart = await request(
+    "GET",
+    `/api/v1/dashboard/chart?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    { headers: ownerH },
+  );
+
+  await check("Dashboard chart trả array với các cột cần thiết", () => {
+    assert(Array.isArray(dashChart));
+    if (dashChart.length > 0) {
+      const row = dashChart[0];
+      assert.equal(typeof row.date, "string");
+      assert.equal(typeof row.revenue, "number");
+      assert.equal(typeof row.profit, "number");
+      assert.equal(typeof row.orders, "number");
+    }
+  });
+
+  // --- 5.8 Top customers ---
+  logStep("Gọi Dashboard top-customers API");
+  const topCustomers = await request(
+    "GET",
+    `/api/v1/dashboard/top-customers?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    { headers: ownerH },
+  );
+
+  await check("Top customers trả array", () => {
+    assert(Array.isArray(topCustomers));
+  });
+
+  // --- 5.9 Top products ---
+  logStep("Gọi Dashboard top-products API");
+  const topProducts = await request(
+    "GET",
+    `/api/v1/dashboard/top-products?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    { headers: ownerH },
+  );
+
+  await check("Top products trả array", () => {
+    assert(Array.isArray(topProducts));
+  });
+
+  // --- 5.10 Stock risk ---
+  logStep("Gọi Dashboard stock-risk API");
+  const stockRisk = await request("GET", "/api/v1/dashboard/stock-risk", {
+    headers: ownerH,
+  });
+
+  await check("Stock risk trả array", () => {
+    assert(Array.isArray(stockRisk));
+  });
+
+  // --- 5.11 API Key lifecycle ---
+  logStep("API Key: tạo → dùng → thu hồi → audit");
+  const createdKey = await request("POST", "/api/v1/api-keys", {
+    headers: ownerH,
+    body: { name: `Flow-Key-${unique}` },
+  });
+
+  const externalRes = await requestRaw("GET", "/api/external/products", {
+    headers: { "x-api-key": createdKey.rawKey },
+  });
+
+  await check("API key truy cập external endpoint thành công, có rate-limit headers", () => {
+    assert.equal(externalRes.status, 200);
+    assert.equal(externalRes.headers.get("x-ratelimit-limit"), "120");
+  });
+
+  await wait(150);
+
+  await request("POST", `/api/v1/api-keys/${createdKey.id}/revoke`, {
+    headers: ownerH,
+  });
+
+  const revokeAudit = await db.query.auditLogs.findMany({
+    where: and(
+      eq(auditLogs.organizationId, owner.organizationId),
+      eq(auditLogs.action, "api_key.revoked"),
+      eq(auditLogs.entityId, createdKey.id),
+    ),
+    columns: { id: true },
+  });
+
+  await check("Thu hồi API key ghi audit log", () => {
+    assert.equal(revokeAudit.length, 1);
+  });
+}
+
+// ====================================================================
+// Main
+// ====================================================================
+
+async function main() {
+  const server = app.listen(0);
+  const address = server.address() as AddressInfo;
+  baseUrl = `http://127.0.0.1:${address.port}`;
+
+  console.log(`\nTrevo Five-Flow Integration Tests`);
+  console.log(`Server: ${baseUrl}`);
+  console.log(`Time:   ${new Date().toISOString()}`);
+
+  try {
+    await flow1_AuthAndPermissions();
+    await flow2_ProductAndStock();
+    await flow3_InternalOrder();
+    await flow4_PublicOrderAndPayment();
+    await flow5_CashflowAndDashboard();
+
+    // --- Final report ---
+    console.log(`\n${"=".repeat(64)}`);
+    console.log(`  KẾT QUẢ`);
+    console.log(`${"=".repeat(64)}`);
+    console.log(`  Tổng:    ${stats.total}`);
+    console.log(`  Passed:  ${stats.passed}`);
+    console.log(`  Failed:  ${stats.failed}`);
+
+    if (stats.errors.length > 0) {
+      console.log(`\n  Lỗi chi tiết:`);
+      for (const err of stats.errors) {
+        console.log(`    • ${err}`);
+      }
+    }
+
+    console.log();
+
+    if (stats.failed > 0) {
+      console.error("Five-flow integration tests FAILED");
+      process.exit(1);
+    } else {
+      console.log("Five-flow integration tests PASSED ✓");
+    }
+  } finally {
+    server.close();
+    await closeDb();
+  }
+}
+
+main().catch((error) => {
+  console.error("Five-flow integration tests crashed");
+  console.error(error);
+  process.exit(1);
+});

@@ -1,0 +1,437 @@
+@startuml class-diagram
+!theme plain
+skinparam classAttributeIconSize 0
+skinparam classFontSize 12
+skinparam classAttributeFontSize 10
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 50
+
+title Biểu đồ lớp hệ thống Trevo
+
+' ========== XÁC THỰC ==========
+package "Xác thực" #E8F5E9 {
+  class User {
+    - id: string <<PK>>
+    - name: string
+    - email: string <<unique>>
+    - emailVerified: boolean
+    - image: string
+    - createdAt: timestamp
+    - updatedAt: timestamp
+    --
+    + register()
+    + login()
+    + logout()
+  }
+
+  class Session {
+    - id: string <<PK>>
+    - token: string <<unique>>
+    - expiresAt: timestamp
+    - ipAddress: string
+    - userAgent: string
+    - userId: string <<FK>>
+    - activeOrganizationId: string
+    - createdAt: timestamp
+    - updatedAt: timestamp
+  }
+
+  class Account {
+    - id: string <<PK>>
+    - accountId: string
+    - providerId: string
+    - userId: string <<FK>>
+    - password: string
+    - accessToken: string
+    - refreshToken: string
+    - createdAt: timestamp
+    - updatedAt: timestamp
+  }
+}
+
+' ========== TỔ CHỨC ==========
+package "Tổ chức & Phân quyền" #E3F2FD {
+  class Organization {
+    - id: string <<PK>>
+    - name: string
+    - slug: string <<unique>>
+    - logo: string
+    - metadata: string
+    - createdAt: timestamp
+    --
+    + create()
+    + update()
+    + setActive()
+  }
+
+  class Member {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - userId: string <<FK>>
+    - role: string {owner|member}
+    - createdAt: timestamp
+  }
+
+  class Invitation {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - email: string
+    - role: string {owner|member}
+    - status: string {pending|accepted|rejected|canceled}
+    - expiresAt: timestamp
+    - inviterId: string <<FK>>
+    --
+    + create()
+    + cancel()
+    + accept()
+  }
+
+  class Department {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - code: string
+    - name: string
+    - description: string
+    - parentDepartmentId: string <<FK>>
+    - managerMemberId: string <<FK>>
+    - isActive: boolean
+    - createdAt: timestamp
+    - updatedAt: timestamp
+    --
+    + create()
+    + update()
+    + deactivate()
+  }
+
+  class JobRole {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - name: string
+    - description: string
+    - permissions: string <<JSON>>
+    - isSystem: boolean
+    - isActive: boolean
+    - createdAt: timestamp
+    - updatedAt: timestamp
+    --
+    + create()
+    + update()
+    + deactivate()
+  }
+
+  class MemberProfile {
+    - memberId: string <<PK>> <<FK>>
+    - organizationId: string <<FK>>
+    - avatarUrl: string
+    - memberCode: string
+    - employeeCode: string
+    - jobTitle: string
+    - phone: string
+    - address: string
+    - status: string {active|inactive}
+    - departmentId: string <<FK>>
+    - jobRoleId: string <<FK>>
+    - joinedAt: timestamp
+    - createdAt: timestamp
+    - updatedAt: timestamp
+    --
+    + update()
+  }
+}
+
+' ========== SẢN PHẨM & KHO ==========
+package "Sản phẩm & Tồn kho" #FFF3E0 {
+  class Category {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - name: string
+    - description: string
+    - parentCategoryId: string <<FK>>
+    - createdBy: string <<FK>>
+    - createdAt: timestamp
+    - updatedAt: timestamp
+    --
+    + create()
+    + update()
+    + delete()
+  }
+
+  class Product {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - categoryId: string <<FK>>
+    - name: string
+    - sku: string
+    - barcode: string
+    - shortDescription: string
+    - description: string
+    - brand: string
+    - salePrice: double
+    - listPrice: double
+    - currentSellingPrice: double
+    - promoPrice: double
+    - promoStartAt: timestamp
+    - promoEndAt: timestamp
+    - costPrice: double
+    - currentStock: integer
+    - unit: string
+    - imageUrl: string
+    - minOrderQty: integer
+    - maxOrderQty: integer
+    - reorderPoint: integer
+    - lowStockThreshold: integer
+    - isPublic: boolean
+    - isFeatured: boolean
+    - isActive: boolean
+    - createdBy: string <<FK>>
+    - deletedAt: timestamp
+    - createdAt: timestamp
+    - updatedAt: timestamp
+    --
+    + create()
+    + update()
+    + softDelete()
+    + resolvePrice()
+  }
+
+  class StockTransaction {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - productId: string <<FK>>
+    - type: string {in|out|adjustment}
+    - quantity: integer
+    - referenceType: string {manual|order}
+    - referenceId: string
+    - notes: string
+    - createdBy: string <<FK>>
+    - createdAt: timestamp
+    --
+    + create()
+  }
+}
+
+' ========== KHÁCH HÀNG ==========
+package "Khách hàng" #F3E5F5 {
+  class Customer {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - customerCode: string
+    - name: string
+    - customerType: string {retail|wholesale|distributor|company}
+    - status: string {active|blocked|archived}
+    - phone: string
+    - email: string
+    - address: string
+    - companyName: string
+    - taxCode: string
+    - creditLimit: double
+    - currentDebt: double
+    - loyaltyTier: string
+    - loyaltyPoints: integer
+    - lastPurchasedAt: timestamp
+    - createdBy: string <<FK>>
+    - assignedTo: string <<FK>>
+    - deletedAt: timestamp
+    - createdAt: timestamp
+    - updatedAt: timestamp
+    --
+    + create()
+    + update()
+    + softDelete()
+  }
+}
+
+' ========== ĐƠN HÀNG ==========
+package "Đơn hàng & Thanh toán" #FFEBEE {
+  class Order {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - customerId: string <<FK>>
+    - orderNumber: string <<unique>>
+    - status: string {draft|pending|confirmed|completed|cancelled}
+    - paymentStatus: string {pending|paid|failed|refunded}
+    - shippingStatus: string {pending|shipping|completed|cancelled|returned}
+    - paymentMethod: string
+    - source: string {internal_pos|external_api|public_store}
+    - subtotal: double
+    - discountAmount: double
+    - taxTotal: double
+    - shippingFee: double
+    - total: double
+    - notes: string
+    - isPublicOrder: boolean
+    - deliveryInfo: string <<JSON>>
+    - createdBy: string <<FK>>
+    - assignedTo: string <<FK>>
+    - createdAt: timestamp
+    - updatedAt: timestamp
+    --
+    + create()
+    + updateStatus()
+    + cancel()
+  }
+
+  class OrderItem {
+    - id: string <<PK>>
+    - orderId: string <<FK>>
+    - productId: string <<FK>>
+    - productName: string
+    - productSku: string
+    - productUnit: string
+    - quantity: integer
+    - unitPrice: double
+    - sellingPrice: double
+    - discountAmount: double
+    - taxAmount: double
+    - priceSource: string
+    - subtotal: double
+    - createdAt: timestamp
+  }
+
+  class PaymentTransaction {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - orderId: string <<FK>>
+    - provider: string {mock|stripe}
+    - providerTransactionId: string
+    - paymentToken: string
+    - amount: double
+    - currency: string
+    - status: string {pending|paid|failed}
+    - requestPayload: string
+    - callbackPayload: string
+    - initiatedAt: timestamp
+    - completedAt: timestamp
+    - failedAt: timestamp
+    --
+    + initiate()
+    + confirm()
+    + fail()
+  }
+}
+
+' ========== TÀI CHÍNH ==========
+package "Tài chính" #E0F7FA {
+  class Income {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - name: string
+    - categoryId: string {orders|other}
+    - referenceId: string
+    - amount: double
+    - expectedDate: timestamp
+    - receivedDate: timestamp
+    - notes: string
+    - createdBy: string <<FK>>
+    - createdAt: timestamp
+    - updatedAt: timestamp
+    --
+    + syncFromOrders()
+  }
+
+  class Expense {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - name: string
+    - categoryId: string {stock_in|other}
+    - referenceId: string
+    - amount: double
+    - dueDate: timestamp
+    - completedDate: timestamp
+    - notes: string
+    - createdBy: string <<FK>>
+    - createdAt: timestamp
+    - updatedAt: timestamp
+    --
+    + syncFromStockIn()
+  }
+}
+
+' ========== HỆ THỐNG ==========
+package "Hệ thống" #F5F5F5 {
+  class AuditLog {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - actorUserId: string <<FK>>
+    - action: string
+    - entityType: string
+    - entityId: string
+    - beforeData: string <<JSON>>
+    - afterData: string <<JSON>>
+    - createdAt: timestamp
+  }
+
+  class ApiKey {
+    - id: string <<PK>>
+    - organizationId: string <<FK>>
+    - name: string
+    - keyHash: string <<unique>>
+    - keyPrefix: string
+    - createdBy: string <<FK>>
+    - allowedIps: string
+    - allowedOrigins: string
+    - expiresAt: timestamp
+    - lastUsedAt: timestamp
+    - revokedAt: timestamp
+    - createdAt: timestamp
+    - updatedAt: timestamp
+    --
+    + create()
+    + revoke()
+    + validateKey()
+  }
+}
+
+' ========== QUAN HỆ ==========
+
+' Auth
+User "1" -- "*" Session : có >
+User "1" -- "*" Account : có >
+
+' Organization
+User "1" -- "*" Member : tham gia >
+Organization "1" -- "*" Member : chứa >
+Organization "1" -- "*" Invitation : gửi >
+User "1" -- "*" Invitation : mời >
+Member "1" -- "0..1" MemberProfile : có >
+
+' Workspace
+Organization "1" -- "*" Department : có >
+Organization "1" -- "*" JobRole : có >
+Department "0..1" -- "*" Department : cha >
+Member "0..1" -- "*" Department : quản lý >
+Department "0..1" -- "*" MemberProfile : thuộc >
+JobRole "0..1" -- "*" MemberProfile : gán >
+
+' Products
+Organization "1" -- "*" Category : có >
+Organization "1" -- "*" Product : có >
+Category "0..1" -- "*" Category : cha >
+Category "0..1" -- "*" Product : phân loại >
+Organization "1" -- "*" StockTransaction : ghi nhận >
+Product "1" -- "*" StockTransaction : liên quan >
+
+' Customers
+Organization "1" -- "*" Customer : có >
+Member "0..1" -- "*" Customer : phụ trách >
+
+' Orders
+Organization "1" -- "*" Order : có >
+Customer "0..1" -- "*" Order : đặt >
+Order "1" -- "*" OrderItem : chứa >
+Product "1" -- "*" OrderItem : tham chiếu >
+Member "0..1" -- "*" Order : xử lý >
+Organization "1" -- "*" PaymentTransaction : có >
+Order "1" -- "*" PaymentTransaction : thanh toán >
+
+' Finance
+Organization "1" -- "*" Income : ghi nhận >
+Organization "1" -- "*" Expense : ghi nhận >
+
+' System
+Organization "1" -- "*" AuditLog : ghi nhận >
+User "0..1" -- "*" AuditLog : thực hiện >
+Organization "1" -- "*" ApiKey : có >
+
+@enduml

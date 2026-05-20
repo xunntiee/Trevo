@@ -1,8 +1,11 @@
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Download } from "lucide-react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getApiErrorMessage } from "@/lib/api-client";
+import { buildExportFilename, exportToCsv } from "@/lib/export-csv";
 import { CategorySidebar } from "@/features/products/components/CategorySidebar";
 import { DeleteConfirmDialog } from "@/features/products/components/DeleteConfirmDialog";
 import { ProductDataTable } from "@/features/products/components/ProductDataTable";
@@ -57,6 +60,37 @@ export default function ProductsPage() {
         eyebrow="Sản phẩm và kho hàng"
         title="Quản lý danh mục"
         description="Quản lý danh mục, giá cả, tình trạng và thông tin sản phẩm trong một không gian làm việc có cấu trúc."
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (logic.products.length === 0) {
+                toast.info("Chưa có sản phẩm nào để xuất");
+                return;
+              }
+              exportToCsv(buildExportFilename("products"), logic.products, [
+                { header: "Tên sản phẩm", value: (p) => p.name },
+                { header: "SKU", value: (p) => p.sku ?? "" },
+                { header: "Barcode", value: (p) => p.barcode ?? "" },
+                { header: "Danh mục", value: (p) => logic.categoryNameById.get(p.categoryId ?? "") ?? "" },
+                { header: "Thương hiệu", value: (p) => p.brand ?? "" },
+                { header: "Giá bán", value: (p) => p.salePrice, format: "currency" },
+                { header: "Giá khuyến mãi", value: (p) => p.promoPrice ?? "", format: "currency" },
+                { header: "Giá vốn", value: (p) => p.costPrice, format: "currency" },
+                { header: "Tồn kho", value: (p) => p.currentStock },
+                { header: "Đơn vị", value: (p) => p.unit ?? "" },
+                { header: "SL đặt tối thiểu", value: (p) => p.minOrderQty },
+                { header: "Ngưỡng tồn kho thấp", value: (p) => p.lowStockThreshold ?? "" },
+                { header: "Đang bán", value: (p) => (p.isActive ? "Có" : "Không") },
+                { header: "Ngày tạo", value: (p) => p.createdAt, format: "datetime" },
+              ]);
+              toast.success(`Đã xuất ${logic.products.length} sản phẩm`);
+            }}
+          >
+            <Download className="mr-2 size-4" />
+            Xuất Excel
+          </Button>
+        }
       />
 
       <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">

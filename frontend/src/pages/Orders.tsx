@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, MoreHorizontal, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { Copy, Download, MoreHorizontal, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
@@ -45,6 +45,7 @@ import {
   updateOrderStatus,
 } from "@/lib/api-client";
 import { formatCurrency, formatDateTime, parseDeliveryInfo } from "@/lib/order-ui";
+import { buildExportFilename, exportToCsv } from "@/lib/export-csv";
 
 const statusOptions = ["all", "draft", "pending", "confirmed", "completed", "cancelled"] as const;
 const paymentOptions = ["all", "pending", "paid", "failed", "refunded"] as const;
@@ -369,10 +370,40 @@ export default function OrdersPage() {
         title="Quản lý đơn hàng"
         description="Xem đơn hàng nội bộ, theo dõi thanh toán và vận chuyển, chuyển nhanh từ danh sách sang chi tiết hoặc hoá đơn."
         actions={
-          <Button onClick={() => navigate("/orders/new")} disabled={!canCreateOrders}>
-            <Plus className="mr-2 size-4" />
-            Tạo đơn hàng
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (orders.length === 0) {
+                  toast.info("Chưa có đơn hàng nào để xuất");
+                  return;
+                }
+                exportToCsv(buildExportFilename("orders"), orders, [
+                  { header: "Mã đơn", value: (o) => o.orderNumber },
+                  { header: "Khách hàng", value: (o) => getOrderCustomerLabel(o) },
+                  { header: "Trạng thái", value: (o) => o.status },
+                  { header: "Thanh toán", value: (o) => o.paymentStatus },
+                  { header: "Vận chuyển", value: (o) => o.shippingStatus },
+                  { header: "Phương thức", value: (o) => o.paymentMethod ?? "" },
+                  { header: "Tạm tính", value: (o) => o.subtotal, format: "currency" },
+                  { header: "Giảm giá", value: (o) => o.discountAmount, format: "currency" },
+                  { header: "Phí vận chuyển", value: (o) => o.shippingFee, format: "currency" },
+                  { header: "Tổng", value: (o) => o.total, format: "currency" },
+                  { header: "Ngày tạo", value: (o) => o.createdAt, format: "datetime" },
+                  { header: "Giao dự kiến", value: (o) => getExpectedDeliveryLabel(o) },
+                  { header: "Ghi chú", value: (o) => o.notes ?? "" },
+                ]);
+                toast.success(`Đã xuất ${orders.length} đơn hàng`);
+              }}
+            >
+              <Download className="mr-2 size-4" />
+              Xuất Excel
+            </Button>
+            <Button onClick={() => navigate("/orders/new")} disabled={!canCreateOrders}>
+              <Plus className="mr-2 size-4" />
+              Tạo đơn hàng
+            </Button>
+          </div>
         }
       />
 
