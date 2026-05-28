@@ -5,6 +5,7 @@ import { apiKeys } from "../db/schema";
 import { hashApiKey, normalizeIp, parseCsvList } from "../lib/api-key";
 import { asyncHandler } from "../lib/async-handler";
 import { HttpError } from "../lib/http-error";
+import { logger } from "../lib/logger";
 
 function extractRawApiKey(headers: Record<string, string | string[] | undefined>) {
   const fromHeader = headers["x-api-key"];
@@ -75,8 +76,10 @@ export const externalApiAuthMiddleware: RequestHandler = asyncHandler(async (req
       updatedAt: touchedAt,
     })
     .where(eq(apiKeys.id, key.id))
-    .catch((error) => {
-      console.error("Failed to update api_keys.last_used_at", error);
+    .catch((error: unknown) => {
+      logger.error("Failed to update api_keys.last_used_at", {
+        message: error instanceof Error ? error.message : String(error),
+      });
     });
 
   next();

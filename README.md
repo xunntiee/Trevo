@@ -161,6 +161,9 @@ npm run dev
 - Backend: <http://localhost:4000>
 - Frontend: <http://localhost:5100>
 - Health check: <http://localhost:4000/ping>
+- Swagger UI: <http://localhost:4000/docs>
+- OpenAPI JSON: <http://localhost:4000/docs/openapi.json>
+- Prometheus metrics: <http://localhost:4000/metrics>
 
 ### Bước 4 (tùy chọn): Seed dữ liệu mẫu
 
@@ -188,6 +191,8 @@ docker compose up -d
 - Frontend: <http://localhost:7617>
 - Backend: <http://localhost:4000>
 - PostgreSQL: localhost:5433 (external) / postgres:5432 (internal)
+- Swagger UI: <http://localhost:4000/docs>
+- Prometheus metrics: <http://localhost:4000/metrics>
 
 Dừng và xóa toàn bộ container, volume:
 
@@ -242,6 +247,12 @@ Trevo expose 3 nhóm API riêng biệt:
 | **Public** | `/api/public/*` | Không xác thực (theo slug) | Đặt hàng công khai |
 
 Xem chi tiết endpoint trong `docs/api-reference.md` (sắp ra mắt) hoặc đọc trực tiếp `backend/src/routes/v1.router.ts`.
+
+Ngoài ra, backend có sẵn tài liệu và quan sát hệ thống:
+
+- Swagger UI: `/docs`
+- OpenAPI JSON: `/docs/openapi.json`
+- Prometheus metrics: `/metrics`
 
 ## Tài liệu tham khảo
 
@@ -314,6 +325,7 @@ npm run demo:seed
 
 ---
 
-**Tác giả**: Đồ án tốt nghiệp — Hệ thống quản lý bán hàng cho cửa hàng linh kiện điện tử
+**Tác giả**: Đồ án tốt nghiệp — Phân tích thiết kế và Xây dựng hệ thống Mini ERP đa kênh Trevo ERP
+
 
 **License**: MIT

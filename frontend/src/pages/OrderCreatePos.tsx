@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Minus, PackageSearch, Plus, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -80,6 +80,7 @@ export default function OrderCreatePosPage() {
   const canViewMembers = can("member", "view");
   const canUsePos = canCreateOrders && canViewProducts && canViewCustomers && canViewMembers;
 
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [search, setSearch] = useState("");
   const [customerId, setCustomerId] = useState("guest");
   const [assignedMemberId, setAssignedMemberId] = useState("");
@@ -139,6 +140,43 @@ export default function OrderCreatePosPage() {
       setAssignedMemberId(currentMember.memberId);
     }
   }, [assignedMemberId, context, membersQuery.data]);
+
+  // Keyboard shortcuts for POS:
+  //   F2          → focus product search
+  //   Ctrl+Enter  → submit order
+  //   Escape      → clear search keyword
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTextInput =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.isContentEditable;
+
+      if (e.key === "F2") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+
+      if (e.key === "Escape" && target === searchInputRef.current) {
+        e.preventDefault();
+        setSearch("");
+        return;
+      }
+
+      if (e.ctrlKey && e.key === "Enter" && !isTextInput) {
+        e.preventDefault();
+        submitOrderRef.current?.();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const submitOrderRef = useRef<(() => void) | null>(null);
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -247,6 +285,9 @@ export default function OrderCreatePosPage() {
     createMutation.mutate();
   };
 
+  // Keep submitOrderRef pointing at the latest submitOrder for keyboard shortcut.
+  submitOrderRef.current = submitOrder;
+
   if (
     isPending ||
     accessPending ||
@@ -293,8 +334,9 @@ export default function OrderCreatePosPage() {
             <Button
               disabled={createMutation.isPending || lines.length === 0}
               onClick={submitOrder}
+              title="Phím tắt: Ctrl + Enter"
             >
-              {createMutation.isPending ? "Đang tạo..." : "Hoàn tất đơn hàng"}
+              {createMutation.isPending ? "Đang tạo..." : "Hoàn tất đơn hàng (Ctrl+Enter)"}
             </Button>
           </>
         }
@@ -313,9 +355,11 @@ export default function OrderCreatePosPage() {
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                ref={searchInputRef}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tìm theo tên / SKU..."
+                placeholder="Tìm theo tên / SKU... (F2 để focus, Esc để xóa)"
+                aria-label="Tìm kiếm sản phẩm"
                 className="pl-9"
               />
             </div>

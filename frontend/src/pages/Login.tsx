@@ -7,7 +7,11 @@ export default function LoginPage() {
   const location = useLocation();
 
   if (isPending) {
-    return null;
+    return (
+      <div className="flex min-h-svh w-full items-center justify-center bg-gray-50 dark:bg-zinc-950">
+        <div className="size-8 animate-spin rounded-full border-4 border-muted border-t-primary" />
+      </div>
+    );
   }
 
   if (session?.user) {

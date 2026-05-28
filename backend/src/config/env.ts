@@ -47,6 +47,28 @@ const envSchema = z.object({
   PUBLIC_ORDER_TIMEOUT_MINUTES: z.coerce.number().int().positive().default(15),
   PUBLIC_ORDER_CLEANUP_INTERVAL_SECONDS: z.coerce.number().int().nonnegative().default(60),
   EXTERNAL_API_RATE_LIMIT: z.coerce.number().int().positive().default(120),
+  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional(),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  AUTH_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().positive().default(15),
+
+  // SMTP configuration — leave empty to use console transport (logs emails to stdout)
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_SECURE: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
+  EMAIL_FROM: z.string().default("Trevo <no-reply@trevo.local>"),
+
+  // File upload
+  UPLOAD_DIR: z.string().default("uploads"),
+  UPLOAD_MAX_SIZE_MB: z.coerce.number().int().positive().default(5),
+  UPLOAD_PUBLIC_BASE_URL: z.string().optional(),
+
+  // Frontend URL for building links in emails
+  FRONTEND_BASE_URL: z.string().url().default("http://localhost:7617"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

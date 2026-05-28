@@ -11,6 +11,14 @@ frontend/.env
 node_modules/
 *.tsbuildinfo
 
+# User uploads (production data, not source code)
+backend/uploads/
+!backend/uploads/.gitkeep
+
+# Log files
+*.log
+logs/
+
 # OS generated files
 .DS_Store
 Thumbs.db

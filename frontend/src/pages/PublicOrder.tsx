@@ -67,7 +67,7 @@ export default function PublicOrderPage() {
     queryKey: ["public-products", orgSlug],
     queryFn: async () => {
       if (!orgSlug) {
-        throw new Error("Missing store slug");
+        throw new Error("Thiếu mã cửa hàng");
       }
       return listPublicStoreProducts(orgSlug);
     },
@@ -105,7 +105,7 @@ export default function PublicOrderPage() {
       items: Array<{ productId: string; quantity: number }>;
     }) => {
       if (!orgSlug) {
-        throw new Error("Missing store slug");
+        throw new Error("Thiếu mã cửa hàng");
       }
       return createPublicOrder(orgSlug, payload);
     },

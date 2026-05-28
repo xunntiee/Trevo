@@ -59,6 +59,7 @@ export function ProductToolbar({
               value={searchKeyword}
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Tìm theo tên, SKU hoặc mã vạch"
+              aria-label="Tìm kiếm sản phẩm"
               className="pl-9"
             />
           </div>

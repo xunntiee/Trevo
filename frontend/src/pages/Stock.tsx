@@ -388,6 +388,7 @@ export default function StockPage() {
                     value={stockSearch}
                     onChange={(event) => setStockSearch(event.target.value)}
                     placeholder="Tìm theo tên, SKU hoặc mã vạch"
+                    aria-label="Tìm kiếm sản phẩm trong kho"
                     className="pl-9"
                   />
                 </div>

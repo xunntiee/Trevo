@@ -35,9 +35,9 @@ services:
       EXTERNAL_API_RATE_LIMIT: 120
     ports:
       - "4000:4000"
-    command: sh -c "npm run db:migrate && npm run start"
+    command: sh -c "npm run db:migrate && node dist/index.js"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/ping || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:4000/health/ready || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 12

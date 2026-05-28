@@ -7,6 +7,7 @@ type StatePanelProps = {
   message: ReactNode;
   tone?: "default" | "danger";
   icon?: LucideIcon;
+  action?: ReactNode;
   className?: string;
 };
 
@@ -20,6 +21,7 @@ export function StatePanel({
   message,
   tone = "default",
   icon: Icon = tone === "danger" ? AlertCircle : Info,
+  action,
   className,
 }: StatePanelProps) {
   return (
@@ -33,9 +35,10 @@ export function StatePanel({
       <div className="rounded-full bg-background/80 p-2 shadow-sm">
         <Icon className="size-4" />
       </div>
-      <div className="space-y-1">
+      <div className="min-w-0 flex-1 space-y-1">
         {title ? <p className="font-medium text-foreground">{title}</p> : null}
         <div className={tone === "danger" ? "" : "text-muted-foreground"}>{message}</div>
+        {action ? <div className="pt-2">{action}</div> : null}
       </div>
     </div>
   );

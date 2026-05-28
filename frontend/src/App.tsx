@@ -3,11 +3,15 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import DashboardLayout from "./layouts/DashboardLayout";
 import { ErrorBoundary } from "./components/error-boundary";
+import { GlobalMutationIndicator } from "./components/global-mutation-indicator";
+import { OfflineBanner } from "./components/offline-banner";
 import { ProtectedRoute } from "./components/protected-route";
 import { Skeleton } from "./components/ui/skeleton";
 
 const LoginPage = lazy(() => import("./pages/Login"));
 const RegisterPage = lazy(() => import("./pages/Register"));
+const ForgotPasswordPage = lazy(() => import("./pages/ForgotPassword"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPassword"));
 const OnboardingPage = lazy(() => import("./pages/Onboarding"));
 const DashboardPage = lazy(() => import("./pages/Dashboard"));
 const CategoriesPage = lazy(() => import("./pages/Categories"));
@@ -43,12 +47,16 @@ function App() {
   return (
     <>
       <Toaster richColors position="top-right" />
+      <OfflineBanner />
+      <GlobalMutationIndicator />
       <BrowserRouter>
         <ErrorBoundary>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/:orgSlug/order" element={<PublicOrderPage />} />
             <Route path="/:orgSlug/order/:orderId" element={<PublicOrderPage />} />
 

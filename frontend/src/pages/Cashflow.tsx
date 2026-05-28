@@ -292,7 +292,15 @@ export default function CashflowPage() {
       />
 
       {summaryQuery.isError ? (
-        <StatePanel tone="danger" message={getApiErrorMessage(summaryQuery.error)} />
+        <StatePanel
+          tone="danger"
+          message={getApiErrorMessage(summaryQuery.error)}
+          action={
+            <Button variant="outline" size="sm" onClick={() => summaryQuery.refetch()}>
+              Thử lại
+            </Button>
+          }
+        />
       ) : null}
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -328,7 +336,7 @@ export default function CashflowPage() {
               <div>
                 <CardTitle className="text-base">Danh sách thu nhập</CardTitle>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Tìm kiếm, lọc theo danh mục và trạng thái nhận tiền tương tự cách Ritel xử lý sổ thu nhập.
+                  Tìm kiếm, lọc theo danh mục và trạng thái nhận tiền.
                 </p>
               </div>
 
@@ -339,6 +347,7 @@ export default function CashflowPage() {
                     value={incomeSearch}
                     onChange={(event) => setIncomeSearch(event.target.value)}
                     placeholder="Tìm theo tên thu nhập"
+                    aria-label="Tìm kiếm thu nhập"
                     className="pl-9"
                   />
                 </div>
@@ -439,7 +448,7 @@ export default function CashflowPage() {
               <div>
                 <CardTitle className="text-base">Danh sách chi phí</CardTitle>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Theo dõi chi phí theo danh mục, trạng thái chi và từ khóa giống phong cách sổ chi của Ritel.
+                  Theo dõi chi phí theo danh mục, trạng thái chi và từ khóa.
                 </p>
               </div>
 
@@ -450,6 +459,7 @@ export default function CashflowPage() {
                     value={expenseSearch}
                     onChange={(event) => setExpenseSearch(event.target.value)}
                     placeholder="Tìm theo tên chi phí"
+                    aria-label="Tìm kiếm chi phí"
                     className="pl-9"
                   />
                 </div>

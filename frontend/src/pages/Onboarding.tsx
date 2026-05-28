@@ -59,7 +59,7 @@ export default function OnboardingPage() {
   const loadInvitations = async () => {
     const { data, error } = await invitationApi.listUserInvitations();
     if (error) {
-      throw new Error(error.message || "Khong the tai loi moi");
+      throw new Error(error.message || "Không thể tải lời mời");
     }
 
     setInvitations((data ?? []).filter((item) => item.status === "pending"));
@@ -114,13 +114,13 @@ export default function OnboardingPage() {
         }
 
         if (error) {
-          throw new Error(error.message || "Khong the tai loi moi");
+          throw new Error(error.message || "Không thể tải lời mời");
         }
 
         setInvitations((data ?? []).filter((item) => item.status === "pending"));
       } catch (error) {
         if (active) {
-          toast.error(error instanceof Error ? error.message : "Khong the tai loi moi");
+          toast.error(error instanceof Error ? error.message : "Không thể tải lời mời");
         }
       } finally {
         if (active) {
@@ -139,13 +139,13 @@ export default function OnboardingPage() {
     try {
       const { error } = await invitationApi.acceptInvitation({ invitationId });
       if (error) {
-        throw new Error(error.message || "Khong the chap nhan loi moi");
+        throw new Error(error.message || "Không thể chấp nhận lời mời");
       }
 
-      toast.success("Da tham gia workspace");
+      toast.success("Đã tham gia workspace");
       window.location.href = "/";
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Khong the chap nhan loi moi");
+      toast.error(error instanceof Error ? error.message : "Không thể chấp nhận lời mời");
       setInvitationActionId(null);
     }
   };
@@ -155,13 +155,13 @@ export default function OnboardingPage() {
     try {
       const { error } = await invitationApi.rejectInvitation({ invitationId });
       if (error) {
-        throw new Error(error.message || "Khong the tu choi loi moi");
+        throw new Error(error.message || "Không thể từ chối lời mời");
       }
 
       await loadInvitations();
-      toast.success("Da tu choi loi moi");
+      toast.success("Đã từ chối lời mời");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Khong the tu choi loi moi");
+      toast.error(error instanceof Error ? error.message : "Không thể từ chối lời mời");
     } finally {
       setInvitationActionId(null);
     }
@@ -173,15 +173,15 @@ export default function OnboardingPage() {
         {loadingInvitations ? (
           <Card className="mb-6">
             <CardHeader>
-              <CardTitle className="text-xl">Dang tai loi moi...</CardTitle>
+              <CardTitle className="text-xl">Đang tải lời mời...</CardTitle>
             </CardHeader>
           </Card>
         ) : invitations.length > 0 ? (
           <Card className="mb-6">
             <CardHeader>
-              <CardTitle className="text-2xl">Loi moi tham gia workspace</CardTitle>
+              <CardTitle className="text-2xl">Lời mời tham gia workspace</CardTitle>
               <CardDescription>
-                Ban da duoc moi tham gia workspace. Co the chap nhan hoac tu choi ngay tai day.
+                Bạn đã được mời tham gia workspace. Có thể chấp nhận hoặc từ chối ngay tại đây.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -194,7 +194,7 @@ export default function OnboardingPage() {
                       <div>
                         <p className="font-medium">{invitation.organizationName ?? invitation.organizationId}</p>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          Vai tro {invitation.role} | Het han {formatDateLabel(invitation.expiresAt)}
+                          Vai trò: {invitation.role} | Hết hạn: {formatDateLabel(invitation.expiresAt)}
                         </p>
                       </div>
                       <Badge variant="outline">{invitation.status}</Badge>
@@ -202,14 +202,14 @@ export default function OnboardingPage() {
 
                     <div className="mt-3 flex gap-2">
                       <Button disabled={isWorking} onClick={() => handleAcceptInvitation(invitation.id)}>
-                        {isWorking ? "Dang xu ly..." : "Chap nhan"}
+                        {isWorking ? "Đang xử lý..." : "Chấp nhận"}
                       </Button>
                       <Button
                         variant="outline"
                         disabled={isWorking}
                         onClick={() => handleRejectInvitation(invitation.id)}
                       >
-                        Tu choi
+                        Từ chối
                       </Button>
                     </div>
                   </div>
@@ -251,6 +251,11 @@ export default function OnboardingPage() {
                   }}
                   required
                 />
+                {orgSlug && (
+                  <p className="text-xs text-muted-foreground">
+                    Trang đặt hàng: <span className="font-medium text-foreground">/{orgSlug}/order</span>
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="orgLogo">URL logo (không bắt buộc)</Label>

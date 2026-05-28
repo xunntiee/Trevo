@@ -3,6 +3,14 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { env } from "../config/env";
 import { db } from "../db";
 import { organization } from "better-auth/plugins/organization";
+import { buildPasswordResetEmail, sendEmail } from "./email";
+import { logger } from "./logger";
+
+/**
+ * Password policy enforced at sign-up time via password-policy.middleware.ts.
+ * better-auth handles bcrypt hashing internally — we only configure minimum length here.
+ */
+export const PASSWORD_MIN_LENGTH = 12;
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -12,7 +20,21 @@ export const auth = betterAuth({
   trustedOrigins: env.trustedOrigins,
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 6,
+    minPasswordLength: PASSWORD_MIN_LENGTH,
+    // Hook fired by better-auth's POST /forget-password endpoint.
+    sendResetPassword: async ({ user, url }) => {
+      try {
+        const email = buildPasswordResetEmail(url, user.name);
+        await sendEmail({ to: user.email, ...email });
+      } catch (error) {
+        logger.error("Failed to send password reset email", {
+          userId: user.id,
+          message: error instanceof Error ? error.message : String(error),
+        });
+        // Don't re-throw — we don't want the API response to reveal whether the email exists.
+      }
+    },
+    resetPasswordTokenExpiresIn: 60 * 60, // 60 minutes
   },
   plugins: [organization()],
 });

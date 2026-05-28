@@ -439,6 +439,7 @@ export default function CustomersPage() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Tìm theo tên, SĐT, email hoặc địa chỉ"
+                aria-label="Tìm kiếm khách hàng"
                 className="pl-9"
               />
             </div>

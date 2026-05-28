@@ -81,8 +81,13 @@ export function SignupForm({
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  minLength={12}
+                  aria-describedby="password-requirements"
                   required
                 />
+                <p id="password-requirements" className="text-xs text-muted-foreground">
+                  Tối thiểu 12 ký tự, gồm chữ hoa, chữ thường và số.
+                </p>
               </div>
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? "Đang tạo tài khoản..." : "Đăng ký"}

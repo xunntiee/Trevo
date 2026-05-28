@@ -10,6 +10,7 @@ import dashboardRouter from "../modules/dashboard/dashboard.route";
 import cashflowRouter from "../modules/cashflow/cashflow.route";
 import apiKeyRouter from "../modules/api-key/api-key.route";
 import workspaceRouter from "../modules/workspace/workspace.route";
+import uploadRouter from "../modules/upload/upload.route";
 
 const v1Router = Router();
 
@@ -32,5 +33,6 @@ v1Router.use("/orders", orderRouter);
 v1Router.use("/cashflow", cashflowRouter);
 v1Router.use("/api-keys", apiKeyRouter);
 v1Router.use("/workspace", workspaceRouter);
+v1Router.use("/uploads", uploadRouter);
 
 export default v1Router;

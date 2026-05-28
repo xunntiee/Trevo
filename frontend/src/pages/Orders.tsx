@@ -428,6 +428,7 @@ export default function OrdersPage() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Tìm theo mã đơn, khách hàng hoặc ghi chú"
+                aria-label="Tìm kiếm đơn hàng"
                 className="pl-9"
               />
             </div>
