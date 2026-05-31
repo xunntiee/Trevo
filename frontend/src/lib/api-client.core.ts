@@ -159,6 +159,53 @@ export type StockTransaction = {
   createdAt: string;
 };
 
+export type PurchaseOrder = {
+  id: string;
+  organizationId: string;
+  supplierId: string;
+  supplierName: string;
+  supplierCode: string | null;
+  purchaseNumber: string;
+  status: "draft" | "received" | "cancelled";
+  notes: string | null;
+  totalCost: number;
+  receivedAt: string | null;
+  cancelledAt: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  itemCount: number;
+};
+
+export type PurchaseOrderDetail = PurchaseOrder & {
+  supplier: {
+    id: string;
+    name: string;
+    code: string | null;
+    contactPerson: string | null;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+  };
+  items: Array<{
+    id: string;
+    purchaseOrderId: string;
+    productId: string;
+    productName: string;
+    productSku: string | null;
+    productUnit: string | null;
+    quantity: number;
+    unitCost: number;
+    subtotal: number;
+    createdAt: string;
+  }>;
+  expenseRecord: {
+    id: string;
+    amount: number;
+    completedDate: string | null;
+  } | null;
+};
+
 export type CashflowSummary = {
   income: number;
   expense: number;

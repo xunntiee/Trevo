@@ -12,6 +12,7 @@ import {
   Settings2,
   ShieldCheck,
   Store,
+  Truck,
   UserRoundCog,
   Wallet,
 } from "lucide-react";
@@ -80,6 +81,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       children: [
         ...(canViewCatalog ? [{ title: "Sản phẩm", url: "/products", icon: Boxes }] : []),
         ...(canViewSuppliers ? [{ title: "Nhà cung cấp", url: "/suppliers", icon: Store }] : []),
+        ...(canViewStock ? [{ title: "Phiếu nhập", url: "/purchase-orders", icon: Truck }] : []),
         ...(canViewPromotions
           ? [{ title: "Khuyến mãi", url: "/promotions", icon: BadgePercent }]
           : []),

@@ -564,6 +564,154 @@ async function flow2_ProductAndStock() {
   await check("Product trong danh sách có currentStock = 45", () => {
     assert.equal(found?.currentStock, 45);
   });
+
+  // --- 2.8 Phieu nhap hang theo supplier ---
+  logStep("Tao san pham rieng cho luong phieu nhap");
+  const purchaseOrderProduct = await request("POST", "/api/v1/products", {
+    headers: ownerH,
+    body: {
+      name: `PO Product ${unique}`,
+      categoryId,
+      supplierRef: supplier.id,
+      salePrice: 180000,
+      costPrice: 115000,
+      sku: `PO-${unique}`,
+      unit: "cai",
+    },
+  });
+  const purchaseOrderProductId = purchaseOrderProduct.id;
+
+  await check("San pham cho phieu nhap tao thanh cong, ton kho ban dau = 0", () => {
+    assert(purchaseOrderProductId);
+    assert.equal(purchaseOrderProduct.currentStock, 0);
+  });
+
+  logStep("Tao phieu nhap ban nhap");
+  const purchaseOrderDraft = await request("POST", "/api/v1/purchase-orders", {
+    headers: ownerH,
+    body: {
+      supplierId: supplier.id,
+      notes: "Flow purchase order draft",
+      items: [
+        {
+          productId: purchaseOrderProductId,
+          quantity: 12,
+          unitCost: 115000,
+        },
+      ],
+    },
+  });
+
+  await check("Phieu nhap ban nhap tao thanh cong", () => {
+    assert(purchaseOrderDraft.id);
+    assert.equal(purchaseOrderDraft.status, "draft");
+    assert.equal(purchaseOrderDraft.itemCount, 1);
+    assert.equal(purchaseOrderDraft.totalCost, 1380000);
+  });
+
+  logStep("Xem chi tiet va nhan hang cho phieu nhap");
+  const purchaseOrderDetail = await request(
+    "GET",
+    `/api/v1/purchase-orders/${purchaseOrderDraft.id}`,
+    { headers: ownerH },
+  );
+
+  await check("Chi tiet phieu nhap tra snapshot dung", () => {
+    assert.equal(purchaseOrderDetail.status, "draft");
+    assert.equal(purchaseOrderDetail.supplier.id, supplier.id);
+    assert.equal(purchaseOrderDetail.items.length, 1);
+    assert.equal(purchaseOrderDetail.items[0]?.productId, purchaseOrderProductId);
+  });
+
+  const receivedPurchaseOrder = await request(
+    "POST",
+    `/api/v1/purchase-orders/${purchaseOrderDraft.id}/receive`,
+    { headers: ownerH },
+  );
+
+  await check("Nhan hang tu phieu nhap tao stock-in va expense", async () => {
+    assert.equal(receivedPurchaseOrder.status, "received");
+    assert(receivedPurchaseOrder.receivedAt);
+    assert.equal(receivedPurchaseOrder.expenseRecord?.amount, 1380000);
+
+    const qty = await request(
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${purchaseOrderProductId}`,
+      { headers: ownerH },
+    );
+    assert.equal(qty.quantities[purchaseOrderProductId], 12);
+
+    const stockRows = await db.query.stockTransactions.findMany({
+      where: and(
+        eq(stockTransactions.organizationId, owner.organizationId),
+        eq(stockTransactions.referenceType, "purchase_order"),
+        eq(stockTransactions.referenceId, purchaseOrderDraft.id),
+      ),
+      columns: {
+        id: true,
+        supplierId: true,
+        quantity: true,
+        type: true,
+      },
+    });
+    assert.equal(stockRows.length, 1);
+    assert.equal(stockRows[0]?.supplierId, supplier.id);
+    assert.equal(stockRows[0]?.quantity, 12);
+    assert.equal(stockRows[0]?.type, "in");
+
+    const expenseRows = await db.query.expenses.findMany({
+      where: and(
+        eq(expenses.organizationId, owner.organizationId),
+        eq(expenses.categoryId, "stock_in"),
+        eq(expenses.referenceId, purchaseOrderDraft.id),
+      ),
+      columns: {
+        id: true,
+        amount: true,
+      },
+    });
+    assert.equal(expenseRows.length, 1);
+    assert.equal(expenseRows[0]?.amount, 1380000);
+  });
+
+  logStep("Huy mot phieu nhap ban nhap khac");
+  const cancelledPurchaseOrder = await request("POST", "/api/v1/purchase-orders", {
+    headers: ownerH,
+    body: {
+      supplierId: supplier.id,
+      notes: "Flow purchase order cancel",
+      items: [
+        {
+          productId: purchaseOrderProductId,
+          quantity: 2,
+          unitCost: 115000,
+        },
+      ],
+    },
+  });
+  const cancelledPurchaseOrderDetail = await request(
+    "POST",
+    `/api/v1/purchase-orders/${cancelledPurchaseOrder.id}/cancel`,
+    { headers: ownerH },
+  );
+
+  await check("Phieu nhap ban nhap co the huy", () => {
+    assert.equal(cancelledPurchaseOrderDetail.status, "cancelled");
+    assert(cancelledPurchaseOrderDetail.cancelledAt);
+  });
+
+  logStep("Supplier detail cap nhat them luong nhap tu phieu nhap");
+  const supplierDetailAfterPurchaseOrder = await request("GET", `/api/v1/suppliers/${supplier.id}`, {
+    headers: ownerH,
+  });
+
+  await check("Supplier detail cong don manual stock-in va purchase order", () => {
+    assert.equal(supplierDetailAfterPurchaseOrder.activeProductCount, 2);
+    assert.equal(supplierDetailAfterPurchaseOrder.stockSummary.stockInCount, 2);
+    assert.equal(supplierDetailAfterPurchaseOrder.stockSummary.stockInQuantity, 62);
+    assert.equal(supplierDetailAfterPurchaseOrder.linkedProducts.length, 2);
+    assert(supplierDetailAfterPurchaseOrder.recentStockTransactions.length >= 2);
+  });
 }
 
 // ====================================================================

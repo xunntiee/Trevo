@@ -380,6 +380,67 @@ export const stockTransactions = pgTable(
   ]
 );
 
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    supplierId: text("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    purchaseNumber: text("purchase_number").notNull(),
+    status: text("status").notNull().default("draft"),
+    notes: text("notes"),
+    totalCost: doublePrecision("total_cost").notNull().default(0),
+    receivedAt: timestamp("received_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdBy: text("created_by").references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("purchase_orders_organization_id_idx").on(table.organizationId),
+    index("purchase_orders_supplier_id_idx").on(table.supplierId),
+    index("purchase_orders_status_idx").on(table.status),
+    uniqueIndex("purchase_orders_org_number_uidx").on(
+      table.organizationId,
+      table.purchaseNumber
+    ),
+  ]
+);
+
+export const purchaseOrderItems = pgTable(
+  "purchase_order_items",
+  {
+    id: text("id").primaryKey(),
+    purchaseOrderId: text("purchase_order_id")
+      .notNull()
+      .references(() => purchaseOrders.id, { onDelete: "cascade" }),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id),
+    productName: text("product_name").notNull(),
+    productSku: text("product_sku"),
+    productUnit: text("product_unit"),
+    quantity: integer("quantity").notNull(),
+    unitCost: doublePrecision("unit_cost").notNull().default(0),
+    subtotal: doublePrecision("subtotal").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("purchase_order_items_purchase_order_id_idx").on(table.purchaseOrderId),
+    index("purchase_order_items_product_id_idx").on(table.productId),
+  ]
+);
+
 export const customers = pgTable(
   "customers",
   {

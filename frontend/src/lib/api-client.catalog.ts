@@ -3,6 +3,8 @@ import type {
   ApiEnvelope,
   Category,
   PaginatedResponse,
+  PurchaseOrder,
+  PurchaseOrderDetail,
   Promotion,
   Product,
   Supplier,
@@ -60,6 +62,85 @@ export async function createSupplier(
 export async function getSupplierById(context: ApiContext, supplierId: string) {
   const response = await api.get<ApiEnvelope<SupplierDetail>>(
     `/suppliers/${supplierId}`,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function listPurchaseOrders(
+  context: ApiContext,
+  params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    supplierId?: string;
+    status?: "draft" | "received" | "cancelled" | "all";
+  },
+) {
+  const response = await api.get<
+    ApiEnvelope<PurchaseOrder[], { pagination: PaginatedResponse<PurchaseOrder>["pagination"] }>
+  >("/purchase-orders", {
+    ...withContext(context),
+    params: {
+      page: params?.page,
+      limit: params?.limit,
+      search: params?.search || undefined,
+      supplierId: params?.supplierId || undefined,
+      status: params?.status && params.status !== "all" ? params.status : undefined,
+    },
+  });
+  return {
+    data: response.data.data,
+    pagination: response.data.meta?.pagination ?? {
+      page: params?.page ?? 1,
+      limit: params?.limit ?? 20,
+      total: response.data.data.length,
+      totalPages: 1,
+    },
+  };
+}
+
+export async function getPurchaseOrderById(context: ApiContext, purchaseOrderId: string) {
+  const response = await api.get<ApiEnvelope<PurchaseOrderDetail>>(
+    `/purchase-orders/${purchaseOrderId}`,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function createPurchaseOrder(
+  context: ApiContext,
+  payload: {
+    supplierId: string;
+    notes?: string | null;
+    items: Array<{
+      productId: string;
+      quantity: number;
+      unitCost?: number;
+    }>;
+  },
+) {
+  const response = await api.post<ApiEnvelope<PurchaseOrder>>(
+    "/purchase-orders",
+    payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function receivePurchaseOrder(context: ApiContext, purchaseOrderId: string) {
+  const response = await api.post<ApiEnvelope<PurchaseOrderDetail>>(
+    `/purchase-orders/${purchaseOrderId}/receive`,
+    {},
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function cancelPurchaseOrder(context: ApiContext, purchaseOrderId: string) {
+  const response = await api.post<ApiEnvelope<PurchaseOrderDetail>>(
+    `/purchase-orders/${purchaseOrderId}/cancel`,
+    {},
     withContext(context),
   );
   return response.data.data;

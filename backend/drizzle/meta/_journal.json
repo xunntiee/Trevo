@@ -64,6 +64,13 @@
       "when": 1780216200000,
       "tag": "0008_stock_transactions_supplier",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1780239600000,
+      "tag": "0009_purchase_orders",
+      "breakpoints": true
     }
   ]
 }
