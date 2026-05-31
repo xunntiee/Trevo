@@ -43,6 +43,7 @@ export const createStockTransactionController: RequestHandler = async (
     organizationId: req.organizationId!,
     userId: req.userId,
     productId: body.productId,
+    supplierId: body.supplierId ?? undefined,
     type: body.type,
     quantity: body.quantity,
     referenceType: body.referenceType,
@@ -63,6 +64,7 @@ export const listStockTransactionsController: RequestHandler = async (req, res) 
     page: query.page,
     limit: query.limit,
     productId: query.productId,
+    supplierId: query.supplierId,
   });
 
   sendSuccess(res, result.data, {

@@ -361,6 +361,7 @@ export const stockTransactions = pgTable(
     productId: text("product_id")
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),
+    supplierId: text("supplier_id").references(() => suppliers.id),
     type: text("type").notNull(),
     quantity: integer("quantity").notNull(),
     referenceType: text("reference_type").notNull().default("manual"),
@@ -374,6 +375,7 @@ export const stockTransactions = pgTable(
   (table) => [
     index("stock_tx_organization_id_idx").on(table.organizationId),
     index("stock_tx_product_id_idx").on(table.productId),
+    index("stock_tx_supplier_id_idx").on(table.supplierId),
     index("stock_tx_reference_idx").on(table.referenceType, table.referenceId),
   ]
 );

@@ -4,6 +4,7 @@ import { products, stockTransactions } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
+import { ensureSupplierBelongsOrg } from "../supplier/supplier.service";
 import {
   createStockTransactionTx,
   getCurrentStockByProductIds,
@@ -15,6 +16,7 @@ type CreateStockTransactionInput = {
   organizationId: string;
   userId?: string;
   productId: string;
+  supplierId?: string;
   type: StockTransactionType;
   quantity: number;
   referenceType?: string;
@@ -26,6 +28,7 @@ type ListStockTransactionsInput = {
   organizationId: string;
   userId?: string;
   productId?: string;
+  supplierId?: string;
   page?: number;
   limit?: number;
 };
@@ -74,6 +77,7 @@ export async function createStockTransactionService(
     organizationId,
     userId,
     productId,
+    supplierId,
     type,
     quantity,
     referenceType,
@@ -95,11 +99,23 @@ export async function createStockTransactionService(
     throw new HttpError(404, "Product not found");
   }
 
+  const normalizedSupplierId =
+    type === "in" && supplierId?.trim() ? supplierId.trim() : undefined;
+
+  if (type === "in" && !normalizedSupplierId) {
+    throw new HttpError(400, "Supplier is required for stock-in transactions");
+  }
+
+  if (normalizedSupplierId) {
+    await ensureSupplierBelongsOrg(organizationId, normalizedSupplierId);
+  }
+
   const created = await db.transaction(async (tx) => {
     const result = await createStockTransactionTx(tx, {
       organizationId,
       userId,
       productId,
+      supplierId: normalizedSupplierId,
       type,
       quantity,
       referenceType,
@@ -121,6 +137,7 @@ export async function createStockTransactionService(
         afterData: {
           productId,
           currentStock: result.currentStock,
+          supplierId: normalizedSupplierId ?? null,
           quantityDelta: result.transaction.quantity,
           type,
           notes: notes ?? null,
@@ -135,7 +152,7 @@ export async function createStockTransactionService(
 }
 
 export async function listStockTransactionsService(input: ListStockTransactionsInput) {
-  const { organizationId, userId, productId, page = 1, limit = 20 } = input;
+  const { organizationId, userId, productId, supplierId, page = 1, limit = 20 } = input;
   await resolveAccess(organizationId, userId, "stock", "view");
   const safePage = Number.isFinite(page) && page > 0 ? page : 1;
   const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.min(limit, 100) : 20;
@@ -144,6 +161,9 @@ export async function listStockTransactionsService(input: ListStockTransactionsI
   const conditions = [eq(stockTransactions.organizationId, organizationId)];
   if (productId) {
     conditions.push(eq(stockTransactions.productId, productId));
+  }
+  if (supplierId) {
+    conditions.push(eq(stockTransactions.supplierId, supplierId));
   }
 
   const data = await db

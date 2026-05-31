@@ -375,6 +375,7 @@ export async function listStockTransactions(
     page?: number;
     limit?: number;
     productId?: string;
+    supplierId?: string;
   },
 ) {
   const response = await api.get<
@@ -385,6 +386,7 @@ export async function listStockTransactions(
       page: params?.page,
       limit: params?.limit,
       productId: params?.productId,
+      supplierId: params?.supplierId,
     },
   });
   return {
@@ -402,6 +404,7 @@ export async function createStockTransaction(
   context: ApiContext,
   payload: {
     productId: string;
+    supplierId?: string;
     type: "in" | "out" | "adjustment";
     quantity: number;
     notes?: string;

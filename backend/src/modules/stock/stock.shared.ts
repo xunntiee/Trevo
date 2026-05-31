@@ -13,6 +13,7 @@ type CreateStockTransactionTxInput = {
   organizationId: string;
   userId?: string;
   productId: string;
+  supplierId?: string;
   type: StockTransactionType;
   quantity: number;
   referenceType?: string;
@@ -94,6 +95,7 @@ export async function createStockTransactionTx(
     organizationId,
     userId,
     productId,
+    supplierId,
     type,
     quantity,
     referenceType,
@@ -152,6 +154,7 @@ export async function createStockTransactionTx(
       id: randomUUID(),
       organizationId,
       productId,
+      supplierId: supplierId ?? null,
       type,
       quantity: normalizedQuantity,
       referenceType: referenceType || "manual",

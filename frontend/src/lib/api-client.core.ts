@@ -117,6 +117,7 @@ export type StockTransaction = {
   id: string;
   organizationId: string;
   productId: string;
+  supplierId: string | null;
   type: "in" | "out" | "adjustment";
   quantity: number;
   referenceType: string;

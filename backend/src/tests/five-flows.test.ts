@@ -23,6 +23,7 @@ import { and, eq } from "drizzle-orm";
 import { app } from "../app";
 import { env } from "../config/env";
 import { closeDb, db } from "../db";
+import { closeCacheConnection } from "../lib/cache";
 import {
   apiKeys,
   auditLogs,
@@ -430,12 +431,42 @@ async function flow2_ProductAndStock() {
     assert.equal(product.costPrice, 120000);
   });
 
+  logStep("Tạo nhà cung cấp cho luồng nhập kho");
+  const supplier = await request("POST", "/api/v1/suppliers", {
+    headers: ownerH,
+    body: {
+      code: `SUP-${unique}`,
+      name: `Flow Supplier ${unique}`,
+      phone: "0900999888",
+    },
+  });
+
+  await check("Nhà cung cấp tạo thành công", () => {
+    assert(supplier.id);
+  });
+
+  logStep("Chặn nhập kho nếu không có supplier");
+  const stockInMissingSupplier = await requestRaw("POST", "/api/v1/stocks/transactions", {
+    headers: ownerH,
+    body: {
+      productId,
+      type: "in",
+      quantity: 5,
+      notes: "Nhập kho thiếu supplier",
+    },
+  });
+
+  await check("Stock-in thiếu supplier bị chặn (400)", () => {
+    assert.equal(stockInMissingSupplier.status, 400);
+  });
+
   // --- 2.3 Nhập kho ---
   logStep("Nhập kho 50 sản phẩm");
   const stockIn = await request("POST", "/api/v1/stocks/transactions", {
     headers: ownerH,
     body: {
       productId,
+      supplierId: supplier.id,
       type: "in",
       quantity: 50,
       notes: "Nhập hàng lô 1 - Flow test",
@@ -444,6 +475,19 @@ async function flow2_ProductAndStock() {
 
   await check("Giao dịch nhập kho tạo thành công", () => {
     assert(stockIn.id);
+    assert.equal(stockIn.supplierId, supplier.id);
+  });
+
+  logStep("Lọc lịch sử kho theo supplier");
+  const stockTransactionsBySupplier = await request(
+    "GET",
+    `/api/v1/stocks/transactions?productId=${productId}&supplierId=${supplier.id}`,
+    { headers: ownerH },
+  );
+
+  await check("Lọc stock transaction theo supplier đúng 1 dữ liệu", () => {
+    assert.equal(stockTransactionsBySupplier.length, 1);
+    assert.equal(stockTransactionsBySupplier[0]?.supplierId, supplier.id);
   });
 
   // --- 2.4 Kiểm tra tồn kho sau nhập ---
@@ -1084,6 +1128,7 @@ async function main() {
     }
   } finally {
     server.close();
+    await closeCacheConnection();
     await closeDb();
   }
 }

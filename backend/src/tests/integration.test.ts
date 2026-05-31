@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { app } from "../app";
 import { env } from "../config/env";
 import { closeDb, db } from "../db";
+import { closeCacheConnection } from "../lib/cache";
 import { expireStalePublicOrdersService } from "../modules/public-order/public-order.service";
 import {
   apiKeys,
@@ -72,16 +73,48 @@ async function main() {
     const productId = product.id as string;
     assert.equal(product.currentStock, 0);
 
+    const supplier = await request(baseUrl, "POST", "/api/v1/suppliers", {
+      headers: ownerHeaders,
+      body: {
+        code: `IT-SUP-${unique}`,
+        name: `IT Supplier ${unique}`,
+        phone: "0900000099",
+      },
+    });
+    const supplierId = supplier.id as string;
+
+    const stockInMissingSupplier = await requestRaw(baseUrl, "POST", "/api/v1/stocks/transactions", {
+      headers: ownerHeaders,
+      body: {
+        productId,
+        type: "in",
+        quantity: 30,
+        notes: "integration stock without supplier",
+      },
+    });
+    assert.equal(stockInMissingSupplier.status, 400);
+
     const stockInTx = await request(baseUrl, "POST", "/api/v1/stocks/transactions", {
       headers: ownerHeaders,
       body: {
         productId,
+        supplierId,
         type: "in",
         quantity: 30,
         notes: "integration seed stock",
       },
     });
     assert(stockInTx.id);
+    assert.equal(stockInTx.supplierId, supplierId);
+
+    const supplierTransactions = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/transactions?productId=${productId}&supplierId=${supplierId}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(supplierTransactions.length, 1);
+    assert.equal(supplierTransactions[0]?.supplierId, supplierId);
 
     const qtyAfterIn = await request(
       baseUrl,
@@ -751,6 +784,7 @@ async function main() {
     console.log("Integration tests passed");
   } finally {
     server.close();
+    await closeCacheConnection();
     await closeDb();
   }
 }

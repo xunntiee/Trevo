@@ -67,6 +67,15 @@ async function main() {
       },
     });
 
+    const supplier = await request(baseUrl, "POST", "/api/v1/suppliers", {
+      headers: ownerHeaders,
+      body: {
+        code: `CACHE-SUP-${Date.now()}`,
+        name: `Cache Supplier ${randomUUID()}`,
+        phone: "0900000088",
+      },
+    });
+
     const createdApiKey = await request(baseUrl, "POST", "/api/v1/api-keys", {
       headers: ownerHeaders,
       body: {
@@ -203,6 +212,7 @@ async function main() {
       headers: ownerHeaders,
       body: {
         productId: product.id,
+        supplierId: supplier.id,
         type: "in",
         quantity: 7,
         notes: "Redis cache invalidation check",
