@@ -16,6 +16,7 @@
     "test": "npm run test:unit && npm run test:integration",
     "test:unit": "jest --config jest.config.cjs --runInBand",
     "test:unit:watch": "jest --config jest.config.cjs --watch",
+    "test:cache": "npm run build && node dist/tests/cache/verify-redis-cache.js",
     "test:integration": "npm run build && node dist/tests/integration.test.js",
     "test:flows": "npm run build && node dist/tests/five-flows.test.js"
   },

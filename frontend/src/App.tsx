@@ -16,6 +16,8 @@ const OnboardingPage = lazy(() => import("./pages/Onboarding"));
 const DashboardPage = lazy(() => import("./pages/Dashboard"));
 const CategoriesPage = lazy(() => import("./pages/Categories"));
 const ProductsPage = lazy(() => import("./pages/Products"));
+const SuppliersPage = lazy(() => import("./pages/Suppliers"));
+const PromotionsPage = lazy(() => import("./pages/Promotions"));
 const StockPage = lazy(() => import("./pages/Stock"));
 const OrdersPage = lazy(() => import("./pages/Orders"));
 const OrderDetailPage = lazy(() => import("./pages/OrderDetail"));
@@ -69,6 +71,8 @@ function App() {
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/categories" element={<CategoriesPage />} />
                 <Route path="/products" element={<ProductsPage />} />
+                <Route path="/suppliers" element={<SuppliersPage />} />
+                <Route path="/promotions" element={<PromotionsPage />} />
                 <Route path="/stocks" element={<StockPage />} />
                 <Route path="/orders" element={<OrdersPage />} />
                 <Route path="/orders/new" element={<OrderCreatePosPage />} />

@@ -74,6 +74,7 @@ export default function ProductsPage() {
                 { header: "Barcode", value: (p) => p.barcode ?? "" },
                 { header: "Danh mục", value: (p) => logic.categoryNameById.get(p.categoryId ?? "") ?? "" },
                 { header: "Thương hiệu", value: (p) => p.brand ?? "" },
+                { header: "Nhà cung cấp", value: (p) => logic.supplierNameById.get(p.supplierRef ?? "") ?? "" },
                 { header: "Giá bán", value: (p) => p.salePrice, format: "currency" },
                 { header: "Giá khuyến mãi", value: (p) => p.promoPrice ?? "", format: "currency" },
                 { header: "Giá vốn", value: (p) => p.costPrice, format: "currency" },
@@ -139,6 +140,7 @@ export default function ProductsPage() {
               logic.setPage(1);
             }}
             categoryNameById={logic.categoryNameById}
+            supplierNameById={logic.supplierNameById}
             isLoading={logic.productsQuery.isLoading}
             errorMessage={
               logic.productsQuery.isError
@@ -169,6 +171,7 @@ export default function ProductsPage() {
           open={logic.isProductDialogOpen}
           onOpenChange={logic.closeProductDialog}
           categories={logic.categories}
+          suppliers={logic.suppliers}
           product={logic.editingProduct}
           isPending={logic.isSavingProduct}
           onSubmit={logic.saveProduct}

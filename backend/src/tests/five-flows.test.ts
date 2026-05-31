@@ -26,6 +26,7 @@ import { closeDb, db } from "../db";
 import {
   apiKeys,
   auditLogs,
+  customers,
   expenses,
   incomes,
   member,
@@ -607,6 +608,22 @@ async function flow3_InternalOrder() {
       columns: { id: true },
     });
     assert.equal(incomeRows.length, 1);
+  });
+
+  await check("Khach hang duoc cong diem loyalty va len hang tu dong", async () => {
+    const customer = await db.query.customers.findFirst({
+      where: and(
+        eq(customers.id, customerAId),
+        eq(customers.organizationId, owner.organizationId),
+      ),
+      columns: {
+        loyaltyPoints: true,
+        loyaltyTier: true,
+      },
+    });
+
+    assert.equal(customer?.loyaltyPoints, 125);
+    assert.equal(customer?.loyaltyTier, "Silver");
   });
 
   // --- 3.6 Member không sửa đơn của owner ---

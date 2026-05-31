@@ -222,6 +222,76 @@ export const categories = pgTable(
   ]
 );
 
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    code: text("code"),
+    name: text("name").notNull(),
+    contactPerson: text("contact_person"),
+    phone: text("phone"),
+    email: text("email"),
+    address: text("address"),
+    notes: text("notes"),
+    createdBy: text("created_by").references(() => user.id),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("suppliers_organization_id_idx").on(table.organizationId),
+    index("suppliers_code_idx").on(table.code),
+    index("suppliers_name_idx").on(table.name),
+    index("suppliers_phone_idx").on(table.phone),
+    index("suppliers_email_idx").on(table.email),
+    uniqueIndex("suppliers_org_code_uidx").on(table.organizationId, table.code),
+  ]
+);
+
+export const promotions = pgTable(
+  "promotions",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    discountType: text("discount_type").notNull().default("percentage"),
+    discountValue: doublePrecision("discount_value").notNull().default(0),
+    minOrderSubtotal: doublePrecision("min_order_subtotal").notNull().default(0),
+    maxDiscountAmount: doublePrecision("max_discount_amount"),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    usageLimit: integer("usage_limit"),
+    usedCount: integer("used_count").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    createdBy: text("created_by").references(() => user.id),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("promotions_organization_id_idx").on(table.organizationId),
+    index("promotions_code_idx").on(table.code),
+    index("promotions_name_idx").on(table.name),
+    index("promotions_active_idx").on(table.isActive),
+    uniqueIndex("promotions_org_code_uidx").on(table.organizationId, table.code),
+  ]
+);
+
 export const products = pgTable(
   "products",
   {
@@ -371,6 +441,8 @@ export const orders = pgTable(
     salesChannel: text("sales_channel"),
     subtotal: doublePrecision("subtotal").notNull().default(0),
     discountAmount: doublePrecision("discount_amount").notNull().default(0),
+    promotionCode: text("promotion_code"),
+    promotionName: text("promotion_name"),
     itemDiscountTotal: doublePrecision("item_discount_total")
       .notNull()
       .default(0),

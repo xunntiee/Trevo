@@ -785,9 +785,13 @@ export default function CustomersPage() {
                 <Input
                   id="customer-loyalty-tier"
                   value={loyaltyTier}
-                  onChange={(event) => setLoyaltyTier(event.target.value)}
-                  placeholder="Bạc, Vàng..."
+                  readOnly
+                  placeholder="Tu dong cap nhat"
+                  className="bg-muted/40"
                 />
+                <p className="text-xs text-muted-foreground">
+                  Tu dong cap nhat tu tong gia tri cac don hang da thanh toan.
+                </p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="customer-loyalty-points">Điểm tích lũy</Label>
@@ -796,9 +800,13 @@ export default function CustomersPage() {
                   type="number"
                   min={0}
                   value={loyaltyPoints}
-                  onChange={(event) => setLoyaltyPoints(event.target.value)}
+                  readOnly
                   placeholder="0"
+                  className="bg-muted/40"
                 />
+                <p className="text-xs text-muted-foreground">
+                  1 diem cho moi 10.000 VND doanh thu hop le cua khach hang.
+                </p>
               </div>
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="customer-notes">Ghi chú nội bộ</Label>

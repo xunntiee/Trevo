@@ -1,5 +1,6 @@
 import * as React from "react";
 import {
+  BadgePercent,
   Boxes,
   BookText,
   Building2,
@@ -10,6 +11,7 @@ import {
   ReceiptText,
   Settings2,
   ShieldCheck,
+  Store,
   UserRoundCog,
   Wallet,
 } from "lucide-react";
@@ -21,8 +23,8 @@ import {
   SidebarHeader,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { authClient } from "@/lib/auth-client";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
+import { authClient } from "@/lib/auth-client";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: orgs } = authClient.useListOrganizations();
@@ -36,6 +38,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const canViewCustomers = can("customer", "view");
   const canViewOrders = can("order", "view");
   const canViewCatalog = can("product", "view") && can("category", "view");
+  const canViewSuppliers = can("product", "view");
+  const canViewPromotions = can("product", "view");
   const canViewStock = can("stock", "view") && can("product", "view");
   const canViewCashflow = can("cashflow", "view");
   const canViewSystemOrganization =
@@ -45,7 +49,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     can("member", "update") ||
     can("department", "view") ||
     can("jobRole", "view");
-  const canViewApiKeys = can("apiKey", "view") || can("apiKey", "create") || can("apiKey", "update");
+  const canViewApiKeys =
+    can("apiKey", "view") || can("apiKey", "create") || can("apiKey", "update");
 
   const hubs: NavHub[] = [
     ...(canViewDashboard
@@ -61,8 +66,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: "Kinh doanh",
       icon: ReceiptText,
       children: [
-        ...(canViewCustomers ? [{ title: "Khách hàng", url: "/customers", icon: ContactRound }] : []),
-        ...(canViewOrders ? [{ title: "Đơn hàng", url: "/orders", icon: ReceiptText }] : []),
+        ...(canViewCustomers
+          ? [{ title: "Khách hàng", url: "/customers", icon: ContactRound }]
+          : []),
+        ...(canViewOrders
+          ? [{ title: "Đơn hàng", url: "/orders", icon: ReceiptText }]
+          : []),
       ],
     },
     {
@@ -70,6 +79,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       icon: Boxes,
       children: [
         ...(canViewCatalog ? [{ title: "Sản phẩm", url: "/products", icon: Boxes }] : []),
+        ...(canViewSuppliers ? [{ title: "Nhà cung cấp", url: "/suppliers", icon: Store }] : []),
+        ...(canViewPromotions
+          ? [{ title: "Khuyến mãi", url: "/promotions", icon: BadgePercent }]
+          : []),
         ...(canViewStock ? [{ title: "Kho", url: "/stocks", icon: PackageSearch }] : []),
       ],
     },
@@ -88,7 +101,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           : []),
         { title: "Cài đặt", url: "/settings/configuration", icon: Settings2 },
         { title: "Tài khoản", url: "/settings/account", icon: UserRoundCog },
-        ...(canViewApiKeys ? [{ title: "API keys", url: "/system/api-keys", icon: ShieldCheck }] : []),
+        ...(canViewApiKeys
+          ? [{ title: "API keys", url: "/system/api-keys", icon: ShieldCheck }]
+          : []),
       ],
     },
   ].filter((hub) => hub.url || (hub.children?.length ?? 0) > 0);

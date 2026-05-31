@@ -5,6 +5,7 @@ He thong quan ly ban hang da to chuc cho cua hang va doanh nghiep nho, bao gom:
 - xac thuc va phan quyen
 - san pham, danh muc, ton kho
 - khach hang, don hang, POS
+- loyalty points + tier tu dong theo don paid
 - public ordering
 - external API key integration
 - dashboard, bao cao, invoice in
@@ -157,6 +158,7 @@ npm run docker:down
 npm run loadtest:smoke
 npm run loadtest:public
 npm run loadtest:report
+npm run cachetest:redis
 npm run test
 npm run test:flows
 ```
@@ -242,6 +244,19 @@ Frontend:
 ```bash
 npm run test:unit --prefix frontend
 ```
+
+Redis cache verification:
+
+```bash
+$env:REDIS_URL="redis://127.0.0.1:6379"
+npm run cachetest:redis
+```
+
+Loyalty behavior:
+
+- 1 point for each `10,000 VND` of valid paid revenue
+- tier is recalculated from paid, non-cancelled orders
+- thresholds: `Member` >= 0, `Silver` >= 100, `Gold` >= 300, `Platinum` >= 700
 
 ## Load Testing
 
@@ -357,6 +372,7 @@ to keep uploaded files.
 - `docs/codebase.md`
 - `docs/current-state.md`
 - `docs/logic-review.md`
+- [docs/phase-d-business-roadmap.md](/d:/Trevo/docs/phase-d-business-roadmap.md)
 - `docs/roadmap.md`
 
 ## License

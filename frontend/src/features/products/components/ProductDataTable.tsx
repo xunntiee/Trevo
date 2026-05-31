@@ -45,6 +45,7 @@ type ProductDataTableProps = {
   onPageChange: (page: number) => void;
   onLimitChange: (limit: number) => void;
   categoryNameById: Map<string, string>;
+  supplierNameById: Map<string, string>;
   isLoading?: boolean;
   errorMessage?: string | null;
   onCreateProduct: () => void;
@@ -68,6 +69,7 @@ export function ProductDataTable({
   onPageChange,
   onLimitChange,
   categoryNameById,
+  supplierNameById,
   isLoading = false,
   errorMessage,
   onCreateProduct,
@@ -159,6 +161,11 @@ export function ProductDataTable({
                               {product.brand ? `${product.brand} • ` : ""}
                               {product.unit ?? "Chưa đặt đơn vị"}
                             </p>
+                            {product.supplierRef ? (
+                              <p className="text-xs text-muted-foreground">
+                                NCC: {supplierNameById.get(product.supplierRef) ?? product.supplierRef}
+                              </p>
+                            ) : null}
                             <p className="text-xs text-muted-foreground">
                               Tối thiểu {product.minOrderQty} / bước {product.orderQtyStep}
                             </p>

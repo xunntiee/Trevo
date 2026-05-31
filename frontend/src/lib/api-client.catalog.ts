@@ -3,7 +3,9 @@ import type {
   ApiEnvelope,
   Category,
   PaginatedResponse,
+  Promotion,
   Product,
+  Supplier,
   StockQuantitiesResponse,
   StockTransaction,
   StockTransactionsResponse,
@@ -13,6 +15,145 @@ import { api, withContext } from "@/lib/api-client.core";
 export async function listCategories(context: ApiContext) {
   const response = await api.get<ApiEnvelope<Category[]>>(
     "/categories",
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function listSuppliers(
+  context: ApiContext,
+  params?: { search?: string }
+) {
+  const response = await api.get<ApiEnvelope<Supplier[]>>(
+    "/suppliers",
+    {
+      ...withContext(context),
+      params: {
+        search: params?.search || undefined,
+      },
+    },
+  );
+  return response.data.data;
+}
+
+export async function createSupplier(
+  context: ApiContext,
+  payload: {
+    code?: string | null;
+    name: string;
+    contactPerson?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    address?: string | null;
+    notes?: string | null;
+  },
+) {
+  const response = await api.post<ApiEnvelope<Supplier>>(
+    "/suppliers",
+    payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function listPromotions(
+  context: ApiContext,
+  params?: { search?: string; active?: "all" | "active" | "inactive" }
+) {
+  const response = await api.get<ApiEnvelope<Promotion[]>>(
+    "/promotions",
+    {
+      ...withContext(context),
+      params: {
+        search: params?.search || undefined,
+        active: params?.active && params.active !== "all" ? params.active : undefined,
+      },
+    },
+  );
+  return response.data.data;
+}
+
+export async function createPromotion(
+  context: ApiContext,
+  payload: {
+    code: string;
+    name: string;
+    description?: string | null;
+    discountType: "percentage" | "fixed";
+    discountValue: number;
+    minOrderSubtotal?: number;
+    maxDiscountAmount?: number | null;
+    startsAt?: string | null;
+    endsAt?: string | null;
+    usageLimit?: number | null;
+    isActive?: boolean;
+  },
+) {
+  const response = await api.post<ApiEnvelope<Promotion>>(
+    "/promotions",
+    payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function updatePromotion(
+  context: ApiContext,
+  promotionId: string,
+  payload: {
+    code?: string;
+    name?: string;
+    description?: string | null;
+    discountType?: "percentage" | "fixed";
+    discountValue?: number;
+    minOrderSubtotal?: number;
+    maxDiscountAmount?: number | null;
+    startsAt?: string | null;
+    endsAt?: string | null;
+    usageLimit?: number | null;
+    isActive?: boolean;
+  },
+) {
+  const response = await api.patch<ApiEnvelope<Promotion>>(
+    `/promotions/${promotionId}`,
+    payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function deletePromotion(context: ApiContext, promotionId: string) {
+  const response = await api.delete<ApiEnvelope<{ deleted: boolean }>>(
+    `/promotions/${promotionId}`,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function updateSupplier(
+  context: ApiContext,
+  supplierId: string,
+  payload: {
+    code?: string | null;
+    name?: string;
+    contactPerson?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    address?: string | null;
+    notes?: string | null;
+  },
+) {
+  const response = await api.patch<ApiEnvelope<Supplier>>(
+    `/suppliers/${supplierId}`,
+    payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function deleteSupplier(context: ApiContext, supplierId: string) {
+  const response = await api.delete<ApiEnvelope<{ deleted: boolean }>>(
+    `/suppliers/${supplierId}`,
     withContext(context),
   );
   return response.data.data;

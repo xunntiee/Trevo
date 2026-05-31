@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
-import type { Category, Product } from "@/lib/api-client";
+import type { Category, Product, Supplier } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -36,6 +36,7 @@ type ProductFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   categories: Category[];
+  suppliers: Supplier[];
   product: Product | null;
   isPending?: boolean;
   onSubmit: (values: ProductFormValues) => Promise<void>;
@@ -45,6 +46,7 @@ export function ProductFormDialog({
   open,
   onOpenChange,
   categories,
+  suppliers,
   product,
   isPending = false,
   onSubmit,
@@ -53,6 +55,7 @@ export function ProductFormDialog({
   const [sku, setSku] = useState("");
   const [barcode, setBarcode] = useState("");
   const [brand, setBrand] = useState("");
+  const [supplierRef, setSupplierRef] = useState("none");
   const [unit, setUnit] = useState("piece");
   const [categoryId, setCategoryId] = useState("none");
   const [imageUrl, setImageUrl] = useState("");
@@ -82,6 +85,7 @@ export function ProductFormDialog({
     setSku(product?.sku ?? "");
     setBarcode(product?.barcode ?? "");
     setBrand(product?.brand ?? "");
+    setSupplierRef(product?.supplierRef ?? "none");
     setUnit(product?.unit ?? "piece");
     setCategoryId(product?.categoryId ?? "none");
     setImageUrl(product?.imageUrl ?? "");
@@ -111,6 +115,7 @@ export function ProductFormDialog({
       sku,
       barcode,
       brand,
+      supplierRef: supplierRef === "none" ? null : supplierRef,
       unit,
       categoryId: categoryId === "none" ? null : categoryId,
       imageUrl,
@@ -220,6 +225,23 @@ export function ProductFormDialog({
                 <p className="text-xs text-destructive">{fieldErrors.unit}</p>
               ) : null}
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="product-supplier">Nhà cung cấp</Label>
+            <Select value={supplierRef} onValueChange={setSupplierRef}>
+              <SelectTrigger id="product-supplier">
+                <SelectValue placeholder="Chọn nhà cung cấp" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Không gán nhà cung cấp</SelectItem>
+                {suppliers.map((supplier) => (
+                  <SelectItem key={supplier.id} value={supplier.id}>
+                    {supplier.code ? `${supplier.code} • ${supplier.name}` : supplier.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-2">
@@ -419,7 +441,7 @@ export function ProductFormDialog({
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
-            <div className="flex items-center gap-3 rounded-xl border border-border/70 p-3">
+            <div className="flex items-center gap-3 p-3 border rounded-xl border-border/70">
               <Checkbox
                 id="product-is-public"
                 checked={isPublic}
@@ -433,7 +455,7 @@ export function ProductFormDialog({
               </div>
             </div>
 
-            <div className="flex items-center gap-3 rounded-xl border border-border/70 p-3">
+            <div className="flex items-center gap-3 p-3 border rounded-xl border-border/70">
               <Checkbox
                 id="product-is-featured"
                 checked={isFeatured}

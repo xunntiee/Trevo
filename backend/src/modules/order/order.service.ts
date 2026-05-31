@@ -9,6 +9,7 @@ import {
   organization,
   orderItems,
   orders,
+  promotions,
   products,
   user,
 } from "../../db/schema";
@@ -20,6 +21,8 @@ import {
   resolveEffectiveSellingPrice,
   resolvePriceSource,
 } from "../product/product-pricing";
+import { syncCustomerLoyaltyTx } from "../customer/customer-loyalty";
+import { resolvePromotionForOrder } from "../promotion/promotion.service";
 import {
   createStockTransactionsTx,
   getReferenceStockMovementState,
@@ -45,6 +48,7 @@ type CreateOrderInput = {
   paymentMethod?: string;
   paymentStatus?: PaymentStatus;
   shippingStatus?: ShippingStatus;
+  promotionCode?: string;
   discountAmount?: number;
   shippingFee?: number;
   notes?: string;
@@ -412,6 +416,7 @@ export async function createOrderService(input: CreateOrderInput) {
     paymentMethod,
     paymentStatus,
     shippingStatus,
+    promotionCode,
     discountAmount = 0,
     shippingFee = 0,
     notes,
@@ -479,6 +484,13 @@ export async function createOrderService(input: CreateOrderInput) {
     throw new HttpError(400, "shippingStatus must be pending when creating a new order");
   }
 
+  if (promotionCode && discountAmount > 0) {
+    throw new HttpError(
+      400,
+      "Không thể áp dụng đồng thời mã khuyến mãi và giảm giá thủ công"
+    );
+  }
+
   const assignedTo = await resolveAssignedMemberId(
     organizationId,
     assignedMemberId,
@@ -521,7 +533,22 @@ export async function createOrderService(input: CreateOrderInput) {
   });
 
   const subtotal = computedItems.reduce((sum, item) => sum + item.subtotal, 0);
-  const total = subtotal - discountAmount + shippingFee;
+  let resolvedDiscountAmount = discountAmount;
+  let appliedPromotionCode: string | null = null;
+  let appliedPromotionName: string | null = null;
+
+  if (promotionCode) {
+    const resolvedPromotion = await resolvePromotionForOrder(
+      organizationId,
+      promotionCode,
+      subtotal
+    );
+    resolvedDiscountAmount = resolvedPromotion.discountAmount;
+    appliedPromotionCode = resolvedPromotion.promotion.code;
+    appliedPromotionName = resolvedPromotion.promotion.name;
+  }
+
+  const total = subtotal - resolvedDiscountAmount + shippingFee;
   if (total < 0) {
     throw new HttpError(400, "Order total cannot be negative");
   }
@@ -550,7 +577,9 @@ export async function createOrderService(input: CreateOrderInput) {
       paymentStatus: paymentStatus ?? "pending",
       shippingStatus: shippingStatus ?? "pending",
       subtotal,
-      discountAmount,
+      discountAmount: resolvedDiscountAmount,
+      promotionCode: appliedPromotionCode,
+      promotionName: appliedPromotionName,
       itemDiscountTotal: computedItems.reduce((sum, item) => sum + item.discountAmount, 0),
       taxTotal: 0,
       shippingFee,
@@ -562,6 +591,22 @@ export async function createOrderService(input: CreateOrderInput) {
       createdAt: now,
       updatedAt: now,
     });
+
+    if (appliedPromotionCode) {
+      await tx
+        .update(promotions)
+        .set({
+          usedCount: sql`${promotions.usedCount} + 1`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(promotions.organizationId, organizationId),
+            eq(promotions.code, appliedPromotionCode),
+            isNull(promotions.deletedAt)
+          )
+        );
+    }
 
     await tx.insert(orderItems).values(
       computedItems.map((item) => ({
@@ -609,6 +654,14 @@ export async function createOrderService(input: CreateOrderInput) {
 
     if ((paymentStatus ?? "pending") === "paid") {
       await createIncomeIfMissingTx(tx, orderId, organizationId, access.userId);
+
+      if (customerId) {
+        await syncCustomerLoyaltyTx(tx, {
+          organizationId,
+          customerId,
+          now,
+        });
+      }
     }
   });
 
@@ -869,6 +922,17 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
 
     if (paymentStatus === "paid" && existing.paymentStatus !== "paid") {
       await createIncomeIfMissingTx(tx, existing.id, organizationId, access.userId);
+    }
+
+    if (
+      existing.customerId &&
+      (existing.paymentStatus !== nextPaymentStatus || existing.status !== nextStatus)
+    ) {
+      await syncCustomerLoyaltyTx(tx, {
+        organizationId,
+        customerId: existing.customerId,
+        now,
+      });
     }
 
     if (

@@ -74,6 +74,45 @@ export type Product = {
   deletedAt: string | null;
 };
 
+export type Supplier = {
+  id: string;
+  organizationId: string;
+  code: string | null;
+  name: string;
+  contactPerson: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  notes: string | null;
+  createdBy: string | null;
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  activeProductCount: number;
+};
+
+export type Promotion = {
+  id: string;
+  organizationId: string;
+  code: string;
+  name: string;
+  description: string | null;
+  discountType: "percentage" | "fixed";
+  discountValue: number;
+  minOrderSubtotal: number;
+  maxDiscountAmount: number | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  usageLimit: number | null;
+  usedCount: number;
+  isActive: boolean;
+  isCurrentlyActive: boolean;
+  createdBy: string | null;
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type StockTransaction = {
   id: string;
   organizationId: string;
@@ -372,6 +411,8 @@ export type OrderRecord = {
   salesChannel: string | null;
   subtotal: number;
   discountAmount: number;
+  promotionCode: string | null;
+  promotionName: string | null;
   itemDiscountTotal: number;
   taxTotal: number;
   shippingFee: number;

@@ -294,6 +294,7 @@ export async function createOrder(
     paymentMethod?: string;
     paymentStatus?: "pending" | "paid" | "failed" | "refunded";
     shippingStatus?: "pending" | "shipping" | "completed" | "cancelled" | "returned";
+    promotionCode?: string;
     discountAmount?: number;
     shippingFee?: number;
     notes?: string;

@@ -12,9 +12,11 @@ import {
   createOrder,
   getApiErrorMessage,
   listCustomers,
+  listPromotions,
   listProductsWithFilters,
   listWorkspaceMembers,
   type Product,
+  type Promotion,
 } from "@/lib/api-client";
 import { posOrderFormSchema } from "@/lib/form-schemas";
 import { formatCurrency } from "@/lib/order-ui";
@@ -46,6 +48,63 @@ type PosLine = {
   unitPrice: number;
   quantity: number;
 };
+
+type PromotionPreview =
+  | { applicable: true; discountAmount: number; message: string | null }
+  | { applicable: false; discountAmount: 0; message: string };
+
+function resolvePromotionPreview(
+  promotion: Promotion,
+  subtotal: number,
+  at: Date = new Date()
+): PromotionPreview {
+  if (!promotion.isActive) {
+    return { applicable: false, discountAmount: 0, message: "Mã đang tạm ngưng." };
+  }
+
+  if (promotion.startsAt && new Date(promotion.startsAt) > at) {
+    return { applicable: false, discountAmount: 0, message: "Mã chưa đến thời gian áp dụng." };
+  }
+
+  if (promotion.endsAt && new Date(promotion.endsAt) < at) {
+    return { applicable: false, discountAmount: 0, message: "Mã đã hết hạn." };
+  }
+
+  if (promotion.usageLimit != null && promotion.usedCount >= promotion.usageLimit) {
+    return { applicable: false, discountAmount: 0, message: "Mã đã hết lượt sử dụng." };
+  }
+
+  if (subtotal < promotion.minOrderSubtotal) {
+    return {
+      applicable: false,
+      discountAmount: 0,
+      message: `Đơn cần tối thiểu ${formatCurrency(promotion.minOrderSubtotal)} để áp dụng.`,
+    };
+  }
+
+  const rawDiscount =
+    promotion.discountType === "percentage"
+      ? subtotal * (promotion.discountValue / 100)
+      : promotion.discountValue;
+  const cappedDiscount =
+    promotion.maxDiscountAmount != null
+      ? Math.min(rawDiscount, promotion.maxDiscountAmount)
+      : rawDiscount;
+  const discountAmount = Math.max(0, Math.min(Math.round(cappedDiscount), Math.round(subtotal)));
+
+  if (!Number.isFinite(discountAmount) || discountAmount <= 0) {
+    return { applicable: false, discountAmount: 0, message: "Mã không hợp lệ." };
+  }
+
+  return {
+    applicable: true,
+    discountAmount,
+    message:
+      promotion.discountType === "percentage"
+        ? `Giảm ${promotion.discountValue}%`
+        : `Giảm ${formatCurrency(promotion.discountValue)}`,
+  };
+}
 
 function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
   const nextErrors: Record<string, string> = {};
@@ -86,6 +145,7 @@ export default function OrderCreatePosPage() {
   const [assignedMemberId, setAssignedMemberId] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [paymentStatus, setPaymentStatus] = useState<"pending" | "paid">("pending");
+  const [promotionCode, setPromotionCode] = useState("none");
   const [discountAmount, setDiscountAmount] = useState(0);
   const [shippingFee, setShippingFee] = useState(0);
   const [notes, setNotes] = useState("");
@@ -128,6 +188,17 @@ export default function OrderCreatePosPage() {
       return listWorkspaceMembers(context);
     },
     enabled: Boolean(context && canViewMembers),
+  });
+
+  const promotionsQuery = useQuery({
+    queryKey: ["pos-promotions", context?.organizationId],
+    queryFn: async () => {
+      if (!context) {
+        throw new Error("Thiếu ngữ cảnh không gian làm việc");
+      }
+      return listPromotions(context, { active: "active" });
+    },
+    enabled: Boolean(context && canViewProducts),
   });
 
   useEffect(() => {
@@ -194,7 +265,8 @@ export default function OrderCreatePosPage() {
         assignedMemberId: assignedMemberId || undefined,
         paymentMethod,
         paymentStatus,
-        discountAmount,
+        promotionCode: promotionCode !== "none" ? promotionCode : undefined,
+        discountAmount: promotionCode === "none" ? discountAmount : 0,
         shippingFee,
         notes: notes.trim() || undefined,
         recipientName: recipientName.trim() || undefined,
@@ -221,7 +293,24 @@ export default function OrderCreatePosPage() {
     () => lines.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
     [lines]
   );
-  const total = Math.max(0, subtotal - discountAmount + shippingFee);
+  const selectedPromotion = useMemo(
+    () =>
+      promotionCode === "none"
+        ? null
+        : (promotionsQuery.data ?? []).find((promotion) => promotion.code === promotionCode) ?? null,
+    [promotionCode, promotionsQuery.data]
+  );
+  const promotionPreview = useMemo(
+    () => (selectedPromotion ? resolvePromotionPreview(selectedPromotion, subtotal) : null),
+    [selectedPromotion, subtotal]
+  );
+  const effectiveManualDiscount = promotionCode === "none" ? discountAmount : 0;
+  const effectivePromotionDiscount =
+    promotionPreview && promotionPreview.applicable ? promotionPreview.discountAmount : 0;
+  const total = Math.max(
+    0,
+    subtotal - effectiveManualDiscount - effectivePromotionDiscount + shippingFee
+  );
 
   const addProduct = (product: Product) => {
     setLines((prev) => {
@@ -260,12 +349,22 @@ export default function OrderCreatePosPage() {
   };
 
   const submitOrder = () => {
+    if (selectedPromotion && (!promotionPreview || !promotionPreview.applicable)) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        promotionCode:
+          promotionPreview?.message ?? "Mã khuyến mãi hiện không thể áp dụng cho đơn này.",
+      }));
+      return;
+    }
+
     const parsed = posOrderFormSchema.safeParse({
       customerId,
       assignedMemberId,
       paymentMethod,
       paymentStatus,
-      discountAmount,
+      promotionCode: promotionCode !== "none" ? promotionCode : "",
+      discountAmount: effectiveManualDiscount,
       shippingFee,
       notes,
       recipientName,
@@ -293,7 +392,8 @@ export default function OrderCreatePosPage() {
     accessPending ||
     productsQuery.isLoading ||
     customersQuery.isLoading ||
-    membersQuery.isLoading
+    membersQuery.isLoading ||
+    promotionsQuery.isLoading
   ) {
     return <PosSkeleton />;
   }
@@ -601,17 +701,74 @@ export default function OrderCreatePosPage() {
               </div>
 
               <div className="space-y-2">
+                <Label>Khuyến mãi theo mã</Label>
+                <Select
+                  value={promotionCode}
+                  onValueChange={(value) => {
+                    setPromotionCode(value);
+                    setFieldErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.promotionCode;
+                      delete next.discountAmount;
+                      return next;
+                    });
+                    if (value !== "none") {
+                      setDiscountAmount(0);
+                    }
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Chọn mã khuyến mãi" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Không áp dụng mã</SelectItem>
+                    {(promotionsQuery.data ?? []).map((promotion) => (
+                      <SelectItem key={promotion.id} value={promotion.code}>
+                        {promotion.code} - {promotion.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {selectedPromotion ? (
+                  <p className="text-xs text-muted-foreground">
+                    {promotionPreview?.message ?? selectedPromotion.name}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Chọn một mã để Trevo tự tính giảm giá theo đơn.
+                  </p>
+                )}
+                {fieldErrors.promotionCode ? (
+                  <p className="text-xs text-destructive">{fieldErrors.promotionCode}</p>
+                ) : null}
+                {promotionsQuery.isError ? (
+                  <p className="text-xs text-destructive">
+                    {getApiErrorMessage(promotionsQuery.error)}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-2">
                 <Label htmlFor="discount">Giảm giá</Label>
                 <Input
                   id="discount"
                   type="number"
                   min={0}
-                  value={discountAmount}
+                  value={effectiveManualDiscount}
+                  disabled={promotionCode !== "none"}
                   onChange={(event) => {
                     const value = Number.parseInt(event.target.value, 10);
                     setDiscountAmount(Number.isFinite(value) ? Math.max(0, value) : 0);
                   }}
                 />
+                {promotionCode !== "none" ? (
+                  <p className="text-xs text-muted-foreground">
+                    Giảm giá thủ công bị khóa khi đang áp dụng mã khuyến mãi.
+                  </p>
+                ) : null}
+                {fieldErrors.discountAmount ? (
+                  <p className="text-xs text-destructive">{fieldErrors.discountAmount}</p>
+                ) : null}
               </div>
 
               <div className="space-y-2">
@@ -646,7 +803,11 @@ export default function OrderCreatePosPage() {
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               <SummaryRow label="Tạm tính" value={formatCurrency(subtotal)} />
-              <SummaryRow label="Giảm giá" value={`- ${formatCurrency(discountAmount)}`} />
+              <SummaryRow label="Giảm giá thủ công" value={`- ${formatCurrency(effectiveManualDiscount)}`} />
+              <SummaryRow
+                label={selectedPromotion ? `Mã ${selectedPromotion.code}` : "Khuyến mãi"}
+                value={`- ${formatCurrency(effectivePromotionDiscount)}`}
+              />
               <SummaryRow label="Phí giao hàng" value={formatCurrency(shippingFee)} />
               <div className="my-2 border-t" />
               <SummaryRow label="Tổng cộng" value={formatCurrency(total)} strong />

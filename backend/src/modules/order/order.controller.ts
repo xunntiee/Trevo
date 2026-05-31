@@ -47,6 +47,7 @@ export const createOrderController: RequestHandler = async (req, res) => {
     paymentMethod: body.paymentMethod,
     paymentStatus: body.paymentStatus,
     shippingStatus: body.shippingStatus,
+    promotionCode: body.promotionCode,
     discountAmount: body.discountAmount,
     shippingFee: body.shippingFee,
     notes: body.notes ?? undefined,

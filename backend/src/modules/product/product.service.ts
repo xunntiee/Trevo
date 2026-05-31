@@ -5,6 +5,7 @@ import { categories, products } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
+import { ensureSupplierBelongsOrg } from "../supplier/supplier.service";
 
 type ListProductsInput = {
   organizationId: string;
@@ -275,6 +276,9 @@ export async function createProductService(input: CreateProductInput) {
   if (categoryId) {
     await ensureCategoryBelongsOrg(categoryId, organizationId);
   }
+  if (supplierRef) {
+    await ensureSupplierBelongsOrg(organizationId, supplierRef);
+  }
   await ensureUniqueSku(organizationId, sku);
   const pricing = normalizePricingState({
     salePrice,
@@ -347,6 +351,9 @@ export async function updateProductService(input: UpdateProductInput) {
 
   if (categoryId) {
     await ensureCategoryBelongsOrg(categoryId, organizationId);
+  }
+  if (input.supplierRef) {
+    await ensureSupplierBelongsOrg(organizationId, input.supplierRef);
   }
   await ensureUniqueSku(
     organizationId,

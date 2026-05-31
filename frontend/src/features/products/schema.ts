@@ -5,6 +5,7 @@ export const productFormSchema = z.object({
   sku: z.string().trim().optional(),
   barcode: z.string().trim().optional(),
   brand: z.string().trim().optional(),
+  supplierRef: z.string().nullable().optional(),
   unit: z.string().trim().min(1, "Đơn vị là bắt buộc.").optional(),
   categoryId: z.string().nullable().optional(),
   imageUrl: z.string().trim().optional(),

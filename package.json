@@ -17,6 +17,7 @@
     "loadtest:smoke": "node backend/tests/load/run-public-catalog-load.mjs --mode smoke",
     "loadtest:public": "node backend/tests/load/run-public-catalog-load.mjs --mode public",
     "loadtest:report": "node backend/tests/load/render-load-report.mjs",
+    "cachetest:redis": "npm run test:cache --prefix backend",
     "test": "npm run test --prefix backend",
     "test:flows": "npm run test:flows --prefix backend",
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\""

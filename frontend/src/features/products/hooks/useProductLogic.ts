@@ -5,13 +5,18 @@ import { useApiContext } from "@/hooks/use-api-context";
 import {
   createCategory,
   createProduct,
+  createSupplier,
   deleteCategory,
   deleteProduct,
+  deleteSupplier,
   getApiErrorMessage,
   listCategories,
   listProductsPaginated,
+  listSuppliers,
   type Category,
   type Product,
+  type Supplier,
+  updateSupplier,
   updateCategory,
   updateProduct,
 } from "@/lib/api-client";
@@ -22,6 +27,7 @@ type ProductFormValues = {
   sku?: string;
   barcode?: string;
   brand?: string;
+  supplierRef?: string | null;
   unit?: string;
   categoryId?: string | null;
   imageUrl?: string;
@@ -46,6 +52,16 @@ type CategoryFormValues = {
   name: string;
   description?: string | null;
   parentCategoryId?: string | null;
+};
+
+type SupplierFormValues = {
+  code?: string | null;
+  name: string;
+  contactPerson?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  notes?: string | null;
 };
 
 type ProductListQueryData = {
@@ -131,6 +147,18 @@ export function useProductLogic() {
     enabled: Boolean(context),
   });
 
+  const suppliersQuery = useQuery({
+    queryKey: ["suppliers", context?.organizationId],
+    queryFn: async () => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      return listSuppliers(context);
+    },
+    enabled: Boolean(context),
+  });
+
   const productsQuery = useQuery({
     queryKey: [
       ...baseKey,
@@ -172,6 +200,14 @@ export function useProductLogic() {
     return map;
   }, [categoriesQuery.data]);
 
+  const supplierNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const supplier of suppliersQuery.data ?? []) {
+      map.set(supplier.id, supplier.name);
+    }
+    return map;
+  }, [suppliersQuery.data]);
+
   const categoryTree = useMemo(
     () => buildCategoryTree(categoriesQuery.data ?? []),
     [categoriesQuery.data]
@@ -187,6 +223,7 @@ export function useProductLogic() {
         ...payload,
         barcode: payload.barcode?.trim() || undefined,
         brand: payload.brand?.trim() || undefined,
+        supplierRef: payload.supplierRef || undefined,
         imageUrl: payload.imageUrl?.trim() || undefined,
         shortDescription: payload.shortDescription?.trim() || undefined,
         description: payload.description?.trim() || undefined,
@@ -220,6 +257,7 @@ export function useProductLogic() {
         sku: payload.sku?.trim() ? payload.sku.trim() : null,
         barcode: payload.barcode?.trim() ? payload.barcode.trim() : null,
         brand: payload.brand?.trim() ? payload.brand.trim() : null,
+        supplierRef: payload.supplierRef || null,
         unit: payload.unit?.trim() ? payload.unit.trim() : null,
         categoryId: payload.categoryId || null,
         imageUrl: payload.imageUrl?.trim() ? payload.imageUrl.trim() : null,
@@ -373,6 +411,83 @@ export function useProductLogic() {
     },
   });
 
+  const createSupplierMutation = useMutation({
+    mutationFn: async (payload: SupplierFormValues) => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      return createSupplier(context, {
+        code: payload.code?.trim() || null,
+        name: payload.name,
+        contactPerson: payload.contactPerson?.trim() || null,
+        phone: payload.phone?.trim() || null,
+        email: payload.email?.trim() || null,
+        address: payload.address?.trim() || null,
+        notes: payload.notes?.trim() || null,
+      });
+    },
+    onSuccess: async () => {
+      toast.success("Đã tạo nhà cung cấp");
+      await queryClient.invalidateQueries({
+        queryKey: ["suppliers", context?.organizationId],
+      });
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+    },
+  });
+
+  const updateSupplierMutation = useMutation({
+    mutationFn: async (
+      payload: SupplierFormValues & { supplierId: string }
+    ) => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      return updateSupplier(context, payload.supplierId, {
+        code: payload.code?.trim() || null,
+        name: payload.name,
+        contactPerson: payload.contactPerson?.trim() || null,
+        phone: payload.phone?.trim() || null,
+        email: payload.email?.trim() || null,
+        address: payload.address?.trim() || null,
+        notes: payload.notes?.trim() || null,
+      });
+    },
+    onSuccess: async () => {
+      toast.success("Đã cập nhật nhà cung cấp");
+      await queryClient.invalidateQueries({
+        queryKey: ["suppliers", context?.organizationId],
+      });
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+    },
+  });
+
+  const deleteSupplierMutation = useMutation({
+    mutationFn: async (supplier: Supplier) => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+
+      await deleteSupplier(context, supplier.id);
+      return supplier;
+    },
+    onSuccess: async (supplier) => {
+      toast.success(`Đã xoá ${supplier.name}`);
+      await queryClient.invalidateQueries({
+        queryKey: ["suppliers", context?.organizationId],
+      });
+      await queryClient.invalidateQueries({ queryKey: baseKey });
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+    },
+  });
+
   const updateCategoryMutation = useMutation({
     mutationFn: async (
       payload: CategoryFormValues & { categoryId: string }
@@ -474,6 +589,7 @@ export function useProductLogic() {
     setSelectedCategoryId,
     resetFilters,
     categories: categoriesQuery.data ?? [],
+    suppliers: suppliersQuery.data ?? [],
     products,
     pagination,
     page,
@@ -481,9 +597,11 @@ export function useProductLogic() {
     limit,
     setLimit,
     categoriesQuery,
+    suppliersQuery,
     productsQuery,
     categoryTree,
     categoryNameById,
+    supplierNameById,
     selectedCategoryName: selectedCategoryId
       ? categoryNameById.get(selectedCategoryId) ?? null
       : null,
@@ -524,7 +642,19 @@ export function useProductLogic() {
     isSavingCategory:
       createCategoryMutation.isPending || updateCategoryMutation.isPending,
     isDeletingCategory: deleteCategoryMutation.isPending,
+    createSupplier: async (values: SupplierFormValues) => {
+      await createSupplierMutation.mutateAsync(values);
+    },
+    updateSupplier: async (supplierId: string, values: SupplierFormValues) => {
+      await updateSupplierMutation.mutateAsync({ supplierId, ...values });
+    },
+    deleteSupplier: async (supplier: Supplier) => {
+      await deleteSupplierMutation.mutateAsync(supplier);
+    },
+    isSavingSupplier:
+      createSupplierMutation.isPending || updateSupplierMutation.isPending,
+    isDeletingSupplier: deleteSupplierMutation.isPending,
   };
 }
 
-export type { CategoryFormValues, ProductFormValues };
+export type { CategoryFormValues, ProductFormValues, SupplierFormValues };

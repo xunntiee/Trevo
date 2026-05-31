@@ -51,6 +51,7 @@ export const createOrderBodySchema = z.object({
   paymentMethod: z.string().trim().optional(),
   paymentStatus: paymentStatusSchema.optional(),
   shippingStatus: shippingStatusSchema.optional(),
+  promotionCode: z.string().trim().min(2).optional(),
   discountAmount: z.number().min(0).optional(),
   shippingFee: z.number().min(0).optional(),
   notes: optionalText,
@@ -59,6 +60,14 @@ export const createOrderBodySchema = z.object({
   recipientAddress: optionalText,
   expectedDeliveryAt: z.string().datetime().optional(),
   items: z.array(orderItemSchema).min(1).max(100),
+}).superRefine((value, ctx) => {
+  if (value.promotionCode && (value.discountAmount ?? 0) > 0) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["discountAmount"],
+      message: "Không thể áp dụng đồng thời mã khuyến mãi và giảm giá thủ công.",
+    });
+  }
 });
 
 export const updateOrderStatusBodySchema = z
@@ -71,4 +80,3 @@ export const updateOrderStatusBodySchema = z
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one field must be provided",
   });
-
