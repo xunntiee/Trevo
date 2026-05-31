@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { Product } from "@/lib/api-client";
 import { EmptyState } from "@/components/empty-state";
+import { SmartImage } from "@/components/smart-image";
 import { StatePanel } from "@/components/state-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -141,10 +142,11 @@ export function ProductDataTable({
                       <TableCell>
                         <div className="flex items-start gap-3">
                           {product.imageUrl ? (
-                            <img
+                            <SmartImage
                               src={product.imageUrl}
                               alt={product.name}
-                              className="size-10 rounded-lg border border-border/70 object-cover"
+                              containerClassName="size-10 rounded-lg border border-border/70"
+                              imgClassName="object-cover"
                             />
                           ) : (
                             <div className="rounded-lg border border-border/70 bg-muted/40 p-2">

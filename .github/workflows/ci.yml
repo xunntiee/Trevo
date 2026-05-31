@@ -65,3 +65,92 @@ jobs:
           PUBLIC_PAYMENT_SECRET: ci-test-payment-secret-not-for-production
           PORT: 4001
           APP_BASE_URL: http://localhost:4001
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare Docker env
+        run: |
+          cat > .env <<'EOF'
+          DB_PASSWORD=ci_docker_password
+          BETTER_AUTH_SECRET=ci-docker-better-auth-secret-2026-05-29
+          PUBLIC_PAYMENT_SECRET=ci-docker-public-payment-secret-2026-05-29
+          EOF
+
+      - name: Build and start stack
+        run: docker compose up -d
+
+      - name: Wait for backend readiness
+        run: |
+          $ready = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            try {
+              $resp = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:4000/health/ready
+              if ($resp.StatusCode -eq 200) {
+                $ready = $true
+                break
+              }
+            } catch {}
+            Start-Sleep -Seconds 5
+          }
+          if (-not $ready) {
+            docker compose ps
+            docker logs trevo-backend
+            exit 1
+          }
+        shell: pwsh
+
+      - name: Seed demo data inside backend container
+        run: docker compose exec -T backend node dist/scripts/seed-demo.js
+
+      - name: Wait for frontend
+        run: |
+          $ready = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            try {
+              $resp = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:7617
+              if ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 500) {
+                $ready = $true
+                break
+              }
+            } catch {}
+            Start-Sleep -Seconds 5
+          }
+          if (-not $ready) {
+            docker compose ps
+            docker logs trevo-frontend
+            exit 1
+          }
+        shell: pwsh
+
+      - name: Verify docs, metrics, and public catalog
+        run: |
+          Invoke-WebRequest -UseBasicParsing http://127.0.0.1:4000/health/live > $null
+          Invoke-WebRequest -UseBasicParsing http://127.0.0.1:4000/docs/openapi.json > $null
+          Invoke-WebRequest -UseBasicParsing http://127.0.0.1:4000/metrics > $null
+          Invoke-WebRequest -UseBasicParsing http://127.0.0.1:4000/api/public/trevo-demo/products > $null
+          Invoke-WebRequest -UseBasicParsing http://127.0.0.1:7617 > $null
+        shell: pwsh
+
+      - name: Run Docker smoke load test
+        run: node backend/tests/load/run-public-catalog-load.mjs --mode smoke
+
+      - name: Dump Docker logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker logs trevo-backend || true
+          docker logs trevo-frontend || true
+          docker logs trevo-db || true
+        shell: bash
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v

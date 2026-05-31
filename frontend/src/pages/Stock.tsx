@@ -1,4 +1,5 @@
-import { type FormEvent, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDownToLine,
@@ -73,10 +74,11 @@ export default function StockPage() {
   const [stockSearch, setStockSearch] = useState("");
   const [stockStatusFilter, setStockStatusFilter] = useState<"all" | "low" | "out">("all");
   const [stockPage, setStockPage] = useState(1);
-  const [stockLimit, setStockLimit] = useState(10);
+  const [stockLimit, setStockLimit] = useState(100);
   const [transactionProductFilter, setTransactionProductFilter] = useState("all");
   const [transactionPage, setTransactionPage] = useState(1);
   const [transactionLimit, setTransactionLimit] = useState(10);
+  const stockTableRef = useRef<HTMLDivElement | null>(null);
 
   const deferredStockSearch = useDeferredValue(stockSearch);
 
@@ -147,6 +149,7 @@ export default function StockPage() {
 
   useEffect(() => {
     setStockPage(1);
+    stockTableRef.current?.scrollTo({ top: 0, behavior: "auto" });
   }, [deferredStockSearch, stockStatusFilter]);
 
   useEffect(() => {
@@ -211,6 +214,20 @@ export default function StockPage() {
       items: filteredProducts.slice(offset, offset + stockLimit),
     };
   }, [filteredProducts, stockLimit, stockPage]);
+
+  const stockRowVirtualizer = useVirtualizer({
+    count: stockPagination.items.length,
+    getScrollElement: () => stockTableRef.current,
+    estimateSize: () => 53,
+    overscan: 10,
+  });
+  const stockVirtualRows = stockRowVirtualizer.getVirtualItems();
+  const stockTopPadding = stockVirtualRows.length > 0 ? stockVirtualRows[0]?.start ?? 0 : 0;
+  const stockBottomPadding =
+    stockVirtualRows.length > 0
+      ? stockRowVirtualizer.getTotalSize() -
+        (stockVirtualRows[stockVirtualRows.length - 1]?.end ?? 0)
+      : 0;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -420,9 +437,11 @@ export default function StockPage() {
                 />
               ) : (
                 <>
-                  <div className="overflow-hidden rounded-2xl border border-border/70">
-                    <Table>
-                      <TableHeader>
+                  <Table
+                    containerRef={stockTableRef}
+                    containerClassName="max-h-[420px] rounded-2xl border border-border/70"
+                  >
+                      <TableHeader className="sticky top-0 z-10 bg-background shadow-[0_1px_0_0_hsl(var(--border))]">
                         <TableRow>
                           <TableHead>Sản phẩm</TableHead>
                           <TableHead className="text-right">Số lượng</TableHead>
@@ -430,10 +449,20 @@ export default function StockPage() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {stockPagination.items.map((product) => {
+                        {stockTopPadding > 0 ? (
+                          <TableRow aria-hidden="true">
+                            <TableCell
+                              colSpan={3}
+                              className="p-0"
+                              style={{ height: `${stockTopPadding}px` }}
+                            />
+                          </TableRow>
+                        ) : null}
+                        {stockVirtualRows.map((virtualRow) => {
+                          const product = stockPagination.items[virtualRow.index];
                           const stockStatus = getInventoryLabel(product);
                           return (
-                            <TableRow key={product.id}>
+                            <TableRow key={product.id} data-index={virtualRow.index}>
                               <TableCell className="font-medium">{product.name}</TableCell>
                               <TableCell className="text-right">{product.currentStock}</TableCell>
                               <TableCell>
@@ -442,9 +471,17 @@ export default function StockPage() {
                             </TableRow>
                           );
                         })}
+                        {stockBottomPadding > 0 ? (
+                          <TableRow aria-hidden="true">
+                            <TableCell
+                              colSpan={3}
+                              className="p-0"
+                              style={{ height: `${stockBottomPadding}px` }}
+                            />
+                          </TableRow>
+                        ) : null}
                       </TableBody>
-                    </Table>
-                  </div>
+                  </Table>
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm text-muted-foreground">
@@ -466,9 +503,9 @@ export default function StockPage() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="10">10</SelectItem>
-                          <SelectItem value="20">20</SelectItem>
-                          <SelectItem value="50">50</SelectItem>
+                          <SelectItem value="25">25</SelectItem>
+                          <SelectItem value="100">100</SelectItem>
+                          <SelectItem value="250">250</SelectItem>
                         </SelectContent>
                       </Select>
 

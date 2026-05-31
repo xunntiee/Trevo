@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import type { z } from "zod";
 import { sendSuccess } from "../../lib/api-response";
+import { invalidateCategoryCatalogCaches } from "../../lib/catalog-cache";
 import {
   createCategoryService,
   deleteCategoryService,
@@ -36,6 +37,7 @@ export const createCategoryController: RequestHandler = async (req, res) => {
     description: parsed.description ?? undefined,
     parentCategoryId: parsed.parentCategoryId ?? undefined,
   });
+  void invalidateCategoryCatalogCaches(req.organizationId!);
   sendSuccess(res, data, { statusCode: 201 });
 };
 
@@ -66,10 +68,12 @@ export const updateCategoryController: RequestHandler = async (req, res) => {
     ...updates,
   });
 
+  void invalidateCategoryCatalogCaches(req.organizationId!);
   sendSuccess(res, data);
 };
 
 export const deleteCategoryController: RequestHandler = async (req, res) => {
   const data = await deleteCategoryService(req.organizationId!, req.userId, req.params.id);
+  void invalidateCategoryCatalogCaches(req.organizationId!);
   sendSuccess(res, data);
 };

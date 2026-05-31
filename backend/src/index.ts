@@ -1,5 +1,6 @@
 import { env } from "./config/env";
 import { app } from "./app";
+import { closeCacheConnection } from "./lib/cache";
 import { logger } from "./lib/logger";
 import { startPublicOrderCleanupJob } from "./modules/public-order/public-order.cleanup";
 
@@ -18,11 +19,12 @@ startPublicOrderCleanupJob();
 // Graceful shutdown for Docker/Kubernetes
 function shutdown(signal: string) {
   logger.info("Shutdown signal received", { signal });
-  server.close((err) => {
+  server.close(async (err) => {
     if (err) {
       logger.error("Error closing HTTP server", { message: err.message });
       process.exit(1);
     }
+    await closeCacheConnection();
     process.exit(0);
   });
 

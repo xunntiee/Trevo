@@ -1,6 +1,11 @@
 import type { RequestHandler } from "express";
 import type { z } from "zod";
 import { sendSuccess } from "../../lib/api-response";
+import { cache } from "../../lib/cache";
+import {
+  buildPublicProductsCacheKey,
+  catalogCacheTtls,
+} from "../../lib/catalog-cache";
 import {
   confirmPublicPaymentByTokenService,
   createPublicOrderService,
@@ -14,7 +19,16 @@ import {
 } from "./public-order.validation";
 
 export const listPublicProductsController: RequestHandler = async (req, res) => {
+  const cacheKey = buildPublicProductsCacheKey(req.params.orgSlug);
+  const cached = await cache.getJson<Awaited<ReturnType<typeof listPublicProductsService>>>(cacheKey);
+
+  if (cached) {
+    sendSuccess(res, cached);
+    return;
+  }
+
   const data = await listPublicProductsService(req.params.orgSlug);
+  await cache.setJson(cacheKey, data, catalogCacheTtls.publicProducts);
   sendSuccess(res, data);
 };
 

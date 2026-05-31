@@ -1,6 +1,12 @@
 import type { RequestHandler } from "express";
 import type { z } from "zod";
 import { sendSuccess } from "../../lib/api-response";
+import { cache } from "../../lib/cache";
+import {
+  buildExternalCategoriesCacheKey,
+  buildExternalProductsCacheKey,
+  catalogCacheTtls,
+} from "../../lib/catalog-cache";
 import { listCategoriesService, getCategoryByIdService } from "../category/category.service";
 import { createCustomerService, listCustomersService, getCustomerByIdService } from "../customer/customer.service";
 import { createOrderService, listOrdersService, getOrderByIdService, updateOrderStatusService } from "../order/order.service";
@@ -26,6 +32,18 @@ import {
 
 export const listExternalProductsController: RequestHandler = async (req, res) => {
   const query = req.query as z.infer<typeof listExternalProductsQuerySchema>;
+  const cacheKey = buildExternalProductsCacheKey(req.organizationId!, {
+    search: query.search,
+    categoryId: query.categoryId,
+    page: query.page,
+    limit: query.limit,
+  });
+  const cached = await cache.getJson<Awaited<ReturnType<typeof listProductsService>>>(cacheKey);
+
+  if (cached) {
+    sendSuccess(res, cached.data, { meta: cached.pagination });
+    return;
+  }
 
   const data = await listProductsService({
     organizationId: req.organizationId!,
@@ -37,6 +55,7 @@ export const listExternalProductsController: RequestHandler = async (req, res) =
     includeInactive: false,
   });
 
+  await cache.setJson(cacheKey, data, catalogCacheTtls.externalProducts);
   sendSuccess(res, data.data, { meta: data.pagination });
 };
 
@@ -53,8 +72,17 @@ export const getExternalProductController: RequestHandler = async (req, res) => 
 // ---------------------------------------------------------------------------
 
 export const listExternalCategoriesController: RequestHandler = async (req, res) => {
+  const cacheKey = buildExternalCategoriesCacheKey(req.organizationId!);
+  const cached = await cache.getJson<Awaited<ReturnType<typeof listCategoriesService>>>(cacheKey);
+
+  if (cached) {
+    sendSuccess(res, cached);
+    return;
+  }
+
   const data = await listCategoriesService(req.organizationId!, req.userId);
 
+  await cache.setJson(cacheKey, data, catalogCacheTtls.externalCategories);
   sendSuccess(res, data);
 };
 

@@ -18,6 +18,31 @@ services:
       start_period: 5s
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: trevo-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ./backend
+      target: builder
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://trevo:${DB_PASSWORD:-postgres}@postgres:5432/trevo_db
+    command: npm run db:migrate
+    restart: "no"
+
   backend:
     build:
       context: ./backend
@@ -25,17 +50,25 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     environment:
       DATABASE_URL: postgresql://trevo:${DB_PASSWORD:-postgres}@postgres:5432/trevo_db
       PORT: 4000
       APP_BASE_URL: http://localhost:4000
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-trevo-local-docker-better-auth-secret-change-me}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       CORS_ORIGINS: http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:7617,http://127.0.0.1:7617
       TRUSTED_ORIGINS: http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:7617,http://127.0.0.1:7617
-      PUBLIC_PAYMENT_SECRET: trevo-public-payment-secret
+      PUBLIC_PAYMENT_SECRET: ${PUBLIC_PAYMENT_SECRET:-trevo-local-docker-public-payment-secret-change-me}
       EXTERNAL_API_RATE_LIMIT: 120
     ports:
       - "4000:4000"
-    command: sh -c "npm run db:migrate && node dist/index.js"
+    volumes:
+      - trevo-uploads:/app/uploads
+    command: node dist/index.js
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:4000/health/ready || exit 1"]
       interval: 10s
@@ -59,3 +92,4 @@ services:
 
 volumes:
   trevo-db-data:
+  trevo-uploads:

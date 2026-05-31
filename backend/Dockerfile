@@ -11,14 +11,25 @@ WORKDIR /app
 RUN apk add --no-cache --virtual .build-deps python3 make g++
 
 COPY package*.json ./
-RUN npm ci
+RUN npm config set fetch-retries 5 \
+  && npm config set fetch-retry-factor 2 \
+  && npm config set fetch-retry-mintimeout 10000 \
+  && npm config set fetch-retry-maxtimeout 120000 \
+  && npm ci --no-audit --no-fund
 
 COPY tsconfig.json ./
 COPY drizzle.config.ts ./
 COPY drizzle ./drizzle
 COPY src ./src
 
-RUN npm run build && npm prune --production
+RUN npm run build
+
+# =========================================================================
+# Stage 1b: Production dependencies only
+# =========================================================================
+FROM builder AS prod-deps
+
+RUN npm prune --production
 
 # =========================================================================
 # Stage 2: Runtime — minimal image, non-root user
@@ -31,8 +42,11 @@ RUN apk add --no-cache curl
 WORKDIR /app
 
 # node:22-alpine already provides a non-root `node` user (uid 1000).
+# Prepare runtime-writable directories before dropping privileges.
+RUN mkdir -p /app/uploads && chown -R node:node /app/uploads
+
 # Copy only what's needed at runtime.
-COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/dist ./dist
 COPY --from=builder --chown=node:node /app/drizzle ./drizzle
 COPY --from=builder --chown=node:node /app/drizzle.config.ts ./

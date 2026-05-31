@@ -4,6 +4,7 @@ import { ShoppingBag, Wallet } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
+import { SmartImage } from "@/components/smart-image";
 import { StatePanel } from "@/components/state-panel";
 import { StatusPill } from "@/components/status-pill";
 import { Badge } from "@/components/ui/badge";
@@ -257,10 +258,11 @@ export default function PublicOrderPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
                         {product.imageUrl ? (
-                          <img
+                          <SmartImage
                             src={product.imageUrl}
                             alt={product.name}
-                            className="size-12 rounded-xl border border-border/70 object-cover"
+                            containerClassName="size-12 rounded-xl border border-border/70"
+                            imgClassName="object-cover"
                           />
                         ) : null}
                         <div>

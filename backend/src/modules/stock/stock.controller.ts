@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import type { z } from "zod";
 import { sendSuccess } from "../../lib/api-response";
+import { invalidateStockCatalogCaches } from "../../lib/catalog-cache";
 import {
   createStockTransactionService,
   getStockQuantitiesService,
@@ -49,6 +50,7 @@ export const createStockTransactionController: RequestHandler = async (
     notes: body.notes ?? undefined,
   });
 
+  void invalidateStockCatalogCaches(req.organizationId!);
   sendSuccess(res, result, { statusCode: 201 });
 };
 

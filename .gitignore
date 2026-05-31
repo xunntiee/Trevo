@@ -18,6 +18,7 @@ backend/uploads/
 # Log files
 *.log
 logs/
+backend/tests/load/reports/
 
 # OS generated files
 .DS_Store

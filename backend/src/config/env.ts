@@ -31,6 +31,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   APP_BASE_URL: z.string().url().default("http://localhost:4000"),
+  BETTER_AUTH_SECRET: z.string().optional(),
   CORS_ORIGINS: z
     .string()
     .default(
@@ -50,6 +51,10 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional(),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   AUTH_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().positive().default(15),
+  REDIS_URL: z.string().url().optional(),
+  CACHE_PUBLIC_PRODUCTS_TTL_SECONDS: z.coerce.number().int().positive().default(120),
+  CACHE_EXTERNAL_PRODUCTS_TTL_SECONDS: z.coerce.number().int().positive().default(60),
+  CACHE_EXTERNAL_CATEGORIES_TTL_SECONDS: z.coerce.number().int().positive().default(300),
 
   // SMTP configuration — leave empty to use console transport (logs emails to stdout)
   SMTP_HOST: z.string().optional(),

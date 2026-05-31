@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import type { z } from "zod";
 import { sendSuccess } from "../../lib/api-response";
+import { invalidateProductCatalogCaches } from "../../lib/catalog-cache";
 import {
   createProductService,
   deleteProductService,
@@ -79,6 +80,7 @@ export const createProductController: RequestHandler = async (req, res) => {
     isFeatured: body.isFeatured,
     isActive: body.isActive,
   });
+  void invalidateProductCatalogCaches(req.organizationId!);
   sendSuccess(res, data, { statusCode: 201 });
 };
 
@@ -250,10 +252,12 @@ export const updateProductController: RequestHandler = async (req, res) => {
     ...updates,
   });
 
+  void invalidateProductCatalogCaches(req.organizationId!);
   sendSuccess(res, data);
 };
 
 export const deleteProductController: RequestHandler = async (req, res) => {
   const data = await deleteProductService(req.organizationId!, req.userId, req.params.id);
+  void invalidateProductCatalogCaches(req.organizationId!);
   sendSuccess(res, data);
 };
