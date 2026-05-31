@@ -406,6 +406,20 @@ async function flow2_ProductAndStock() {
     assert(categoryId.length > 0);
   });
 
+  logStep("Tạo nhà cung cấp cho luồng nhập kho");
+  const supplier = await request("POST", "/api/v1/suppliers", {
+    headers: ownerH,
+    body: {
+      code: `SUP-${unique}`,
+      name: `Flow Supplier ${unique}`,
+      phone: "0900999888",
+    },
+  });
+
+  await check("Nhà cung cấp tạo thành công", () => {
+    assert(supplier.id);
+  });
+
   // --- 2.2 Tạo sản phẩm ---
   logStep("Tạo sản phẩm linh kiện điện tử");
   const product = await request("POST", "/api/v1/products", {
@@ -413,6 +427,7 @@ async function flow2_ProductAndStock() {
     body: {
       name: `Arduino Uno R3 (Flow-${unique})`,
       categoryId,
+      supplierRef: supplier.id,
       salePrice: 250000,
       costPrice: 120000,
       sku: `ARD-${unique}`,
@@ -429,20 +444,6 @@ async function flow2_ProductAndStock() {
     assert.equal(product.currentStock, 0);
     assert.equal(product.salePrice, 250000);
     assert.equal(product.costPrice, 120000);
-  });
-
-  logStep("Tạo nhà cung cấp cho luồng nhập kho");
-  const supplier = await request("POST", "/api/v1/suppliers", {
-    headers: ownerH,
-    body: {
-      code: `SUP-${unique}`,
-      name: `Flow Supplier ${unique}`,
-      phone: "0900999888",
-    },
-  });
-
-  await check("Nhà cung cấp tạo thành công", () => {
-    assert(supplier.id);
   });
 
   logStep("Chặn nhập kho nếu không có supplier");
@@ -488,6 +489,18 @@ async function flow2_ProductAndStock() {
   await check("Lọc stock transaction theo supplier đúng 1 dữ liệu", () => {
     assert.equal(stockTransactionsBySupplier.length, 1);
     assert.equal(stockTransactionsBySupplier[0]?.supplierId, supplier.id);
+  });
+
+  const supplierDetail = await request("GET", `/api/v1/suppliers/${supplier.id}`, {
+    headers: ownerH,
+  });
+
+  await check("Chi tiết supplier phản ánh đúng nhập kho và sản phẩm gắn", () => {
+    assert.equal(supplierDetail.activeProductCount, 1);
+    assert.equal(supplierDetail.stockSummary.stockInCount, 1);
+    assert.equal(supplierDetail.stockSummary.stockInQuantity, 50);
+    assert.equal(supplierDetail.linkedProducts.length, 1);
+    assert.equal(supplierDetail.recentStockTransactions.length, 1);
   });
 
   // --- 2.4 Kiểm tra tồn kho sau nhập ---

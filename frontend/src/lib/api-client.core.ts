@@ -91,6 +91,38 @@ export type Supplier = {
   activeProductCount: number;
 };
 
+export type SupplierDetail = Supplier & {
+  linkedProducts: Array<{
+    id: string;
+    name: string;
+    sku: string | null;
+    currentStock: number;
+    costPrice: number;
+    salePrice: number;
+    imageUrl: string | null;
+    updatedAt: string;
+    isActive: boolean;
+  }>;
+  stockSummary: {
+    linkedInventoryUnits: number;
+    linkedInventoryCostValue: number;
+    stockInCount: number;
+    stockInQuantity: number;
+    lastStockInAt: string | null;
+  };
+  recentStockTransactions: Array<{
+    id: string;
+    productId: string;
+    productName: string;
+    productSku: string | null;
+    quantity: number;
+    notes: string | null;
+    referenceType: string;
+    referenceId: string | null;
+    createdAt: string;
+  }>;
+};
+
 export type Promotion = {
   id: string;
   organizationId: string;

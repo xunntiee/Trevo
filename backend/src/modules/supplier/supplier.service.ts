@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "../../db";
-import { products, suppliers } from "../../db/schema";
+import { products, stockTransactions, suppliers } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
 import { HttpError } from "../../lib/http-error";
 
@@ -151,7 +151,84 @@ export async function getSupplierByIdService(
   }
 
   const [supplier] = await attachProductCounts(organizationId, [row]);
-  return supplier;
+  const productConditions = and(
+    eq(products.organizationId, organizationId),
+    eq(products.supplierRef, id),
+    isNull(products.deletedAt)
+  );
+  const stockInConditions = and(
+    eq(stockTransactions.organizationId, organizationId),
+    eq(stockTransactions.supplierId, id),
+    eq(stockTransactions.type, "in")
+  );
+
+  const [linkedProducts, linkedInventorySummary, stockInSummary, recentStockTransactions] =
+    await Promise.all([
+      db.query.products.findMany({
+        where: productConditions,
+        columns: {
+          id: true,
+          name: true,
+          sku: true,
+          currentStock: true,
+          costPrice: true,
+          salePrice: true,
+          imageUrl: true,
+          updatedAt: true,
+          isActive: true,
+        },
+        orderBy: [asc(products.name)],
+      }),
+      db
+        .select({
+          linkedInventoryUnits: sql<number>`coalesce(sum(${products.currentStock}), 0)`,
+          linkedInventoryCostValue:
+            sql<number>`coalesce(sum(${products.currentStock} * ${products.costPrice}), 0)`,
+        })
+        .from(products)
+        .where(productConditions),
+      db
+        .select({
+          stockInCount: sql<number>`count(*)`,
+          stockInQuantity: sql<number>`coalesce(sum(${stockTransactions.quantity}), 0)`,
+          lastStockInAt: sql<string | null>`max(${stockTransactions.createdAt})`,
+        })
+        .from(stockTransactions)
+        .where(stockInConditions),
+      db
+        .select({
+          id: stockTransactions.id,
+          productId: stockTransactions.productId,
+          productName: products.name,
+          productSku: products.sku,
+          quantity: stockTransactions.quantity,
+          notes: stockTransactions.notes,
+          referenceType: stockTransactions.referenceType,
+          referenceId: stockTransactions.referenceId,
+          createdAt: stockTransactions.createdAt,
+        })
+        .from(stockTransactions)
+        .innerJoin(products, eq(products.id, stockTransactions.productId))
+        .where(stockInConditions)
+        .orderBy(desc(stockTransactions.createdAt))
+        .limit(10),
+    ]);
+
+  return {
+    ...supplier,
+    linkedProducts,
+    stockSummary: {
+      linkedInventoryUnits: Number(linkedInventorySummary[0]?.linkedInventoryUnits ?? 0),
+      linkedInventoryCostValue: Number(linkedInventorySummary[0]?.linkedInventoryCostValue ?? 0),
+      stockInCount: Number(stockInSummary[0]?.stockInCount ?? 0),
+      stockInQuantity: Number(stockInSummary[0]?.stockInQuantity ?? 0),
+      lastStockInAt: stockInSummary[0]?.lastStockInAt ?? null,
+    },
+    recentStockTransactions: recentStockTransactions.map((transaction) => ({
+      ...transaction,
+      quantity: Number(transaction.quantity),
+    })),
+  };
 }
 
 export async function createSupplierService(input: CreateSupplierInput) {

@@ -1,11 +1,12 @@
 import { useDeferredValue, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Edit3, Plus, Search, Store, Trash2, Truck } from "lucide-react";
+import { Download, Edit3, Eye, Plus, Search, Store, Trash2, Truck } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -26,12 +27,15 @@ import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
   createSupplier,
   deleteSupplier,
+  getSupplierById,
   getApiErrorMessage,
   listSuppliers,
   type Supplier,
+  type SupplierDetail,
   updateSupplier,
 } from "@/lib/api-client";
 import { buildExportFilename, exportToCsv } from "@/lib/export-csv";
+import { formatCurrency, formatDateTime } from "@/lib/order-ui";
 
 const supplierFormSchema = z.object({
   code: z.string().trim().optional(),
@@ -75,6 +79,28 @@ function SuppliersSkeleton() {
   );
 }
 
+function SupplierDetailSkeleton() {
+  return (
+    <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+      <CardHeader>
+        <Skeleton className="h-6 w-56" />
+        <Skeleton className="h-4 w-80" />
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Skeleton key={`supplier-detail-metric-${index}`} className="h-28 rounded-2xl" />
+          ))}
+        </div>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Skeleton className="h-[320px] rounded-2xl" />
+          <Skeleton className="h-[320px] rounded-2xl" />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function SuppliersPage() {
   const queryClient = useQueryClient();
   const { context, isPending } = useApiContext();
@@ -86,6 +112,7 @@ export default function SuppliersPage() {
 
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
+  const [selectedSupplierId, setSelectedSupplierId] = useState<string | null>(null);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [deletingSupplier, setDeletingSupplier] = useState<Supplier | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -108,6 +135,17 @@ export default function SuppliersPage() {
       return listSuppliers(context);
     },
     enabled: Boolean(context && canViewSuppliers),
+  });
+
+  const supplierDetailQuery = useQuery({
+    queryKey: ["supplier-detail", context?.organizationId, selectedSupplierId],
+    queryFn: async () => {
+      if (!context || !selectedSupplierId) {
+        throw new Error("Missing supplier detail context");
+      }
+      return getSupplierById(context, selectedSupplierId);
+    },
+    enabled: Boolean(context && canViewSuppliers && selectedSupplierId),
   });
 
   const createMutation = useMutation({
@@ -156,6 +194,11 @@ export default function SuppliersPage() {
       setIsDialogOpen(false);
       setFieldErrors({});
       await queryClient.invalidateQueries({ queryKey: ["suppliers", context?.organizationId] });
+      if (editingSupplier) {
+        await queryClient.invalidateQueries({
+          queryKey: ["supplier-detail", context?.organizationId, editingSupplier.id],
+        });
+      }
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error));
@@ -171,6 +214,9 @@ export default function SuppliersPage() {
     },
     onSuccess: async () => {
       toast.success("Đã xoá nhà cung cấp");
+      if (deletingSupplier && deletingSupplier.id === selectedSupplierId) {
+        setSelectedSupplierId(null);
+      }
       setDeletingSupplier(null);
       await queryClient.invalidateQueries({ queryKey: ["suppliers", context?.organizationId] });
       await queryClient.invalidateQueries({ queryKey: ["products", context?.organizationId] });
@@ -193,6 +239,10 @@ export default function SuppliersPage() {
         .some((value) => value.toLowerCase().includes(normalized))
     );
   }, [deferredSearch, suppliers]);
+  const selectedSupplier = useMemo(
+    () => suppliers.find((supplier) => supplier.id === selectedSupplierId) ?? null,
+    [selectedSupplierId, suppliers]
+  );
 
   const suppliersWithPhone = useMemo(
     () => suppliers.filter((supplier) => Boolean(supplier.phone)).length,
@@ -202,6 +252,16 @@ export default function SuppliersPage() {
     () => suppliers.filter((supplier) => supplier.activeProductCount > 0).length,
     [suppliers]
   );
+
+  useEffect(() => {
+    if (
+      selectedSupplierId &&
+      suppliers.length > 0 &&
+      !suppliers.some((supplier) => supplier.id === selectedSupplierId)
+    ) {
+      setSelectedSupplierId(null);
+    }
+  }, [selectedSupplierId, suppliers]);
 
   useEffect(() => {
     if (!isDialogOpen) {
@@ -237,6 +297,10 @@ export default function SuppliersPage() {
     setNotes(supplier.notes ?? "");
     setFieldErrors({});
     setIsDialogOpen(true);
+  }
+
+  function openDetail(supplier: Supplier) {
+    setSelectedSupplierId(supplier.id);
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -411,7 +475,10 @@ export default function SuppliersPage() {
                 </TableHeader>
                 <TableBody>
                   {filteredSuppliers.map((supplier) => (
-                    <TableRow key={supplier.id}>
+                    <TableRow
+                      key={supplier.id}
+                      className={supplier.id === selectedSupplierId ? "bg-muted/30" : undefined}
+                    >
                       <TableCell>
                         <div className="space-y-1">
                           <p className="font-medium">{supplier.name}</p>
@@ -435,6 +502,14 @@ export default function SuppliersPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Chi tiết nhà cung cấp"
+                            onClick={() => openDetail(supplier)}
+                          >
+                            <Eye className="size-4" />
+                          </Button>
                           <Button
                             variant="ghost"
                             size="icon"
@@ -464,6 +539,30 @@ export default function SuppliersPage() {
           )}
         </CardContent>
       </Card>
+
+      {selectedSupplierId ? (
+        supplierDetailQuery.isLoading ? (
+          <SupplierDetailSkeleton />
+        ) : supplierDetailQuery.isError ? (
+          <StatePanel
+            tone="danger"
+            title="Không tải được chi tiết nhà cung cấp"
+            message={getApiErrorMessage(supplierDetailQuery.error)}
+            action={
+              <Button variant="outline" onClick={() => supplierDetailQuery.refetch()}>
+                Thử lại
+              </Button>
+            }
+          />
+        ) : supplierDetailQuery.data ? (
+          <SupplierDetailCard
+            supplier={supplierDetailQuery.data}
+            onClose={() => setSelectedSupplierId(null)}
+            onEdit={() => openEditDialog(selectedSupplier ?? supplierDetailQuery.data)}
+            canEdit={canEditSuppliers}
+          />
+        ) : null
+      ) : null}
 
       <Dialog
         open={isDialogOpen}
@@ -595,6 +694,193 @@ export default function SuppliersPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function SupplierDetailCard({
+  supplier,
+  onClose,
+  onEdit,
+  canEdit,
+}: {
+  supplier: SupplierDetail;
+  onClose: () => void;
+  onEdit: () => void;
+  canEdit: boolean;
+}) {
+  return (
+    <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+      <CardHeader className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle className="text-lg">{supplier.name}</CardTitle>
+            {supplier.code ? <Badge variant="outline">{supplier.code}</Badge> : null}
+          </div>
+          <p className="text-sm leading-6 text-muted-foreground">
+            {supplier.contactPerson || "Chưa có người liên hệ"} • {supplier.phone || "Chưa có số điện thoại"} •{" "}
+            {supplier.email || "Chưa có email"}
+          </p>
+          <p className="text-sm leading-6 text-muted-foreground">
+            {supplier.address || "Chưa có địa chỉ"} {supplier.notes ? `• ${supplier.notes}` : ""}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={onClose}>
+            Đóng chi tiết
+          </Button>
+          <Button onClick={onEdit} disabled={!canEdit}>
+            <Edit3 className="mr-2 size-4" />
+            Sửa nhà cung cấp
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-4">
+          <DetailMetricCard
+            label="Sản phẩm đang gắn"
+            value={String(supplier.activeProductCount)}
+            hint="Tổng số sản phẩm đang liên kết với nhà cung cấp này"
+          />
+          <DetailMetricCard
+            label="Tồn kho hiện có"
+            value={`${supplier.stockSummary.linkedInventoryUnits}`}
+            hint="Tổng số lượng tồn của các sản phẩm thuộc nhà cung cấp"
+          />
+          <DetailMetricCard
+            label="Đã nhập kho"
+            value={`${supplier.stockSummary.stockInQuantity}`}
+            hint={`${supplier.stockSummary.stockInCount} giao dịch nhập kho được ghi nhận`}
+          />
+          <DetailMetricCard
+            label="Giá trị vốn tồn kho"
+            value={formatCurrency(supplier.stockSummary.linkedInventoryCostValue)}
+            hint={
+              supplier.stockSummary.lastStockInAt
+                ? `Lần nhập gần nhất ${formatDateTime(supplier.stockSummary.lastStockInAt)}`
+                : "Chưa có giao dịch nhập kho nào"
+            }
+          />
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card className="border-border/70">
+            <CardHeader>
+              <CardTitle className="text-base">Sản phẩm đang gắn</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {supplier.linkedProducts.length === 0 ? (
+                <EmptyState
+                  icon={Store}
+                  title="Chưa có sản phẩm liên kết"
+                  description="Gắn supplier này vào sản phẩm để theo dõi nguồn hàng và luồng nhập kho."
+                />
+              ) : (
+                <div className="overflow-hidden rounded-2xl border border-border/70">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Sản phẩm</TableHead>
+                        <TableHead className="text-right">Tồn kho</TableHead>
+                        <TableHead className="text-right">Giá vốn</TableHead>
+                        <TableHead className="text-right">Giá bán</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {supplier.linkedProducts.map((product) => (
+                        <TableRow key={product.id}>
+                          <TableCell>
+                            <div className="space-y-1">
+                              <p className="font-medium">{product.name}</p>
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                <span>{product.sku || "Không có SKU"}</span>
+                                <Badge variant={product.isActive ? "default" : "secondary"}>
+                                  {product.isActive ? "Đang bán" : "Ngưng bán"}
+                                </Badge>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right font-medium">{product.currentStock}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(product.costPrice)}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(product.salePrice)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border-border/70">
+            <CardHeader>
+              <CardTitle className="text-base">Lịch sử nhập kho gần đây</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {supplier.recentStockTransactions.length === 0 ? (
+                <EmptyState
+                  icon={Truck}
+                  title="Chưa có lịch sử nhập kho"
+                  description="Sau khi tạo giao dịch nhập kho với supplier này, Trevo sẽ hiển thị lịch sử tại đây."
+                />
+              ) : (
+                <div className="overflow-hidden rounded-2xl border border-border/70">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Thời gian</TableHead>
+                        <TableHead>Sản phẩm</TableHead>
+                        <TableHead className="text-right">Số lượng</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {supplier.recentStockTransactions.map((transaction) => (
+                        <TableRow key={transaction.id}>
+                          <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                            {formatDateTime(transaction.createdAt)}
+                          </TableCell>
+                          <TableCell>
+                            <div className="space-y-1">
+                              <p className="font-medium">{transaction.productName}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {transaction.productSku || "Không có SKU"}
+                                {transaction.notes ? ` • ${transaction.notes}` : ""}
+                              </p>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right font-medium">
+                            +{transaction.quantity}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DetailMetricCard({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+}) {
+  return (
+    <Card className="border-border/70">
+      <CardContent className="space-y-2 p-5">
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <p className="text-2xl font-semibold tracking-tight">{value}</p>
+        <p className="text-sm leading-6 text-muted-foreground">{hint}</p>
+      </CardContent>
+    </Card>
   );
 }
 

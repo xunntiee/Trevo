@@ -6,6 +6,7 @@ import type {
   Promotion,
   Product,
   Supplier,
+  SupplierDetail,
   StockQuantitiesResponse,
   StockTransaction,
   StockTransactionsResponse,
@@ -51,6 +52,14 @@ export async function createSupplier(
   const response = await api.post<ApiEnvelope<Supplier>>(
     "/suppliers",
     payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function getSupplierById(context: ApiContext, supplierId: string) {
+  const response = await api.get<ApiEnvelope<SupplierDetail>>(
+    `/suppliers/${supplierId}`,
     withContext(context),
   );
   return response.data.data;

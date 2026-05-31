@@ -59,20 +59,6 @@ async function main() {
     });
     const categoryId = category.id as string;
 
-    const product = await request(baseUrl, "POST", "/api/v1/products", {
-      headers: ownerHeaders,
-      body: {
-        name: `IT-PROD-${unique}`,
-        categoryId,
-        salePrice: 100000,
-        costPrice: 50000,
-        sku: `IT-SKU-${unique}`,
-        unit: "item",
-      },
-    });
-    const productId = product.id as string;
-    assert.equal(product.currentStock, 0);
-
     const supplier = await request(baseUrl, "POST", "/api/v1/suppliers", {
       headers: ownerHeaders,
       body: {
@@ -82,6 +68,21 @@ async function main() {
       },
     });
     const supplierId = supplier.id as string;
+
+    const product = await request(baseUrl, "POST", "/api/v1/products", {
+      headers: ownerHeaders,
+      body: {
+        name: `IT-PROD-${unique}`,
+        categoryId,
+        supplierRef: supplierId,
+        salePrice: 100000,
+        costPrice: 50000,
+        sku: `IT-SKU-${unique}`,
+        unit: "item",
+      },
+    });
+    const productId = product.id as string;
+    assert.equal(product.currentStock, 0);
 
     const stockInMissingSupplier = await requestRaw(baseUrl, "POST", "/api/v1/stocks/transactions", {
       headers: ownerHeaders,
@@ -115,6 +116,15 @@ async function main() {
     );
     assert.equal(supplierTransactions.length, 1);
     assert.equal(supplierTransactions[0]?.supplierId, supplierId);
+
+    const supplierDetail = await request(baseUrl, "GET", `/api/v1/suppliers/${supplierId}`, {
+      headers: ownerHeaders,
+    });
+    assert.equal(supplierDetail.activeProductCount, 1);
+    assert.equal(supplierDetail.stockSummary.stockInCount, 1);
+    assert.equal(supplierDetail.stockSummary.stockInQuantity, 30);
+    assert.equal(supplierDetail.linkedProducts.length, 1);
+    assert.equal(supplierDetail.recentStockTransactions.length, 1);
 
     const qtyAfterIn = await request(
       baseUrl,
