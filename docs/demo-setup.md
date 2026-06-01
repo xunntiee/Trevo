@@ -5,7 +5,7 @@
 - Node.js compatible with the installed dependencies
 - npm
 - Docker Desktop or a local PostgreSQL instance
-- ports available: `4000`, `5173`, `5433`
+- ports available: `4000`, `5173`, `15433`
 
 ## Local Development Setup
 
@@ -77,7 +77,7 @@ docker compose exec backend npm run demo:seed
 
 - frontend: `http://localhost:5173`
 - backend: `http://localhost:4000`
-- health check: `http://localhost:4000/ping`
+- health check: `http://localhost:4000/health/ready`
 - public order: `http://localhost:5173/trevo-demo/order`
 
 ## Demo Credentials
@@ -141,5 +141,5 @@ curl -X POST http://localhost:4000/api/external/orders ^
 - If seed fails, check `backend/.env` and `DATABASE_URL`.
 - If Docker uses stale containers, run `docker compose down` and rebuild.
 - If login works but data is missing, run `npm run demo:seed` again.
-- If port `5433` is busy, change the host port in `docker-compose.yml`.
+- If port `15433` is busy, set `POSTGRES_PORT` in root `.env` before running `docker compose up`.
 - If frontend cannot call backend, check `frontend/.env` and `VITE_API_BASE_URL`.

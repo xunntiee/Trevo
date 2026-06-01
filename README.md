@@ -29,7 +29,7 @@ He thong quan ly ban hang da to chuc cho cua hang va doanh nghiep nho, bao gom:
 - Backend: `http://localhost:4000`
 - Frontend dev: `http://127.0.0.1:7617`
 - Frontend Docker: `http://localhost:7617`
-- PostgreSQL from host: `localhost:5433`
+- PostgreSQL from host: `localhost:15433`
 - Redis from host: `localhost:6379`
 
 ## Quick Start
@@ -310,7 +310,7 @@ Trevo/
 ### Backend cannot connect to PostgreSQL
 
 ```text
-Error: connect ECONNREFUSED 127.0.0.1:5433
+Error: connect ECONNREFUSED 127.0.0.1:15433
 ```
 
 Check:
@@ -318,6 +318,8 @@ Check:
 ```bash
 docker compose up -d postgres
 ```
+
+If you need a different host port, set `POSTGRES_PORT` in root `.env` before starting Docker.
 
 ### Migrations are missing
 
