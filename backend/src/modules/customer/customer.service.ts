@@ -33,8 +33,6 @@ type CreateCustomerInput = {
   paymentTermsDays?: number;
   creditLimit?: number;
   currentDebt?: number;
-  loyaltyTier?: string;
-  loyaltyPoints?: number;
 };
 
 type UpdateCustomerInput = {
@@ -58,8 +56,6 @@ type UpdateCustomerInput = {
   paymentTermsDays?: number | null;
   creditLimit?: number | null;
   currentDebt?: number | null;
-  loyaltyTier?: string | null;
-  loyaltyPoints?: number | null;
 };
 
 export async function listCustomersService(input: ListCustomersInput) {
@@ -201,8 +197,6 @@ export async function createCustomerService(input: CreateCustomerInput) {
     paymentTermsDays,
     creditLimit,
     currentDebt,
-    loyaltyTier,
-    loyaltyPoints,
   } = input;
   const access = await resolveAccess(organizationId, userId, "customer", "create");
 
@@ -228,8 +222,6 @@ export async function createCustomerService(input: CreateCustomerInput) {
       paymentTermsDays,
       creditLimit: creditLimit ?? 0,
       currentDebt: currentDebt ?? 0,
-      loyaltyTier,
-      loyaltyPoints: loyaltyPoints ?? 0,
       createdBy: access.userId,
       assignedTo: access.memberId,
       updatedAt: new Date(),
@@ -296,12 +288,6 @@ export async function updateCustomerService(input: UpdateCustomerInput) {
         input.creditLimit === undefined ? existing.creditLimit : (input.creditLimit ?? 0),
       currentDebt:
         input.currentDebt === undefined ? existing.currentDebt : (input.currentDebt ?? 0),
-      loyaltyTier:
-        input.loyaltyTier === undefined ? existing.loyaltyTier : input.loyaltyTier,
-      loyaltyPoints:
-        input.loyaltyPoints === undefined
-          ? existing.loyaltyPoints
-          : (input.loyaltyPoints ?? 0),
       updatedAt: new Date(),
     })
     .where(and(eq(customers.id, id), eq(customers.organizationId, organizationId)))

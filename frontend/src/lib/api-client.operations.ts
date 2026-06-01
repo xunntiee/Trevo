@@ -180,8 +180,6 @@ export async function createCustomer(
     paymentTermsDays?: number;
     creditLimit?: number;
     currentDebt?: number;
-    loyaltyTier?: string;
-    loyaltyPoints?: number;
   },
 ) {
   const response = await api.post<ApiEnvelope<Customer>>(
@@ -213,8 +211,6 @@ export async function updateCustomer(
     paymentTermsDays?: number | null;
     creditLimit?: number | null;
     currentDebt?: number | null;
-    loyaltyTier?: string | null;
-    loyaltyPoints?: number | null;
   },
 ) {
   const response = await api.patch<ApiEnvelope<Customer>>(

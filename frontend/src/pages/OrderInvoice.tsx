@@ -308,6 +308,16 @@ export default function OrderInvoicePage() {
 
             <div className="space-y-2 rounded-md border border-slate-300 bg-slate-50 p-4 text-sm">
               <TotalRow label="Tạm tính" value={formatCurrency(order.subtotal)} />
+              {order.promotionCode ? (
+                <TotalRow
+                  label="Khuyến mãi"
+                  value={
+                    order.promotionName
+                      ? `${order.promotionName} (${order.promotionCode})`
+                      : order.promotionCode
+                  }
+                />
+              ) : null}
               {order.discountAmount > 0 ? (
                 <TotalRow label="Giảm giá" value={`- ${formatCurrency(order.discountAmount)}`} />
               ) : null}

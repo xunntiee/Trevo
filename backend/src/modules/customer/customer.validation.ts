@@ -40,8 +40,6 @@ export const createCustomerBodySchema = z.object({
   paymentTermsDays: optionalNonNegativeInt,
   creditLimit: optionalNonNegativeNumber,
   currentDebt: optionalNonNegativeNumber,
-  loyaltyTier: optionalText,
-  loyaltyPoints: optionalNonNegativeInt,
 });
 
 export const updateCustomerBodySchema = z
@@ -63,8 +61,6 @@ export const updateCustomerBodySchema = z
     paymentTermsDays: optionalNonNegativeInt,
     creditLimit: optionalNonNegativeNumber,
     currentDebt: optionalNonNegativeNumber,
-    loyaltyTier: optionalText,
-    loyaltyPoints: optionalNonNegativeInt,
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one field must be provided",

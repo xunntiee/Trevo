@@ -160,8 +160,6 @@ export default function CustomersPage() {
         paymentTermsDays: paymentTermsDays ? Number(paymentTermsDays) : undefined,
         creditLimit: creditLimit ? Number(creditLimit) : undefined,
         currentDebt: currentDebt ? Number(currentDebt) : undefined,
-        loyaltyTier: loyaltyTier.trim() || undefined,
-        loyaltyPoints: loyaltyPoints ? Number(loyaltyPoints) : undefined,
       });
     },
     onSuccess: async () => {
@@ -198,8 +196,6 @@ export default function CustomersPage() {
         paymentTermsDays: paymentTermsDays ? Number(paymentTermsDays) : null,
         creditLimit: creditLimit ? Number(creditLimit) : null,
         currentDebt: currentDebt ? Number(currentDebt) : null,
-        loyaltyTier: loyaltyTier.trim() || null,
-        loyaltyPoints: loyaltyPoints ? Number(loyaltyPoints) : null,
       });
     },
     onSuccess: async () => {
@@ -318,8 +314,6 @@ export default function CustomersPage() {
       paymentTermsDays: paymentTermsDays ? Number(paymentTermsDays) : null,
       creditLimit: creditLimit ? Number(creditLimit) : null,
       currentDebt: currentDebt ? Number(currentDebt) : null,
-      loyaltyTier,
-      loyaltyPoints: loyaltyPoints ? Number(loyaltyPoints) : null,
     });
 
     if (!parsed.success) {

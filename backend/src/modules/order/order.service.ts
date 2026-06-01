@@ -110,6 +110,18 @@ function canTransition<T extends string>(
   return transitions[from]?.includes(to) ?? false;
 }
 
+function shouldCountPromotionUsage(input: {
+  promotionCode?: string | null;
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+}) {
+  return Boolean(
+    input.promotionCode &&
+      input.status !== "cancelled" &&
+      input.paymentStatus !== "refunded"
+  );
+}
+
 function generateOrderNumber() {
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
   const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
@@ -827,6 +839,16 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
   const nextStatus = status ?? (existing.status as OrderStatus);
   const nextPaymentStatus = paymentStatus ?? (existing.paymentStatus as PaymentStatus);
   let nextShippingStatus = shippingStatus ?? (existing.shippingStatus as ShippingStatus);
+  const countedPromotionBefore = shouldCountPromotionUsage({
+    promotionCode: existing.promotionCode,
+    status: existing.status as OrderStatus,
+    paymentStatus: existing.paymentStatus as PaymentStatus,
+  });
+  const countedPromotionAfter = shouldCountPromotionUsage({
+    promotionCode: existing.promotionCode,
+    status: nextStatus,
+    paymentStatus: nextPaymentStatus,
+  });
 
   if (
     nextStatus === "cancelled" &&
@@ -919,6 +941,22 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
         updatedAt: now,
       })
       .where(and(eq(orders.id, existing.id), eq(orders.organizationId, organizationId)));
+
+    if (countedPromotionBefore && !countedPromotionAfter && existing.promotionCode) {
+      await tx
+        .update(promotions)
+        .set({
+          usedCount: sql`greatest(${promotions.usedCount} - 1, 0)`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(promotions.organizationId, organizationId),
+            eq(promotions.code, existing.promotionCode),
+            isNull(promotions.deletedAt)
+          )
+        );
+    }
 
     if (paymentStatus === "paid" && existing.paymentStatus !== "paid") {
       await createIncomeIfMissingTx(tx, existing.id, organizationId, access.userId);

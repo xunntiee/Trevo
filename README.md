@@ -51,7 +51,7 @@ cp backend/.env.example backend/.env
 ```bash
 docker compose up -d postgres
 ```
-
+khoo
 2. Run migrations:
 
 ```bash

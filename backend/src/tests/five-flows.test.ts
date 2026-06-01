@@ -34,6 +34,7 @@ import {
   orders,
   organization,
   paymentTransactions,
+  promotions,
   stockTransactions,
 } from "../db/schema";
 import { expireStalePublicOrdersService } from "../modules/public-order/public-order.service";
@@ -748,6 +749,74 @@ async function flow3_InternalOrder() {
   await check("2 khách hàng tạo thành công", () => {
     assert(customerAId.length > 0);
     assert(customerBId.length > 0);
+  });
+
+  logStep("Khoa loyalty khoi API update thu cong");
+  const loyaltyManualUpdate = await requestRaw(
+    "PATCH",
+    `/api/v1/customers/${customerAId}`,
+    {
+      headers: ownerH,
+      body: {
+        loyaltyTier: "Gold",
+        loyaltyPoints: 999,
+      },
+    },
+  );
+
+  await check("PATCH loyalty thu cong bi tu choi (400)", () => {
+    assert.equal(loyaltyManualUpdate.status, 400);
+  });
+
+  logStep("Ma khuyen mai tang usedCount khi tao don va giam lai khi huy");
+  const promotion = await request("POST", "/api/v1/promotions", {
+    headers: ownerH,
+    body: {
+      code: `FLOWPROMO-${unique}`,
+      name: `Flow promo ${unique}`,
+      discountType: "fixed",
+      discountValue: 10000,
+      minOrderSubtotal: 50000,
+    },
+  });
+  const promotedOrder = await request("POST", "/api/v1/orders", {
+    headers: ownerH,
+    body: {
+      customerId: customerAId,
+      promotionCode: promotion.code,
+      items: [{ productId, quantity: 1 }],
+      paymentMethod: "cash",
+      notes: "Flow promo order",
+    },
+  });
+
+  await check("Promotion usedCount duoc cong va rollback khi huy don", async () => {
+    const afterCreate = await db.query.promotions.findFirst({
+      where: and(
+        eq(promotions.organizationId, owner.organizationId),
+        eq(promotions.id, promotion.id),
+      ),
+      columns: {
+        usedCount: true,
+      },
+    });
+    assert.equal(afterCreate?.usedCount, 1);
+
+    await request("PATCH", `/api/v1/orders/${promotedOrder.id}/status`, {
+      headers: ownerH,
+      body: { status: "cancelled" },
+    });
+
+    const afterCancel = await db.query.promotions.findFirst({
+      where: and(
+        eq(promotions.organizationId, owner.organizationId),
+        eq(promotions.id, promotion.id),
+      ),
+      columns: {
+        usedCount: true,
+      },
+    });
+    assert.equal(afterCancel?.usedCount, 0);
   });
 
   // --- 3.2 Tạo đơn hàng nội bộ ---

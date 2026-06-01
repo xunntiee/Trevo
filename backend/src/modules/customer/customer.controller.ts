@@ -64,8 +64,6 @@ export const createCustomerController: RequestHandler = async (req, res) => {
     paymentTermsDays: body.paymentTermsDays ?? undefined,
     creditLimit: body.creditLimit ?? undefined,
     currentDebt: body.currentDebt ?? undefined,
-    loyaltyTier: body.loyaltyTier ?? undefined,
-    loyaltyPoints: body.loyaltyPoints ?? undefined,
   });
 
   sendSuccess(res, data, { statusCode: 201 });
@@ -91,8 +89,6 @@ export const updateCustomerController: RequestHandler = async (req, res) => {
     paymentTermsDays?: number | null;
     creditLimit?: number | null;
     currentDebt?: number | null;
-    loyaltyTier?: string | null;
-    loyaltyPoints?: number | null;
   } = {};
 
   if (body.name !== undefined) {
@@ -145,12 +141,6 @@ export const updateCustomerController: RequestHandler = async (req, res) => {
   }
   if (body.currentDebt !== undefined) {
     updates.currentDebt = body.currentDebt;
-  }
-  if (body.loyaltyTier !== undefined) {
-    updates.loyaltyTier = body.loyaltyTier;
-  }
-  if (body.loyaltyPoints !== undefined) {
-    updates.loyaltyPoints = body.loyaltyPoints;
   }
 
   const data = await updateCustomerService({

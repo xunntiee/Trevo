@@ -289,6 +289,14 @@ export default function OrderDetailPage() {
               </div>
 
               <div className="mt-4 grid gap-2 rounded-2xl border border-border/70 bg-muted/10 p-4 text-sm md:grid-cols-2">
+                <SummaryText
+                  label="Khuyến mãi"
+                  value={
+                    order.promotionCode
+                      ? `${order.promotionName || order.promotionCode} (${order.promotionCode})`
+                      : "-"
+                  }
+                />
                 <SummaryText label="Giảm giá" value={formatCurrency(order.discountAmount)} />
                 <SummaryText label="Phí giao hàng" value={formatCurrency(order.shippingFee)} />
                 <SummaryText label="Người tạo" value={order.createdBy || "Hệ thống"} />

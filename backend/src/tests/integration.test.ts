@@ -16,6 +16,7 @@ import {
   orders,
   organization,
   paymentTransactions,
+  promotions,
   stockTransactions,
 } from "../db/schema";
 
@@ -295,6 +296,72 @@ async function main() {
     });
     assert(customerMember.id);
     assert(customerOwner.id);
+
+    const loyaltyManualUpdate = await requestRaw(
+      baseUrl,
+      "PATCH",
+      `/api/v1/customers/${customerOwner.id}`,
+      {
+        headers: ownerHeaders,
+        body: {
+          loyaltyTier: "Gold",
+          loyaltyPoints: 999,
+        },
+      }
+    );
+    assert.equal(loyaltyManualUpdate.status, 400);
+
+    const promotion = await request(baseUrl, "POST", "/api/v1/promotions", {
+      headers: ownerHeaders,
+      body: {
+        code: `ITPROMO-${unique}`,
+        name: `Integration Promo ${unique}`,
+        discountType: "fixed",
+        discountValue: 10000,
+        minOrderSubtotal: 50000,
+      },
+    });
+
+    const promotedOrder = await request(baseUrl, "POST", "/api/v1/orders", {
+      headers: ownerHeaders,
+      body: {
+        customerId: customerOwner.id,
+        promotionCode: promotion.code,
+        items: [{ productId, quantity: 1 }],
+        paymentMethod: "cash",
+        notes: "integration promotion order",
+      },
+    });
+    assert.equal(promotedOrder.promotionCode, promotion.code);
+
+    const promotionAfterCreate = await db.query.promotions.findFirst({
+      where: and(
+        eq(promotions.organizationId, ownerMembership.organizationId),
+        eq(promotions.id, promotion.id)
+      ),
+      columns: {
+        usedCount: true,
+      },
+    });
+    assert.equal(promotionAfterCreate?.usedCount, 1);
+
+    await request(baseUrl, "PATCH", `/api/v1/orders/${promotedOrder.id}/status`, {
+      headers: ownerHeaders,
+      body: {
+        status: "cancelled",
+      },
+    });
+
+    const promotionAfterCancel = await db.query.promotions.findFirst({
+      where: and(
+        eq(promotions.organizationId, ownerMembership.organizationId),
+        eq(promotions.id, promotion.id)
+      ),
+      columns: {
+        usedCount: true,
+      },
+    });
+    assert.equal(promotionAfterCancel?.usedCount, 0);
 
     const memberCustomerList = await request(baseUrl, "GET", "/api/v1/customers", {
       headers: memberHeaders,
