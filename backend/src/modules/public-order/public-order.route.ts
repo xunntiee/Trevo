@@ -3,14 +3,17 @@ import { asyncHandler } from "../../lib/async-handler";
 import { validateRequest } from "../../middlewares/validate-request.middleware";
 import {
   createPublicOrderController,
+  demoPaymentCallbackController,
   getPublicOrderStatusController,
-  initPublicPaymentController,
+  initPublicPaymentWithProviderController,
   listPublicProductsController,
-  mockPaymentCallbackController,
+  vnpayIpnController,
+  vnpayReturnController,
 } from "./public-order.controller";
 import {
   createPublicOrderBodySchema,
-  mockPaymentCallbackBodySchema,
+  demoPaymentCallbackBodySchema,
+  initPublicPaymentBodySchema,
   orgSlugParamsSchema,
   publicOrderParamsSchema,
 } from "./public-order.validation";
@@ -34,13 +37,25 @@ publicOrderRouter.get(
 );
 publicOrderRouter.post(
   "/:orgSlug/orders/:orderId/payment/init",
-  validateRequest({ params: publicOrderParamsSchema }),
-  asyncHandler(initPublicPaymentController)
+  validateRequest({ params: publicOrderParamsSchema, body: initPublicPaymentBodySchema }),
+  asyncHandler(initPublicPaymentWithProviderController)
+);
+publicOrderRouter.post(
+  "/payments/demo-callback",
+  validateRequest({ body: demoPaymentCallbackBodySchema }),
+  asyncHandler(demoPaymentCallbackController)
+);
+publicOrderRouter.post(
+  "/payments/manual-confirm",
+  validateRequest({ body: demoPaymentCallbackBodySchema }),
+  asyncHandler(demoPaymentCallbackController)
 );
 publicOrderRouter.post(
   "/payments/mock-callback",
-  validateRequest({ body: mockPaymentCallbackBodySchema }),
-  asyncHandler(mockPaymentCallbackController)
+  validateRequest({ body: demoPaymentCallbackBodySchema }),
+  asyncHandler(demoPaymentCallbackController)
 );
+publicOrderRouter.get("/payments/vnpay-return", asyncHandler(vnpayReturnController));
+publicOrderRouter.get("/payments/vnpay-ipn", asyncHandler(vnpayIpnController));
 
 export default publicOrderRouter;

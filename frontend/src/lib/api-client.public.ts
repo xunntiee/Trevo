@@ -46,14 +46,31 @@ export async function initPublicPayment(orgSlug: string, orderId: string) {
   return response.data.data;
 }
 
-export async function mockPublicPaymentCallback(payload: {
+export async function initPublicPaymentWithProvider(
+  orgSlug: string,
+  orderId: string,
+  provider?: "vnpay" | "bank_transfer"
+) {
+  const response = await publicApi.post<ApiEnvelope<PublicPaymentInit>>(
+    `/${orgSlug}/orders/${orderId}/payment/init`,
+    {
+      provider,
+    },
+  );
+  return response.data.data;
+}
+
+export async function confirmManualPublicPayment(payload: {
   paymentToken: string;
   providerTransactionId: string;
   status: "paid" | "failed";
+  provider?: "vnpay" | "bank_transfer";
 }) {
   const response = await publicApi.post<ApiEnvelope<PublicOrderStatus>>(
-    "/payments/mock-callback",
+    "/payments/manual-confirm",
     payload,
   );
   return response.data.data;
 }
+
+export const confirmPublicPaymentDemo = confirmManualPublicPayment;

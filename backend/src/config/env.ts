@@ -28,21 +28,23 @@ const envSchema = z.object({
     .enum(["development", "test", "production"])
     .optional()
     .default("development"),
-  PORT: z.coerce.number().int().positive().default(4000),
+  PORT: z.coerce.number().int().positive().default(4400),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
-  APP_BASE_URL: z.string().url().default("http://localhost:4000"),
+  APP_BASE_URL: z.string().url().default("http://localhost:4400"),
   BETTER_AUTH_SECRET: z.string().optional(),
   CORS_ORIGINS: z
     .string()
     .default(
       "http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5517,http://127.0.0.1:5517"
       + ",http://localhost:7617,http://127.0.0.1:7617"
+      + ",http://localhost:17617,http://127.0.0.1:17617"
     ),
   TRUSTED_ORIGINS: z
     .string()
     .default(
       "http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5517,http://127.0.0.1:5517"
       + ",http://localhost:7617,http://127.0.0.1:7617"
+      + ",http://localhost:17617,http://127.0.0.1:17617"
     ),
   PUBLIC_PAYMENT_SECRET: z.string().min(1, "PUBLIC_PAYMENT_SECRET is required"),
   PUBLIC_ORDER_TIMEOUT_MINUTES: z.coerce.number().int().positive().default(15),
@@ -55,6 +57,15 @@ const envSchema = z.object({
   CACHE_PUBLIC_PRODUCTS_TTL_SECONDS: z.coerce.number().int().positive().default(120),
   CACHE_EXTERNAL_PRODUCTS_TTL_SECONDS: z.coerce.number().int().positive().default(60),
   CACHE_EXTERNAL_CATEGORIES_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+  VNPAY_TMN_CODE: z.string().trim().optional(),
+  VNPAY_HASH_SECRET: z.string().trim().optional(),
+  VNPAY_PAYMENT_URL: z
+    .string()
+    .url()
+    .default("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"),
+  VNPAY_RETURN_URL: z.string().url().optional(),
+  VNPAY_ORDER_TYPE: z.string().trim().default("other"),
+  VNPAY_LOCALE: z.enum(["vn", "en"]).default("vn"),
 
   // SMTP configuration — leave empty to use console transport (logs emails to stdout)
   SMTP_HOST: z.string().optional(),
@@ -73,7 +84,7 @@ const envSchema = z.object({
   UPLOAD_PUBLIC_BASE_URL: z.string().optional(),
 
   // Frontend URL for building links in emails
-  FRONTEND_BASE_URL: z.string().url().default("http://localhost:7617"),
+  FRONTEND_BASE_URL: z.string().url().default("http://127.0.0.1:5176"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

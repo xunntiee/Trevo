@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const publicPaymentProviderSchema = z.enum(["vnpay", "bank_transfer"]);
+
 export const orgSlugParamsSchema = z.object({
   orgSlug: z.string().trim().min(1),
 });
@@ -25,8 +27,15 @@ export const createPublicOrderBodySchema = z.object({
     .max(50),
 });
 
-export const mockPaymentCallbackBodySchema = z.object({
+export const initPublicPaymentBodySchema = z
+  .object({
+    provider: publicPaymentProviderSchema.optional(),
+  })
+  .default({});
+
+export const demoPaymentCallbackBodySchema = z.object({
   paymentToken: z.string().trim().min(10),
   providerTransactionId: z.string().trim().min(1),
   status: z.enum(["paid", "failed"]),
+  provider: publicPaymentProviderSchema.optional(),
 });

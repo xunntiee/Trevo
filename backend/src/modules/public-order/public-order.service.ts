@@ -13,6 +13,16 @@ import {
 import { env } from "../../config/env";
 import { HttpError } from "../../lib/http-error";
 import {
+  parseOrganizationMetadata,
+  type PublicPaymentProvider,
+} from "../../lib/organization-metadata";
+import {
+  buildVnpayPaymentUrl,
+  isVnpayPaymentSuccess,
+  sanitizeVnpayOrderInfo,
+  verifyVnpayResponse,
+} from "../../lib/vnpay";
+import {
   getQuantityRuleError,
   resolveEffectiveSellingPrice,
   resolvePriceSource,
@@ -41,16 +51,36 @@ type PaymentCallbackStatus = "paid" | "failed";
 type PaymentTokenPayload = {
   organizationId: string;
   orderId: string;
-  provider: string;
+  provider: PublicPaymentProvider;
   providerTransactionId: string;
   exp: number;
+};
+
+type PublicPaymentInitResponse = {
+  orderId: string;
+  orderNumber: string;
+  total: number;
+  paymentStatus: string;
+  provider: PublicPaymentProvider;
+  paymentAction: "redirect_url" | "bank_transfer_instructions";
+  paymentToken: string;
+  providerTransactionId: string;
+  expiresInSeconds: number;
+  paymentUrl?: string;
+  bankTransferInstructions?: {
+    bankName: string;
+    accountNumber: string;
+    accountHolder: string;
+    transferContent: string;
+  };
 };
 
 type PublicOrderTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const PUBLIC_ORDER_TIMEOUT_MS = env.PUBLIC_ORDER_TIMEOUT_MINUTES * 60 * 1000;
 const PAYMENT_TOKEN_TTL_MS = PUBLIC_ORDER_TIMEOUT_MS;
-const MOCK_PAYMENT_PROVIDER = "mock";
+const VNPAY_PAYMENT_PROVIDER: PublicPaymentProvider = "vnpay";
+const BANK_TRANSFER_PAYMENT_PROVIDER: PublicPaymentProvider = "bank_transfer";
 const PUBLIC_ORDER_TIMEOUT_CANCEL_REASON = "payment_timeout";
 
 type IncomeDbLike = Pick<typeof db, "query" | "insert">;
@@ -119,6 +149,163 @@ function verifyPaymentToken(token: string): PaymentTokenPayload {
   return payload;
 }
 
+function resolvePublicPaymentProvider(
+  organizationMetadataRaw: unknown,
+  preferredProvider?: PublicPaymentProvider
+) {
+  const metadata = parseOrganizationMetadata(organizationMetadataRaw);
+  return preferredProvider ?? metadata.payment.provider ?? BANK_TRANSFER_PAYMENT_PROVIDER;
+}
+
+function getVnpayConfig() {
+  if (!env.VNPAY_TMN_CODE || !env.VNPAY_HASH_SECRET) {
+    throw new HttpError(
+      400,
+      "VNPAY chua duoc cau hinh. Vui long thiet lap VNPAY_TMN_CODE va VNPAY_HASH_SECRET."
+    );
+  }
+
+  return {
+    tmnCode: env.VNPAY_TMN_CODE,
+    hashSecret: env.VNPAY_HASH_SECRET,
+    paymentUrl: env.VNPAY_PAYMENT_URL,
+    returnUrl: env.VNPAY_RETURN_URL ?? `${env.APP_BASE_URL.replace(/\/$/, "")}/api/public/payments/vnpay-return`,
+    orderType: env.VNPAY_ORDER_TYPE,
+    locale: env.VNPAY_LOCALE,
+  };
+}
+
+function generateProviderTransactionId(provider: PublicPaymentProvider) {
+  const compactId = `${Date.now()}${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
+  if (provider === VNPAY_PAYMENT_PROVIDER) {
+    return `VNP${compactId}`.slice(0, 64);
+  }
+
+  return `BNK${compactId}`.slice(0, 64);
+}
+
+function resolveClientIp(rawIp?: string) {
+  const fallback = "127.0.0.1";
+  if (!rawIp) {
+    return fallback;
+  }
+
+  const normalized = rawIp
+    .split(",")[0]
+    ?.trim()
+    .replace(/^::ffff:/, "");
+
+  return normalized || fallback;
+}
+
+function buildVnpayRedirectTarget(input: {
+  providerTransactionId: string;
+  orderNumber: string;
+  total: number;
+  clientIp?: string;
+}) {
+  const config = getVnpayConfig();
+  return buildVnpayPaymentUrl({
+    tmnCode: config.tmnCode,
+    hashSecret: config.hashSecret,
+    paymentUrl: config.paymentUrl,
+    returnUrl: config.returnUrl,
+    txnRef: input.providerTransactionId,
+    amount: input.total,
+    ipAddr: resolveClientIp(input.clientIp),
+    locale: config.locale,
+    orderInfo: sanitizeVnpayOrderInfo(`Thanh toan ${input.orderNumber}`),
+    orderType: config.orderType,
+    expireMinutes: env.PUBLIC_ORDER_TIMEOUT_MINUTES,
+  }).paymentUrl;
+}
+
+function buildPublicOrderFrontendUrl(input: {
+  orgSlug: string;
+  orderId: string;
+  paymentStatus: string;
+  provider: PublicPaymentProvider;
+  responseCode?: string;
+  transactionStatus?: string;
+  message?: string;
+}) {
+  const url = new URL(
+    `${env.FRONTEND_BASE_URL.replace(/\/$/, "")}/${input.orgSlug}/order/${input.orderId}`
+  );
+  url.searchParams.set("paymentStatus", input.paymentStatus);
+  url.searchParams.set("paymentProvider", input.provider);
+  if (input.responseCode) {
+    url.searchParams.set("responseCode", input.responseCode);
+  }
+  if (input.transactionStatus) {
+    url.searchParams.set("transactionStatus", input.transactionStatus);
+  }
+  if (input.message) {
+    url.searchParams.set("paymentMessage", input.message);
+  }
+  return url.toString();
+}
+
+function buildPublicPaymentInitResponse(
+  input: {
+    orderId: string;
+    orderNumber: string;
+    total: number;
+    paymentStatus: string;
+    paymentToken: string;
+    providerTransactionId: string;
+    provider: PublicPaymentProvider;
+    paymentUrl?: string;
+  },
+  organizationMetadataRaw: unknown,
+  organizationName: string
+): PublicPaymentInitResponse {
+  const metadata = parseOrganizationMetadata(organizationMetadataRaw);
+  const baseResponse: PublicPaymentInitResponse = {
+    orderId: input.orderId,
+    orderNumber: input.orderNumber,
+    total: input.total,
+    paymentStatus: input.paymentStatus,
+    provider: input.provider,
+    paymentAction:
+      input.provider === BANK_TRANSFER_PAYMENT_PROVIDER
+        ? "bank_transfer_instructions"
+        : "redirect_url",
+    paymentToken: input.paymentToken,
+    providerTransactionId: input.providerTransactionId,
+    expiresInSeconds: Math.floor(PAYMENT_TOKEN_TTL_MS / 1000),
+    paymentUrl: input.provider === VNPAY_PAYMENT_PROVIDER ? input.paymentUrl : undefined,
+  };
+
+  if (input.provider === VNPAY_PAYMENT_PROVIDER) {
+    if (!input.paymentUrl) {
+      throw new HttpError(500, "Khong tao duoc URL thanh toan VNPAY.");
+    }
+    return baseResponse;
+  }
+
+  if (input.provider !== BANK_TRANSFER_PAYMENT_PROVIDER) {
+    return baseResponse;
+  }
+
+  if (!metadata.payment.bankName || !metadata.payment.accountNumber) {
+    throw new HttpError(
+      400,
+      "Tổ chức chưa cấu hình đầy đủ thông tin chuyển khoản cho thanh toán công khai."
+    );
+  }
+
+  return {
+    ...baseResponse,
+    bankTransferInstructions: {
+      bankName: metadata.payment.bankName,
+      accountNumber: metadata.payment.accountNumber,
+      accountHolder: metadata.payment.accountHolder || organizationName,
+      transferContent: input.orderNumber,
+    },
+  };
+}
+
 async function getOrganizationBySlug(orgSlug: string) {
   const org = await db.query.organization.findFirst({
     where: eq(organization.slug, orgSlug),
@@ -127,6 +314,7 @@ async function getOrganizationBySlug(orgSlug: string) {
       name: true,
       slug: true,
       logo: true,
+      metadata: true,
     },
   });
 
@@ -218,6 +406,7 @@ async function lockPublicOrderTx(
       total: orders.total,
       status: orders.status,
       paymentStatus: orders.paymentStatus,
+      paymentMethod: orders.paymentMethod,
       shippingStatus: orders.shippingStatus,
       createdAt: orders.createdAt,
       updatedAt: orders.updatedAt,
@@ -226,7 +415,7 @@ async function lockPublicOrderTx(
   return lockedOrder ?? null;
 }
 
-async function listPendingMockPaymentTransactionsTx(
+async function listPendingPublicPaymentTransactionsTx(
   tx: PublicOrderTx,
   organizationId: string,
   orderId: string
@@ -235,11 +424,11 @@ async function listPendingMockPaymentTransactionsTx(
     where: and(
       eq(paymentTransactions.organizationId, organizationId),
       eq(paymentTransactions.orderId, orderId),
-      eq(paymentTransactions.provider, MOCK_PAYMENT_PROVIDER),
       eq(paymentTransactions.status, "pending")
     ),
     columns: {
       id: true,
+      provider: true,
       paymentToken: true,
       providerTransactionId: true,
       initiatedAt: true,
@@ -260,7 +449,7 @@ function getLatestPublicOrderActivityMs(
   return Math.max(orderCreatedAtMs, latestPaymentActivityMs);
 }
 
-async function failPendingMockPaymentTransactionsTx(
+async function failPendingPublicPaymentTransactionsTx(
   tx: PublicOrderTx,
   input: {
     organizationId: string;
@@ -272,7 +461,7 @@ async function failPendingMockPaymentTransactionsTx(
 ) {
   const callbackPayload = JSON.stringify({
     source: input.reason,
-    provider: MOCK_PAYMENT_PROVIDER,
+    provider: "system_cleanup",
     status: "failed",
     handledAt: input.now.toISOString(),
   });
@@ -289,7 +478,6 @@ async function failPendingMockPaymentTransactionsTx(
       and(
         eq(paymentTransactions.organizationId, input.organizationId),
         eq(paymentTransactions.orderId, input.orderId),
-        eq(paymentTransactions.provider, MOCK_PAYMENT_PROVIDER),
         eq(paymentTransactions.status, "pending")
       )
     )
@@ -378,6 +566,7 @@ function buildPublicOrderStockTransactions(
 
 export async function listPublicProductsService(orgSlug: string) {
   const org = await getOrganizationBySlug(orgSlug);
+  const organizationMetadata = parseOrganizationMetadata(org.metadata);
 
   const [categoryRows, productRows] = await Promise.all([
     db.query.categories.findMany({
@@ -433,7 +622,13 @@ export async function listPublicProductsService(orgSlug: string) {
   }));
 
   return {
-    organization: org,
+    organization: {
+      id: org.id,
+      name: org.name,
+      slug: org.slug,
+      logo: org.logo,
+      paymentProvider: organizationMetadata.payment.provider,
+    },
     products: mappedProducts,
   };
 }
@@ -621,8 +816,15 @@ export async function getPublicOrderStatusService(orgSlug: string, orderId: stri
   return order;
 }
 
-export async function initPublicPaymentService(orgSlug: string, orderId: string) {
+export async function initPublicPaymentService(
+  orgSlug: string,
+  orderId: string,
+  preferredProvider?: PublicPaymentProvider,
+  clientIp?: string
+) {
   const org = await getOrganizationBySlug(orgSlug);
+  const paymentProvider = resolvePublicPaymentProvider(org.metadata, preferredProvider);
+
   return db.transaction(async (tx) => {
     const lockedOrder = await lockPublicOrderTx(tx, {
       organizationId: org.id,
@@ -657,29 +859,46 @@ export async function initPublicPaymentService(orgSlug: string, orderId: string)
     }
 
     const now = new Date();
-    const pendingPaymentRows = await listPendingMockPaymentTransactionsTx(
+    const pendingPaymentRows = await listPendingPublicPaymentTransactionsTx(
       tx,
       lockedOrder.organizationId,
       lockedOrder.id
     );
-    const activePendingTx = pendingPaymentRows.find((row) => {
-      return now.getTime() - new Date(row.initiatedAt).getTime() < PAYMENT_TOKEN_TTL_MS;
-    });
+    const activePendingTx = pendingPaymentRows.find(
+      (row) =>
+        row.provider === paymentProvider &&
+        now.getTime() - new Date(row.initiatedAt).getTime() < PAYMENT_TOKEN_TTL_MS
+    );
 
     if (activePendingTx?.paymentToken) {
-      return {
-        orderId: lockedOrder.id,
-        orderNumber: lockedOrder.orderNumber,
-        total: lockedOrder.total,
-        paymentStatus: lockedOrder.paymentStatus,
-        paymentToken: activePendingTx.paymentToken,
-        providerTransactionId: activePendingTx.providerTransactionId,
-        expiresInSeconds: Math.floor(PAYMENT_TOKEN_TTL_MS / 1000),
-      };
+      const paymentUrl =
+        paymentProvider === VNPAY_PAYMENT_PROVIDER
+          ? buildVnpayRedirectTarget({
+              providerTransactionId: activePendingTx.providerTransactionId,
+              orderNumber: lockedOrder.orderNumber,
+              total: lockedOrder.total,
+              clientIp,
+            })
+          : undefined;
+
+      return buildPublicPaymentInitResponse(
+        {
+          orderId: lockedOrder.id,
+          orderNumber: lockedOrder.orderNumber,
+          total: lockedOrder.total,
+          paymentStatus: lockedOrder.paymentStatus,
+          provider: paymentProvider,
+          paymentToken: activePendingTx.paymentToken,
+          providerTransactionId: activePendingTx.providerTransactionId,
+          paymentUrl,
+        },
+        org.metadata,
+        org.name
+      );
     }
 
     if (pendingPaymentRows.length > 0) {
-      await failPendingMockPaymentTransactionsTx(tx, {
+      await failPendingPublicPaymentTransactionsTx(tx, {
         organizationId: lockedOrder.organizationId,
         orderId: lockedOrder.id,
         now,
@@ -688,20 +907,29 @@ export async function initPublicPaymentService(orgSlug: string, orderId: string)
       });
     }
 
-    const providerTransactionId = `${MOCK_PAYMENT_PROVIDER}_${randomUUID()}`;
+    const providerTransactionId = generateProviderTransactionId(paymentProvider);
     const paymentToken = buildPaymentToken({
       organizationId: lockedOrder.organizationId,
       orderId: lockedOrder.id,
-      provider: MOCK_PAYMENT_PROVIDER,
+      provider: paymentProvider,
       providerTransactionId,
       exp: now.getTime() + PAYMENT_TOKEN_TTL_MS,
     });
+    const paymentUrl =
+      paymentProvider === VNPAY_PAYMENT_PROVIDER
+        ? buildVnpayRedirectTarget({
+            providerTransactionId,
+            orderNumber: lockedOrder.orderNumber,
+            total: lockedOrder.total,
+            clientIp,
+          })
+        : undefined;
 
     await tx.insert(paymentTransactions).values({
       id: randomUUID(),
       organizationId: lockedOrder.organizationId,
       orderId: lockedOrder.id,
-      provider: MOCK_PAYMENT_PROVIDER,
+      provider: paymentProvider,
       providerTransactionId,
       paymentToken,
       amount: lockedOrder.total,
@@ -710,9 +938,10 @@ export async function initPublicPaymentService(orgSlug: string, orderId: string)
       requestPayload: JSON.stringify({
         orderId: lockedOrder.id,
         orderNumber: lockedOrder.orderNumber,
-        provider: MOCK_PAYMENT_PROVIDER,
+        provider: paymentProvider,
         providerTransactionId,
         expiresInSeconds: Math.floor(PAYMENT_TOKEN_TTL_MS / 1000),
+        paymentUrl,
       }),
       callbackPayload: null,
       initiatedAt: now,
@@ -722,30 +951,61 @@ export async function initPublicPaymentService(orgSlug: string, orderId: string)
       updatedAt: now,
     });
 
-    return {
-      orderId: lockedOrder.id,
-      orderNumber: lockedOrder.orderNumber,
-      total: lockedOrder.total,
-      paymentStatus: lockedOrder.paymentStatus,
-      paymentToken,
-      providerTransactionId,
-      expiresInSeconds: Math.floor(PAYMENT_TOKEN_TTL_MS / 1000),
-    };
+    return buildPublicPaymentInitResponse(
+      {
+        orderId: lockedOrder.id,
+        orderNumber: lockedOrder.orderNumber,
+        total: lockedOrder.total,
+        paymentStatus: lockedOrder.paymentStatus,
+        provider: paymentProvider,
+        paymentToken,
+        providerTransactionId,
+        paymentUrl,
+      },
+      org.metadata,
+      org.name
+    );
+  });
+}
+
+async function getPublicPaymentTransactionByProviderTransactionId(
+  provider: PublicPaymentProvider,
+  providerTransactionId: string
+) {
+  return db.query.paymentTransactions.findFirst({
+    where: and(
+      eq(paymentTransactions.provider, provider),
+      eq(paymentTransactions.providerTransactionId, providerTransactionId)
+    ),
+    columns: {
+      id: true,
+      organizationId: true,
+      orderId: true,
+      provider: true,
+      providerTransactionId: true,
+      paymentToken: true,
+      amount: true,
+      status: true,
+      currency: true,
+    },
   });
 }
 
 export async function confirmPublicPaymentByTokenService(
   paymentToken: string,
   status: PaymentCallbackStatus,
-  providerTransactionId: string
+  providerTransactionId: string,
+  provider?: PublicPaymentProvider,
+  callbackPayload?: unknown
 ) {
   const payload = verifyPaymentToken(paymentToken);
-  if (payload.provider !== MOCK_PAYMENT_PROVIDER) {
-    throw new HttpError(400, "Unsupported payment provider");
-  }
 
   if (providerTransactionId !== payload.providerTransactionId) {
     throw new HttpError(400, "Payment transaction mismatch");
+  }
+
+  if (provider && provider !== payload.provider) {
+    throw new HttpError(400, "Payment provider mismatch");
   }
 
   const targetPaymentStatus = status === "paid" ? "paid" : "failed";
@@ -816,12 +1076,14 @@ export async function confirmPublicPaymentByTokenService(
       .update(paymentTransactions)
       .set({
         status: targetPaymentStatus,
-        callbackPayload: JSON.stringify({
-          paymentToken,
-          provider: payload.provider,
-          providerTransactionId,
-          status,
-        }),
+        callbackPayload: JSON.stringify(
+          callbackPayload ?? {
+            paymentToken,
+            provider: payload.provider,
+            providerTransactionId,
+            status,
+          }
+        ),
         completedAt: status === "paid" ? now : null,
         failedAt: status === "failed" ? now : null,
         updatedAt: now,
@@ -874,6 +1136,14 @@ export async function confirmPublicPaymentByTokenService(
           lockedOrder.paymentStatus === "paid" && status === "failed"
             ? lockedOrder.paymentStatus
             : targetPaymentStatus,
+        paymentMethod:
+          status === "paid"
+            ? payload.provider === VNPAY_PAYMENT_PROVIDER
+              ? "gateway"
+              : "bank_transfer"
+            : lockedOrder.paymentStatus === "paid"
+              ? lockedOrder.paymentMethod
+              : "public",
         shippingStatus: nextShippingStatus,
         updatedAt: now,
       })
@@ -922,6 +1192,250 @@ export async function confirmPublicPaymentByTokenService(
   return updated;
 }
 
+async function getPublicPaymentRedirectContext(
+  providerTransactionId: string,
+  provider: PublicPaymentProvider
+) {
+  const paymentTx = await getPublicPaymentTransactionByProviderTransactionId(
+    provider,
+    providerTransactionId
+  );
+  if (!paymentTx) {
+    return null;
+  }
+
+  const [org, order] = await Promise.all([
+    db.query.organization.findFirst({
+      where: eq(organization.id, paymentTx.organizationId),
+      columns: {
+        slug: true,
+      },
+    }),
+    db.query.orders.findFirst({
+      where: and(
+        eq(orders.id, paymentTx.orderId),
+        eq(orders.organizationId, paymentTx.organizationId),
+        eq(orders.isPublicOrder, true)
+      ),
+      columns: {
+        id: true,
+        paymentStatus: true,
+      },
+    }),
+  ]);
+
+  if (!org?.slug || !order) {
+    return null;
+  }
+
+  return {
+    paymentTx,
+    orgSlug: org.slug,
+    orderId: order.id,
+    paymentStatus: order.paymentStatus,
+  };
+}
+
+export async function confirmPublicPaymentByProviderTransactionService(input: {
+  provider: PublicPaymentProvider;
+  providerTransactionId: string;
+  status: PaymentCallbackStatus;
+  callbackPayload?: unknown;
+}) {
+  const paymentTx = await getPublicPaymentTransactionByProviderTransactionId(
+    input.provider,
+    input.providerTransactionId
+  );
+
+  if (!paymentTx) {
+    throw new HttpError(404, "Payment transaction not found");
+  }
+
+  if (!paymentTx.paymentToken) {
+    throw new HttpError(400, "Payment transaction is missing payment token");
+  }
+
+  return confirmPublicPaymentByTokenService(
+    paymentTx.paymentToken,
+    input.status,
+    input.providerTransactionId,
+    input.provider,
+    input.callbackPayload
+  );
+}
+
+export async function handleVnpayReturnService(
+  query: Record<string, string | string[] | undefined>
+) {
+  const fallbackUrl = new URL(env.FRONTEND_BASE_URL.replace(/\/$/, ""));
+  const rawTxnRef =
+    typeof query.vnp_TxnRef === "string"
+      ? query.vnp_TxnRef
+      : Array.isArray(query.vnp_TxnRef)
+        ? (query.vnp_TxnRef[0] ?? "")
+        : "";
+
+  const redirectContext = rawTxnRef
+    ? await getPublicPaymentRedirectContext(rawTxnRef, VNPAY_PAYMENT_PROVIDER)
+    : null;
+  const verified = verifyVnpayResponse(query, getVnpayConfig().hashSecret);
+
+  if (!verified.isValid) {
+    if (redirectContext) {
+      return buildPublicOrderFrontendUrl({
+        orgSlug: redirectContext.orgSlug,
+        orderId: redirectContext.orderId,
+        paymentStatus: "failed",
+        provider: VNPAY_PAYMENT_PROVIDER,
+        message: "Chu ky VNPAY khong hop le.",
+      });
+    }
+
+    fallbackUrl.searchParams.set("paymentStatus", "failed");
+    fallbackUrl.searchParams.set("paymentProvider", VNPAY_PAYMENT_PROVIDER);
+    fallbackUrl.searchParams.set("paymentMessage", "Chu ky VNPAY khong hop le.");
+    return fallbackUrl.toString();
+  }
+
+  const providerTransactionId = verified.params.vnp_TxnRef ?? "";
+  const context =
+    redirectContext ??
+    (providerTransactionId
+      ? await getPublicPaymentRedirectContext(providerTransactionId, VNPAY_PAYMENT_PROVIDER)
+      : null);
+
+  if (!context) {
+    fallbackUrl.searchParams.set("paymentStatus", "failed");
+    fallbackUrl.searchParams.set("paymentProvider", VNPAY_PAYMENT_PROVIDER);
+    fallbackUrl.searchParams.set("paymentMessage", "Khong tim thay giao dich thanh toan.");
+    return fallbackUrl.toString();
+  }
+
+  const expectedAmount = Math.round(context.paymentTx.amount * 100);
+  const receivedAmount = Number.parseInt(verified.params.vnp_Amount ?? "0", 10);
+
+  if (!Number.isFinite(receivedAmount) || receivedAmount !== expectedAmount) {
+    return buildPublicOrderFrontendUrl({
+      orgSlug: context.orgSlug,
+      orderId: context.orderId,
+      paymentStatus: "failed",
+      provider: VNPAY_PAYMENT_PROVIDER,
+      responseCode: verified.params.vnp_ResponseCode,
+      transactionStatus: verified.params.vnp_TransactionStatus,
+      message: "So tien VNPAY khong khop voi don hang.",
+    });
+  }
+
+  const status: PaymentCallbackStatus = isVnpayPaymentSuccess(verified.params) ? "paid" : "failed";
+
+  try {
+    await confirmPublicPaymentByProviderTransactionService({
+      provider: VNPAY_PAYMENT_PROVIDER,
+      providerTransactionId,
+      status,
+      callbackPayload: {
+        source: "vnpay_return",
+        params: verified.params,
+      },
+    });
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.statusCode !== 409) {
+      throw error;
+    }
+  }
+
+  return buildPublicOrderFrontendUrl({
+    orgSlug: context.orgSlug,
+    orderId: context.orderId,
+    paymentStatus: status === "paid" ? "paid" : "failed",
+    provider: VNPAY_PAYMENT_PROVIDER,
+    responseCode: verified.params.vnp_ResponseCode,
+    transactionStatus: verified.params.vnp_TransactionStatus,
+    message:
+      status === "paid"
+        ? "Thanh toan VNPAY thanh cong."
+        : "Thanh toan VNPAY khong thanh cong.",
+  });
+}
+
+export async function handleVnpayIpnService(
+  query: Record<string, string | string[] | undefined>
+) {
+  const verified = verifyVnpayResponse(query, getVnpayConfig().hashSecret);
+  if (!verified.isValid) {
+    return {
+      RspCode: "97",
+      Message: "Invalid signature",
+    };
+  }
+
+  const providerTransactionId = verified.params.vnp_TxnRef ?? "";
+  if (!providerTransactionId) {
+    return {
+      RspCode: "01",
+      Message: "Order not found",
+    };
+  }
+
+  const paymentTx = await getPublicPaymentTransactionByProviderTransactionId(
+    VNPAY_PAYMENT_PROVIDER,
+    providerTransactionId
+  );
+  if (!paymentTx) {
+    return {
+      RspCode: "01",
+      Message: "Order not found",
+    };
+  }
+
+  const expectedAmount = Math.round(paymentTx.amount * 100);
+  const receivedAmount = Number.parseInt(verified.params.vnp_Amount ?? "0", 10);
+  if (!Number.isFinite(receivedAmount) || receivedAmount !== expectedAmount) {
+    return {
+      RspCode: "04",
+      Message: "Invalid amount",
+    };
+  }
+
+  if (paymentTx.status !== "pending") {
+    return {
+      RspCode: "02",
+      Message: "Order already confirmed",
+    };
+  }
+
+  const status: PaymentCallbackStatus = isVnpayPaymentSuccess(verified.params) ? "paid" : "failed";
+
+  try {
+    await confirmPublicPaymentByProviderTransactionService({
+      provider: VNPAY_PAYMENT_PROVIDER,
+      providerTransactionId,
+      status,
+      callbackPayload: {
+        source: "vnpay_ipn",
+        params: verified.params,
+      },
+    });
+
+    return {
+      RspCode: "00",
+      Message: "Confirm success",
+    };
+  } catch (error) {
+    if (error instanceof HttpError && error.statusCode === 409) {
+      return {
+        RspCode: "02",
+        Message: "Order already confirmed",
+      };
+    }
+
+    return {
+      RspCode: "99",
+      Message: "Unknown error",
+    };
+  }
+}
+
 export async function expireStalePublicOrdersService(input?: { now?: Date }) {
   const now = input?.now ?? new Date();
   const cutoff = new Date(now.getTime() - PUBLIC_ORDER_TIMEOUT_MS);
@@ -956,7 +1470,7 @@ export async function expireStalePublicOrdersService(input?: { now?: Date }) {
           return null;
         }
 
-        const pendingPaymentRows = await listPendingMockPaymentTransactionsTx(
+        const pendingPaymentRows = await listPendingPublicPaymentTransactionsTx(
           tx,
           lockedOrder.organizationId,
           lockedOrder.id
@@ -971,7 +1485,7 @@ export async function expireStalePublicOrdersService(input?: { now?: Date }) {
 
         const failedPendingPaymentRows =
           pendingPaymentRows.length > 0
-            ? await failPendingMockPaymentTransactionsTx(tx, {
+            ? await failPendingPublicPaymentTransactionsTx(tx, {
                 organizationId: lockedOrder.organizationId,
                 orderId: lockedOrder.id,
                 now,

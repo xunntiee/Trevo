@@ -26,11 +26,12 @@ He thong quan ly ban hang da to chuc cho cua hang va doanh nghiep nho, bao gom:
 
 ## Ports
 
-- Backend: `http://localhost:4000`
-- Frontend dev: `http://127.0.0.1:7617`
-- Frontend Docker: `http://localhost:7617`
+- Backend dev: `http://localhost:4400`
+- Frontend dev: `http://127.0.0.1:5176`
+- Backend Docker: `http://localhost:14000`
+- Frontend Docker: `http://localhost:17617`
 - PostgreSQL from host: `localhost:15433`
-- Redis from host: `localhost:6379`
+- Redis from host: `localhost:16379`
 
 ## Quick Start
 
@@ -66,14 +67,14 @@ npm run dev
 
 Useful URLs:
 
-- Backend: `http://localhost:4000`
-- Frontend: `http://127.0.0.1:7617`
-- Liveness: `http://localhost:4000/health/live`
-- Readiness: `http://localhost:4000/health/ready`
-- Combined health: `http://localhost:4000/health`
-- Swagger UI: `http://localhost:4000/docs`
-- OpenAPI JSON: `http://localhost:4000/docs/openapi.json`
-- Prometheus metrics: `http://localhost:4000/metrics`
+- Backend: `http://localhost:4400`
+- Frontend: `http://127.0.0.1:5176`
+- Liveness: `http://localhost:4400/health/live`
+- Readiness: `http://localhost:4400/health/ready`
+- Combined health: `http://localhost:4400/health`
+- Swagger UI: `http://localhost:4400/docs`
+- OpenAPI JSON: `http://localhost:4400/docs/openapi.json`
+- Prometheus metrics: `http://localhost:4400/metrics`
 
 ## Run With Docker
 
@@ -114,13 +115,13 @@ docker compose down
 
 Docker URLs:
 
-- Frontend: `http://localhost:7617`
-- Backend: `http://localhost:4000`
-- Liveness: `http://localhost:4000/health/live`
-- Readiness: `http://localhost:4000/health/ready`
-- Combined health: `http://localhost:4000/health`
-- Swagger UI: `http://localhost:4000/docs`
-- Prometheus metrics: `http://localhost:4000/metrics`
+- Frontend: `http://localhost:17617`
+- Backend: `http://localhost:14000`
+- Liveness: `http://localhost:14000/health/live`
+- Readiness: `http://localhost:14000/health/ready`
+- Combined health: `http://localhost:14000/health`
+- Swagger UI: `http://localhost:14000/docs`
+- Prometheus metrics: `http://localhost:14000/metrics`
 
 ## Seed Demo Data
 
@@ -248,7 +249,7 @@ npm run test:unit --prefix frontend
 Redis cache verification:
 
 ```bash
-$env:REDIS_URL="redis://127.0.0.1:6379"
+$env:REDIS_URL="redis://127.0.0.1:16379"
 npm run cachetest:redis
 ```
 
@@ -348,10 +349,11 @@ Logs:
 docker logs trevo-backend
 ```
 
-### Port 4000 is already in use
+### Port 4400 or 14000 is already in use
 
 ```powershell
-netstat -ano | findstr :4000
+netstat -ano | findstr :4400
+netstat -ano | findstr :14000
 taskkill /PID <PID> /F
 ```
 

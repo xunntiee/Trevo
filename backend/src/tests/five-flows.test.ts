@@ -946,6 +946,20 @@ async function flow3_InternalOrder() {
 // ====================================================================
 
 async function flow4_PublicOrderAndPayment() {
+  await db
+    .update(organization)
+    .set({
+      metadata: JSON.stringify({
+        payment: {
+          provider: "bank_transfer",
+          bankName: "BIDV",
+          accountNumber: "123456789",
+          accountHolder: "Flow Owner",
+          webhookSecret: "manual-confirm",
+        },
+      }),
+    })
+    .where(eq(organization.id, owner.organizationId));
   logFlow(4, "ĐƠN HÀNG CÔNG KHAI & THANH TOÁN");
 
   // --- 4.1 Tạo đơn công khai ---
@@ -994,7 +1008,7 @@ async function flow4_PublicOrderAndPayment() {
 
   // --- 4.4 Callback thanh toán thất bại ---
   logStep("Giả lập callback thanh toán thất bại");
-  await request("POST", "/api/public/payments/mock-callback", {
+  await request("POST", "/api/public/payments/manual-confirm", {
     body: {
       paymentToken: paymentInit.paymentToken,
       providerTransactionId: paymentInit.providerTransactionId,
@@ -1022,7 +1036,7 @@ async function flow4_PublicOrderAndPayment() {
 
   // --- 4.5 Callback trùng lặp không gây side-effect ---
   logStep("Callback trùng lặp idempotent");
-  await request("POST", "/api/public/payments/mock-callback", {
+  await request("POST", "/api/public/payments/manual-confirm", {
     body: {
       paymentToken: paymentInit.paymentToken,
       providerTransactionId: paymentInit.providerTransactionId,
@@ -1059,7 +1073,7 @@ async function flow4_PublicOrderAndPayment() {
     `/api/public/${orgSlug}/orders/${paidOrder.id}/payment/init`,
   );
 
-  await request("POST", "/api/public/payments/mock-callback", {
+  await request("POST", "/api/public/payments/manual-confirm", {
     body: {
       paymentToken: paidInit.paymentToken,
       providerTransactionId: paidInit.providerTransactionId,

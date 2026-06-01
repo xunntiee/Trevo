@@ -55,7 +55,7 @@ npm run loadtest:report
 PowerShell:
 
 ```powershell
-$env:LOADTEST_TARGET = "http://127.0.0.1:4000"
+$env:LOADTEST_TARGET = "http://127.0.0.1:4400"
 $env:LOADTEST_PUBLIC_ORG_SLUG = "trevo-demo"
 npm run loadtest:public
 ```

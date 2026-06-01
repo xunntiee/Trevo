@@ -399,6 +399,7 @@ export type PublicStoreProducts = {
     name: string;
     slug: string | null;
     logo: string | null;
+    paymentProvider: "vnpay" | "bank_transfer";
   };
   products: Array<{
     id: string;
@@ -444,9 +445,18 @@ export type PublicPaymentInit = {
   orderNumber: string;
   total: number;
   paymentStatus: string;
+  provider: "vnpay" | "bank_transfer";
+  paymentAction: "redirect_url" | "bank_transfer_instructions";
   paymentToken: string;
   providerTransactionId: string;
   expiresInSeconds: number;
+  paymentUrl?: string;
+  bankTransferInstructions?: {
+    bankName: string;
+    accountNumber: string;
+    accountHolder: string;
+    transferContent: string;
+  };
 };
 
 export type StockTransactionsResponse = {

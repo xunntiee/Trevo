@@ -16,6 +16,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type WorkspaceOrganization = {
   id: string;
@@ -45,6 +52,7 @@ export default function SystemSettingsPage() {
   );
 
   const [form, setForm] = useState({
+    provider: "bank_transfer" as "vnpay" | "bank_transfer",
     bankName: "",
     accountNumber: "",
     accountHolder: "",
@@ -59,6 +67,7 @@ export default function SystemSettingsPage() {
 
     const metadata = parseOrganizationMetadata(organization.metadata);
     setForm({
+      provider: metadata.payment.provider,
       bankName: metadata.payment.bankName,
       accountNumber: metadata.payment.accountNumber,
       accountHolder: metadata.payment.accountHolder,
@@ -95,22 +104,32 @@ export default function SystemSettingsPage() {
   });
 
   const metadata = parseOrganizationMetadata(organization?.metadata);
-  const paymentWebhookUrl = `${import.meta.env.VITE_API_BASE_URL ?? window.location.origin.replace(/\/$/, "")}/api/public/payments/mock-callback`;
+  const publicApiBaseUrl = `${import.meta.env.VITE_API_BASE_URL ?? window.location.origin.replace(/\/$/, "")}/api/public`;
+  const paymentReturnUrl = `${publicApiBaseUrl}/payments/vnpay-return`;
+  const paymentIpnUrl = `${publicApiBaseUrl}/payments/vnpay-ipn`;
+  const paymentWebhookUrl = `${paymentReturnUrl} | IPN: ${paymentIpnUrl}`;
 
   const onSavePayment = () => {
-    const parsed = organizationPaymentFormSchema.safeParse(form);
-    if (!parsed.success) {
-      setFieldErrors(getFieldErrors(parsed.error));
-      return;
+    if (form.provider === "bank_transfer") {
+      const parsed = organizationPaymentFormSchema.safeParse({
+        bankName: form.bankName,
+        accountNumber: form.accountNumber,
+        accountHolder: form.accountHolder,
+      });
+      if (!parsed.success) {
+        setFieldErrors(getFieldErrors(parsed.error));
+        return;
+      }
     }
 
     setFieldErrors({});
     updateMutation.mutate({
       payment: {
+        provider: form.provider,
         bankName: form.bankName.trim(),
         accountNumber: form.accountNumber.trim(),
         accountHolder: form.accountHolder.trim(),
-        webhookSecret: form.webhookSecret.trim(),
+        webhookSecret: form.webhookSecret.trim() || "manual-confirm",
       },
     });
   };
@@ -123,9 +142,12 @@ export default function SystemSettingsPage() {
     });
   };
 
+  const copyPaymentUrl = async (value: string) => {
+    await navigator.clipboard.writeText(value);
+    toast.success("Đã sao chép URL");
+  };
   const copyWebhookUrl = async () => {
-    await navigator.clipboard.writeText(paymentWebhookUrl);
-    toast.success("Đã sao chép URL webhook");
+    await copyPaymentUrl(paymentWebhookUrl);
   };
 
   return (
@@ -133,7 +155,7 @@ export default function SystemSettingsPage() {
       <PageHeader
         eyebrow="Hệ thống"
         title="Tích hợp và cài đặt thanh toán"
-        description="Quản lý truy cập bên ngoài, tích hợp demo và cấu hình thanh toán ngay trong không gian làm việc."
+        description="Quản lý truy cập bên ngoài, cấu hình VNPAY và thiết lập thanh toán công khai ngay trong không gian làm việc."
       />
 
       <ApiKeysManager
@@ -177,13 +199,39 @@ export default function SystemSettingsPage() {
             <div>
               <p className="font-medium">Han che ky thuat</p>
               <p className="mt-0.5 text-xs">
-                Hien tai Trevo su dung mock payment (thanh toan gia lap) phuc vu demo. Chua tich hop cong thanh toan that nhu VNPay, MoMo, ZaloPay.
-                Cau hinh ben duoi chi luu tru thong tin ngan hang de hien thi, khong xu ly giao dich that.
+                Trevo da ho tro `vnpay` theo luong redirect/return/IPN va `bank_transfer` cho
+                xac nhan thu cong. De thanh toan live, can cau hinh them VNPAY_TMN_CODE va
+                VNPAY_HASH_SECRET trong backend env.
               </p>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="payment-provider">Phuong thuc thanh toan cong khai</Label>
+            <Select
+              value={form.provider}
+              onValueChange={(value) =>
+                setForm((current) => ({
+                  ...current,
+                  provider: value as "vnpay" | "bank_transfer",
+                }))
+              }
+            >
+              <SelectTrigger id="payment-provider">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="vnpay">VNPay sandbox</SelectItem>
+                <SelectItem value="bank_transfer">Chuyen khoan ngan hang</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              `vnpay` se redirect khach sang cong thanh toan sandbox. `bank_transfer` tao huong
+              dan chuyen khoan va cho phep xac nhan thu cong sau khi khach chuyen tien.
+            </p>
+          </div>
+
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="payment-bank">Ngân hàng</Label>
@@ -219,25 +267,27 @@ export default function SystemSettingsPage() {
               {fieldErrors.accountNumber ? <p className="text-xs text-destructive">{fieldErrors.accountNumber}</p> : null}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="payment-webhook-secret">Webhook secret</Label>
+              <Label htmlFor="payment-webhook-secret">Ghi chú cấu hình</Label>
               <Input
                 id="payment-webhook-secret"
                 type="password"
                 value={form.webhookSecret}
                 onChange={(event) => setForm((current) => ({ ...current, webhookSecret: event.target.value }))}
-                placeholder="Nhập secret key cho gateway demo"
+                placeholder="Không bắt buộc. Trevo dùng env backend để ký số VNPAY."
               />
-              {fieldErrors.webhookSecret ? <p className="text-xs text-destructive">{fieldErrors.webhookSecret}</p> : null}
+              <p className="text-xs text-muted-foreground">
+                Trường này chỉ giữ tương thích metadata cũ. Secret thật của VNPAY không nhập ở đây.
+              </p>
             </div>
           </div>
 
           <div className="rounded-2xl border border-border/70 bg-muted/15 p-4">
             <div className="flex items-center gap-2 text-sm font-medium">
               <Webhook className="size-4" />
-              Webhook thanh toán demo
+              VNPAY return URL
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              Trevo hiện dùng endpoint callback giả lập để xác minh thanh toán trong demo.
+              URL này dùng cho browser redirect sau khi khách thanh toán xong trên VNPAY sandbox.
             </p>
             <div className="mt-3 flex gap-2">
               <Input value={paymentWebhookUrl} readOnly />

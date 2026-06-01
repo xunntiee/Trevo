@@ -556,6 +556,21 @@ async function main() {
     );
     assert.equal(qtyAfterOwnerCancel.quantities[productId], 27);
 
+    await db
+      .update(organization)
+      .set({
+        metadata: JSON.stringify({
+          payment: {
+            provider: "bank_transfer",
+            bankName: "BIDV",
+            accountNumber: "123456789",
+            accountHolder: "Integration Owner",
+            webhookSecret: "manual-confirm",
+          },
+        }),
+      })
+      .where(eq(organization.id, ownerMembership.organizationId));
+
     const publicOrder = await request(baseUrl, "POST", `/api/public/${orgSlug}/orders`, {
       body: {
         customerName: `Public Buyer ${unique}`,
@@ -582,7 +597,7 @@ async function main() {
     assert.equal(typeof publicPaymentInit.paymentToken, "string");
     assert.equal(typeof publicPaymentInit.providerTransactionId, "string");
 
-    await request(baseUrl, "POST", "/api/public/payments/mock-callback", {
+    await request(baseUrl, "POST", "/api/public/payments/manual-confirm", {
       body: {
         paymentToken: publicPaymentInit.paymentToken,
         providerTransactionId: publicPaymentInit.providerTransactionId,
@@ -622,7 +637,7 @@ async function main() {
     assert.equal(failedPaymentTx.status, "failed");
     assert.notEqual(failedPaymentTx.failedAt, null);
 
-    await request(baseUrl, "POST", "/api/public/payments/mock-callback", {
+    await request(baseUrl, "POST", "/api/public/payments/manual-confirm", {
       body: {
         paymentToken: publicPaymentInit.paymentToken,
         providerTransactionId: publicPaymentInit.providerTransactionId,
@@ -676,7 +691,7 @@ async function main() {
     assert.equal(typeof paidPaymentInit.paymentToken, "string");
     assert.equal(typeof paidPaymentInit.providerTransactionId, "string");
 
-    await request(baseUrl, "POST", "/api/public/payments/mock-callback", {
+    await request(baseUrl, "POST", "/api/public/payments/manual-confirm", {
       body: {
         paymentToken: paidPaymentInit.paymentToken,
         providerTransactionId: paidPaymentInit.providerTransactionId,
@@ -684,7 +699,7 @@ async function main() {
       },
     });
 
-    await request(baseUrl, "POST", "/api/public/payments/mock-callback", {
+    await request(baseUrl, "POST", "/api/public/payments/manual-confirm", {
       body: {
         paymentToken: paidPaymentInit.paymentToken,
         providerTransactionId: paidPaymentInit.providerTransactionId,
@@ -730,6 +745,62 @@ async function main() {
     assert.equal(paidPaymentTxRows[0]?.status, "paid");
     assert.notEqual(paidPaymentTxRows[0]?.completedAt ?? null, null);
 
+    await db
+      .update(organization)
+      .set({
+        metadata: JSON.stringify({
+          payment: {
+            provider: "bank_transfer",
+            bankName: "BIDV",
+            accountNumber: "123456789",
+            accountHolder: "Integration Owner",
+            webhookSecret: "secret123",
+          },
+        }),
+      })
+      .where(eq(organization.id, ownerMembership.organizationId));
+
+    const bankTransferPublicOrder = await request(baseUrl, "POST", `/api/public/${orgSlug}/orders`, {
+      body: {
+        customerName: `Public Bank Buyer ${unique}`,
+        customerPhone: "0900000055",
+        customerAddress: "Ho Chi Minh City",
+        items: [{ productId, quantity: 1 }],
+      },
+    });
+    assert(bankTransferPublicOrder.id);
+
+    const bankTransferInit = await request(
+      baseUrl,
+      "POST",
+      `/api/public/${orgSlug}/orders/${bankTransferPublicOrder.id}/payment/init`
+    );
+    assert.equal(bankTransferInit.provider, "bank_transfer");
+    assert.equal(bankTransferInit.paymentAction, "bank_transfer_instructions");
+    assert.equal(bankTransferInit.bankTransferInstructions?.bankName, "BIDV");
+    assert.equal(bankTransferInit.bankTransferInstructions?.accountNumber, "123456789");
+    assert.equal(
+      bankTransferInit.bankTransferInstructions?.transferContent,
+      bankTransferInit.orderNumber
+    );
+
+    await request(baseUrl, "POST", "/api/public/payments/manual-confirm", {
+      body: {
+        paymentToken: bankTransferInit.paymentToken,
+        providerTransactionId: bankTransferInit.providerTransactionId,
+        provider: "bank_transfer",
+        status: "paid",
+      },
+    });
+
+    const bankTransferStatus = await request(
+      baseUrl,
+      "GET",
+      `/api/public/${orgSlug}/orders/${bankTransferPublicOrder.id}/status`
+    );
+    assert.equal(bankTransferStatus.paymentStatus, "paid");
+    assert.equal(bankTransferStatus.status, "confirmed");
+
     const timedOutNoInitOrder = await request(baseUrl, "POST", `/api/public/${orgSlug}/orders`, {
       body: {
         customerName: `Timed Out No Init ${unique}`,
@@ -761,7 +832,7 @@ async function main() {
       `/api/v1/stocks/quantities?productIds=${productId}`,
       { headers: ownerHeaders }
     );
-    assert.equal(qtyBeforeTimeoutCleanup.quantities[productId], 23);
+    assert.equal(qtyBeforeTimeoutCleanup.quantities[productId], 22);
 
     const timedOutPaymentInit = await request(
       baseUrl,
@@ -840,7 +911,7 @@ async function main() {
       `/api/v1/stocks/quantities?productIds=${productId}`,
       { headers: ownerHeaders }
     );
-    assert.equal(qtyAfterTimeoutCleanup.quantities[productId], 26);
+    assert.equal(qtyAfterTimeoutCleanup.quantities[productId], 25);
 
     const timedOutPaymentTxRows = await db.query.paymentTransactions.findMany({
       where: and(

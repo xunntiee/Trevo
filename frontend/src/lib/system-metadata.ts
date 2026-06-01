@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const publicPaymentProviderSchema = z.enum(["vnpay", "bank_transfer"]);
+
 const organizationMetadataSchema = z.object({
   legalName: z.string().default(""),
   organizationCode: z.string().default(""),
@@ -20,12 +22,14 @@ const organizationMetadataSchema = z.object({
   invoicePrefix: z.string().default("INV"),
   payment: z
     .object({
+      provider: publicPaymentProviderSchema.default("bank_transfer"),
       bankName: z.string().default(""),
       accountNumber: z.string().default(""),
       accountHolder: z.string().default(""),
       webhookSecret: z.string().default(""),
     })
     .default({
+      provider: "bank_transfer",
       bankName: "",
       accountNumber: "",
       accountHolder: "",
@@ -43,7 +47,18 @@ const organizationMetadataSchema = z.object({
 export type OrganizationMetadata = z.infer<typeof organizationMetadataSchema>;
 
 export function parseOrganizationMetadata(raw: unknown): OrganizationMetadata {
-  const parsed = organizationMetadataSchema.safeParse(raw);
+  const normalizedRaw =
+    typeof raw === "string"
+      ? (() => {
+          try {
+            return JSON.parse(raw) as unknown;
+          } catch {
+            return raw;
+          }
+        })()
+      : raw;
+
+  const parsed = organizationMetadataSchema.safeParse(normalizedRaw);
   if (parsed.success) {
     return parsed.data;
   }

@@ -5,7 +5,7 @@
 - Node.js compatible with the installed dependencies
 - npm
 - Docker Desktop or a local PostgreSQL instance
-- ports available: `4000`, `5173`, `15433`
+- ports available: `4400`, `5176`, `14000`, `17617`, `15433`, `16379`
 
 ## Local Development Setup
 
@@ -75,10 +75,10 @@ docker compose exec backend npm run demo:seed
 
 ## URLs
 
-- frontend: `http://localhost:5173`
-- backend: `http://localhost:4000`
-- health check: `http://localhost:4000/health/ready`
-- public order: `http://localhost:5173/trevo-demo/order`
+- frontend: `http://localhost:5176`
+- backend: `http://localhost:4400`
+- health check: `http://localhost:4400/health/ready`
+- public order: `http://localhost:5176/trevo-demo/order`
 
 ## Demo Credentials
 
@@ -114,7 +114,7 @@ External API key:
 6. Print invoice.
 
 ### Flow 3: public order
-1. Open `http://localhost:5173/trevo-demo/order`.
+1. Open `http://localhost:5176/trevo-demo/order`.
 2. Add products.
 3. Enter customer/recipient details.
 4. Submit order.
@@ -124,13 +124,13 @@ External API key:
 List products:
 
 ```bash
-curl -H "x-api-key: trv_demo_landing_primary_2026" http://localhost:4000/api/external/products
+curl -H "x-api-key: trv_demo_landing_primary_2026" http://localhost:4400/api/external/products
 ```
 
 Create an order:
 
 ```bash
-curl -X POST http://localhost:4000/api/external/orders ^
+curl -X POST http://localhost:4400/api/external/orders ^
   -H "Content-Type: application/json" ^
   -H "x-api-key: trv_demo_landing_primary_2026" ^
   -d "{\"items\":[{\"productId\":\"trevo-demo-prod-paper\",\"quantity\":2}],\"customerName\":\"Landing Demo\",\"customerPhone\":\"0909999999\",\"customerAddress\":\"Ho Chi Minh City\"}"

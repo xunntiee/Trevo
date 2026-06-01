@@ -7,7 +7,7 @@ import path from "path";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    port: 7617,
+    port: 5176,
     host: "127.0.0.1",
   },
   resolve: {

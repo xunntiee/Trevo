@@ -1,9 +1,9 @@
 function resolveDefaultApiBaseUrl() {
   if (typeof window === "undefined") {
-    return "http://localhost:4000";
+    return "http://localhost:4400";
   }
 
-  return `${window.location.protocol}//${window.location.hostname}:4000`;
+  return `${window.location.protocol}//${window.location.hostname}:4400`;
 }
 
 export const runtimeApiBaseUrl =
