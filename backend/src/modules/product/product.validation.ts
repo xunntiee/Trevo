@@ -8,7 +8,9 @@ const optionalText = z
   .optional();
 
 const optionalPositiveInt = z.number().int().positive().nullable().optional();
-const optionalNonNegativeNumber = z.number().min(0).nullable().optional();
+// Money is whole VND — always integer.
+const optionalNonNegativeNumber = z.number().int().min(0).nullable().optional();
+const requiredNonNegativeMoney = z.number().int().min(0);
 const optionalDateTime = z.string().trim().datetime().nullable().optional();
 
 export const productIdParamsSchema = z.object({
@@ -35,14 +37,14 @@ export const createProductBodySchema = z.object({
   internalNote: optionalText,
   brand: optionalText,
   supplierRef: optionalText,
-  salePrice: z.number().min(0),
+  salePrice: requiredNonNegativeMoney,
   listPrice: optionalNonNegativeNumber,
   currentSellingPrice: optionalNonNegativeNumber,
   compareAtPrice: optionalNonNegativeNumber,
   promoPrice: optionalNonNegativeNumber,
   promoStartAt: optionalDateTime,
   promoEndAt: optionalDateTime,
-  costPrice: z.number().min(0),
+  costPrice: requiredNonNegativeMoney,
   unit: optionalText,
   imageUrl: optionalText,
   minOrderQty: optionalPositiveInt,
@@ -92,14 +94,14 @@ export const updateProductBodySchema = z
     internalNote: optionalText,
     brand: optionalText,
     supplierRef: optionalText,
-    salePrice: z.number().min(0).optional(),
+    salePrice: requiredNonNegativeMoney.optional(),
     listPrice: optionalNonNegativeNumber,
     currentSellingPrice: optionalNonNegativeNumber,
     compareAtPrice: optionalNonNegativeNumber,
     promoPrice: optionalNonNegativeNumber,
     promoStartAt: optionalDateTime,
     promoEndAt: optionalDateTime,
-    costPrice: z.number().min(0).optional(),
+    costPrice: requiredNonNegativeMoney.optional(),
     unit: optionalText,
     imageUrl: optionalText,
     minOrderQty: optionalPositiveInt,

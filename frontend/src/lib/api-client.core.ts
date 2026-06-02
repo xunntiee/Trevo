@@ -544,7 +544,7 @@ export type OrderRecord = {
   cancelReason: string | null;
   refundReason: string | null;
   isPublicOrder: boolean;
-  deliveryInfo: string | null;
+  deliveryInfo: unknown;
   createdBy: string | null;
   assignedTo: string | null;
   createdAt: string;
@@ -589,8 +589,8 @@ export type OrderDetail = OrderRecord & {
   timeline: Array<{
     id: string;
     action: string;
-    beforeData: string | null;
-    afterData: string | null;
+    beforeData: unknown;
+    afterData: unknown;
     createdAt: string;
     actorUserId: string | null;
     actorName: string | null;

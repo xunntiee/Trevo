@@ -29,30 +29,43 @@ export function statusBadgeClass(status: string) {
   return "border-amber-500/40 bg-amber-500/5 text-amber-600";
 }
 
-export function parseDeliveryInfo(value: string | null) {
-  if (!value) {
+export type DeliveryInfo = {
+  source?: string | null;
+  recipientName?: string | null;
+  recipientPhone?: string | null;
+  recipientAddress?: string | null;
+  expectedDeliveryAt?: string | null;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  customerAddress?: string | null;
+};
+
+// The backend stores delivery_info as jsonb, so the API returns a parsed object.
+// We still tolerate string payloads for older clients/cached responses.
+export function parseDeliveryInfo(value: unknown): DeliveryInfo | null {
+  if (value == null) {
     return null;
   }
 
-  try {
-    return JSON.parse(value) as {
-      source?: string | null;
-      recipientName?: string | null;
-      recipientPhone?: string | null;
-      recipientAddress?: string | null;
-      expectedDeliveryAt?: string | null;
-      customerName?: string | null;
-      customerPhone?: string | null;
-      customerAddress?: string | null;
-    };
-  } catch {
-    return null;
+  if (typeof value === "string") {
+    if (!value) return null;
+    try {
+      return JSON.parse(value) as DeliveryInfo;
+    } catch {
+      return null;
+    }
   }
+
+  if (typeof value === "object") {
+    return value as DeliveryInfo;
+  }
+
+  return null;
 }
 
 export function getCustomerLabel(input: {
   customer?: { name?: string | null } | null;
-  deliveryInfo: string | null;
+  deliveryInfo: unknown;
 }) {
   if (input.customer?.name) {
     return input.customer.name;
@@ -62,14 +75,25 @@ export function getCustomerLabel(input: {
   return deliveryInfo?.customerName || deliveryInfo?.recipientName || "Khach le";
 }
 
-export function parseAuditPayload(value: string | null) {
-  if (!value) {
+// Audit log before_data/after_data are jsonb — API returns parsed objects.
+// String fallback kept for compatibility.
+export function parseAuditPayload(value: unknown): Record<string, unknown> | null {
+  if (value == null) {
     return null;
   }
 
-  try {
-    return JSON.parse(value) as Record<string, unknown>;
-  } catch {
-    return null;
+  if (typeof value === "string") {
+    if (!value) return null;
+    try {
+      return JSON.parse(value) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
   }
+
+  if (typeof value === "object") {
+    return value as Record<string, unknown>;
+  }
+
+  return null;
 }

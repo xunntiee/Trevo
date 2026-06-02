@@ -324,12 +324,12 @@ async function failPendingInternalPaymentTransactionsTx(
     reason: "replaced_by_new_init";
   }
 ) {
-  const callbackPayload = JSON.stringify({
+  const callbackPayload = {
     source: input.reason,
     provider: "system_cleanup",
     status: "failed",
     handledAt: input.now.toISOString(),
-  });
+  };
 
   return tx
     .update(paymentTransactions)
@@ -434,13 +434,13 @@ function buildInternalDeliveryInfo(input: {
     return null;
   }
 
-  return JSON.stringify({
+  return {
     source: "internal_pos",
     recipientName: recipientName || null,
     recipientPhone: recipientPhone || null,
     recipientAddress: recipientAddress || null,
     expectedDeliveryAt: expectedDeliveryAt || null,
-  });
+  };
 }
 
 function buildOrderStockTransactions(
@@ -1020,10 +1020,10 @@ export async function initOrderGatewayPaymentService(input: InitOrderGatewayPaym
       amount: lockedOrder.total,
       currency: "VND",
       status: "pending",
-      requestPayload: JSON.stringify({
+      requestPayload: {
         source: "internal_gateway_init",
         paymentUrl,
-      }),
+      },
       initiatedAt: now,
       createdAt: now,
       updatedAt: now,
@@ -1311,14 +1311,13 @@ export async function confirmInternalOrderPaymentByTokenService(
       .update(paymentTransactions)
       .set({
         status: targetPaymentStatus,
-        callbackPayload: JSON.stringify(
+        callbackPayload:
           callbackPayload ?? {
             paymentToken,
             provider: INTERNAL_PAYMENT_PROVIDER,
             providerTransactionId,
             status,
-          }
-        ),
+          },
         completedAt: status === "paid" ? now : null,
         failedAt: status === "failed" ? now : null,
         updatedAt: now,

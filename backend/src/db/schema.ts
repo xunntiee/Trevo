@@ -1,13 +1,19 @@
 import {
+  bigint,
   boolean,
-  doublePrecision,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+
+// Money is stored as bigint of whole VND (no fractional unit). Mode "number"
+// keeps the runtime value as a JS number; safe because realistic VND totals
+// (~10^11 for a tỷ-scale order) stay well under Number.MAX_SAFE_INTEGER (~9*10^15).
+const money = (name: string) => bigint(name, { mode: "number" });
 
 // Better Auth tables
 export const user = pgTable("user", {
@@ -68,7 +74,7 @@ export const organization = pgTable("organization", {
   slug: text("slug").unique(),
   logo: text("logo"),
   createdAt: timestamp("created_at").notNull(),
-  metadata: text("metadata"),
+  metadata: jsonb("metadata"),
 });
 
 export const member = pgTable(
@@ -140,7 +146,7 @@ export const jobRoles = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     description: text("description"),
-    permissions: text("permissions"),
+    permissions: jsonb("permissions"),
     isSystem: boolean("is_system").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -266,9 +272,9 @@ export const promotions = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     discountType: text("discount_type").notNull().default("percentage"),
-    discountValue: doublePrecision("discount_value").notNull().default(0),
-    minOrderSubtotal: doublePrecision("min_order_subtotal").notNull().default(0),
-    maxDiscountAmount: doublePrecision("max_discount_amount"),
+    discountValue: money("discount_value").notNull().default(0),
+    minOrderSubtotal: money("min_order_subtotal").notNull().default(0),
+    maxDiscountAmount: money("max_discount_amount"),
     startsAt: timestamp("starts_at", { withTimezone: true }),
     endsAt: timestamp("ends_at", { withTimezone: true }),
     usageLimit: integer("usage_limit"),
@@ -308,16 +314,16 @@ export const products = pgTable(
     internalNote: text("internal_note"),
     brand: text("brand"),
     supplierRef: text("supplier_id").references(() => suppliers.id),
-    salePrice: doublePrecision("sale_price").notNull().default(0),
-    listPrice: doublePrecision("list_price").notNull().default(0),
-    currentSellingPrice: doublePrecision("current_selling_price")
+    salePrice: money("sale_price").notNull().default(0),
+    listPrice: money("list_price").notNull().default(0),
+    currentSellingPrice: money("current_selling_price")
       .notNull()
       .default(0),
-    compareAtPrice: doublePrecision("compare_at_price"),
-    promoPrice: doublePrecision("promo_price"),
+    compareAtPrice: money("compare_at_price"),
+    promoPrice: money("promo_price"),
     promoStartAt: timestamp("promo_start_at", { withTimezone: true }),
     promoEndAt: timestamp("promo_end_at", { withTimezone: true }),
-    costPrice: doublePrecision("cost_price").notNull().default(0),
+    costPrice: money("cost_price").notNull().default(0),
     currentStock: integer("current_stock").notNull().default(0),
     unit: text("unit"),
     imageUrl: text("image_url"),
@@ -394,7 +400,7 @@ export const purchaseOrders = pgTable(
     purchaseNumber: text("purchase_number").notNull(),
     status: text("status").notNull().default("draft"),
     notes: text("notes"),
-    totalCost: doublePrecision("total_cost").notNull().default(0),
+    totalCost: money("total_cost").notNull().default(0),
     receivedAt: timestamp("received_at", { withTimezone: true }),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     createdBy: text("created_by").references(() => user.id),
@@ -430,8 +436,8 @@ export const purchaseOrderItems = pgTable(
     productSku: text("product_sku"),
     productUnit: text("product_unit"),
     quantity: integer("quantity").notNull(),
-    unitCost: doublePrecision("unit_cost").notNull().default(0),
-    subtotal: doublePrecision("subtotal").notNull().default(0),
+    unitCost: money("unit_cost").notNull().default(0),
+    subtotal: money("subtotal").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -464,8 +470,8 @@ export const customers = pgTable(
     sourceChannel: text("source_channel"),
     preferredPaymentMethod: text("preferred_payment_method"),
     paymentTermsDays: integer("payment_terms_days"),
-    creditLimit: doublePrecision("credit_limit").notNull().default(0),
-    currentDebt: doublePrecision("current_debt").notNull().default(0),
+    creditLimit: money("credit_limit").notNull().default(0),
+    currentDebt: money("current_debt").notNull().default(0),
     loyaltyTier: text("loyalty_tier"),
     loyaltyPoints: integer("loyalty_points").notNull().default(0),
     lastPurchasedAt: timestamp("last_purchased_at", { withTimezone: true }),
@@ -535,23 +541,23 @@ export const orders = pgTable(
     paymentMethod: text("payment_method"),
     source: text("source").notNull().default("internal_pos"),
     salesChannel: text("sales_channel"),
-    subtotal: doublePrecision("subtotal").notNull().default(0),
-    discountAmount: doublePrecision("discount_amount").notNull().default(0),
+    subtotal: money("subtotal").notNull().default(0),
+    discountAmount: money("discount_amount").notNull().default(0),
     promotionCode: text("promotion_code"),
     promotionName: text("promotion_name"),
-    itemDiscountTotal: doublePrecision("item_discount_total")
+    itemDiscountTotal: money("item_discount_total")
       .notNull()
       .default(0),
-    taxTotal: doublePrecision("tax_total").notNull().default(0),
-    shippingFee: doublePrecision("shipping_fee").notNull().default(0),
-    total: doublePrecision("total").notNull().default(0),
+    taxTotal: money("tax_total").notNull().default(0),
+    shippingFee: money("shipping_fee").notNull().default(0),
+    total: money("total").notNull().default(0),
     notes: text("notes"),
     packingNotes: text("packing_notes"),
     shippingNotes: text("shipping_notes"),
     cancelReason: text("cancel_reason"),
     refundReason: text("refund_reason"),
     isPublicOrder: boolean("is_public_order").notNull().default(false),
-    deliveryInfo: text("delivery_info"),
+    deliveryInfo: jsonb("delivery_info"),
     createdBy: text("created_by").references(() => user.id),
     assignedTo: text("assigned_to").references(() => member.id),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -589,13 +595,13 @@ export const orderItems = pgTable(
     productUnit: text("product_unit"),
     productImageUrl: text("product_image_url"),
     quantity: integer("quantity").notNull(),
-    unitPrice: doublePrecision("unit_price").notNull(),
-    listPrice: doublePrecision("list_price").notNull().default(0),
-    sellingPrice: doublePrecision("selling_price").notNull().default(0),
-    discountAmount: doublePrecision("discount_amount").notNull().default(0),
-    taxAmount: doublePrecision("tax_amount").notNull().default(0),
+    unitPrice: money("unit_price").notNull(),
+    listPrice: money("list_price").notNull().default(0),
+    sellingPrice: money("selling_price").notNull().default(0),
+    discountAmount: money("discount_amount").notNull().default(0),
+    taxAmount: money("tax_amount").notNull().default(0),
     priceSource: text("price_source").notNull().default("sale_price"),
-    subtotal: doublePrecision("subtotal").notNull(),
+    subtotal: money("subtotal").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -619,11 +625,11 @@ export const paymentTransactions = pgTable(
     provider: text("provider").notNull(),
     providerTransactionId: text("provider_transaction_id").notNull(),
     paymentToken: text("payment_token"),
-    amount: doublePrecision("amount").notNull(),
+    amount: money("amount").notNull(),
     currency: text("currency").notNull().default("VND"),
     status: text("status").notNull().default("pending"),
-    requestPayload: text("request_payload"),
-    callbackPayload: text("callback_payload"),
+    requestPayload: jsonb("request_payload"),
+    callbackPayload: jsonb("callback_payload"),
     initiatedAt: timestamp("initiated_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -657,7 +663,7 @@ export const incomes = pgTable(
     name: text("name").notNull(),
     categoryId: text("category_id").notNull().default("orders"),
     referenceId: text("reference_id"),
-    amount: doublePrecision("amount").notNull(),
+    amount: money("amount").notNull(),
     expectedDate: timestamp("expected_date", { withTimezone: true }).notNull(),
     receivedDate: timestamp("received_date", { withTimezone: true }),
     notes: text("notes"),
@@ -687,7 +693,7 @@ export const expenses = pgTable(
     name: text("name").notNull(),
     categoryId: text("category_id").notNull().default("stock_in"),
     referenceId: text("reference_id"),
-    amount: doublePrecision("amount").notNull(),
+    amount: money("amount").notNull(),
     dueDate: timestamp("due_date", { withTimezone: true }).notNull(),
     completedDate: timestamp("completed_date", { withTimezone: true }),
     notes: text("notes"),
@@ -718,8 +724,8 @@ export const auditLogs = pgTable(
     action: text("action").notNull(),
     entityType: text("entity_type").notNull(),
     entityId: text("entity_id").notNull(),
-    beforeData: text("before_data"),
-    afterData: text("after_data"),
+    beforeData: jsonb("before_data"),
+    afterData: jsonb("after_data"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

@@ -85,6 +85,20 @@
       "when": 1780412400000,
       "tag": "0011_loyalty_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1780500000000,
+      "tag": "0012_jsonify_text_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1780500001000,
+      "tag": "0013_money_to_bigint",
+      "breakpoints": true
     }
   ]
 }

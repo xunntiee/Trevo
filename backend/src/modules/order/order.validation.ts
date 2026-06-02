@@ -19,7 +19,7 @@ const shippingStatusSchema = z.enum([
 const orderItemSchema = z.object({
   productId: z.string().trim().min(1),
   quantity: z.number().int().positive(),
-  unitPrice: z.number().min(0).optional(),
+  unitPrice: z.number().int().min(0).optional(),
 });
 
 const optionalText = z
@@ -52,8 +52,8 @@ export const createOrderBodySchema = z.object({
   paymentStatus: paymentStatusSchema.optional(),
   shippingStatus: shippingStatusSchema.optional(),
   promotionCode: z.string().trim().min(2).optional(),
-  discountAmount: z.number().min(0).optional(),
-  shippingFee: z.number().min(0).optional(),
+  discountAmount: z.number().int().min(0).optional(),
+  shippingFee: z.number().int().min(0).optional(),
   notes: optionalText,
   recipientName: optionalText,
   recipientPhone: optionalText,

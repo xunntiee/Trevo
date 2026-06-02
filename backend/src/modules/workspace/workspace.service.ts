@@ -81,7 +81,7 @@ function normalizeRolePermissionsInput(value: unknown) {
 
 function presentJobRole<
   T extends {
-    permissions: string | null;
+    permissions: unknown;
   },
 >(role: T) {
   const permissions =

@@ -322,12 +322,12 @@ async function ensureOrders(ownerUserId: string, ownerMemberId: string, productI
         total,
         notes: null,
         isPublicOrder: false,
-        deliveryInfo: JSON.stringify({
+        deliveryInfo: {
           source: "internal_pos",
           recipientName: "Khach hang",
           recipientPhone: "0900000000",
           recipientAddress: "Dia chi giao hang",
-        }),
+        },
         createdBy: ownerUserId,
         assignedTo: ownerMemberId,
         createdAt,

@@ -28,7 +28,7 @@ export const createPurchaseOrderBodySchema = z
         z.object({
           productId: z.string().trim().min(1),
           quantity: z.number().int().positive(),
-          unitCost: z.number().min(0).optional(),
+          unitCost: z.number().int().min(0).optional(),
         })
       )
       .min(1)

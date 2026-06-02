@@ -16,6 +16,9 @@ export type PublicPaymentProvider = z.infer<typeof publicPaymentProviderSchema>;
 export type OrganizationMetadata = z.infer<typeof organizationMetadataSchema>;
 
 export function parseOrganizationMetadata(raw: unknown): OrganizationMetadata {
+  // The metadata column is now jsonb, so Drizzle already returns a parsed value.
+  // We still tolerate legacy string payloads for callers that haven't been
+  // migrated yet (e.g. raw API inputs during the rollout window).
   const normalizedRaw =
     typeof raw === "string"
       ? (() => {

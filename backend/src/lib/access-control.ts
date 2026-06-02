@@ -39,7 +39,7 @@ export type MembershipRecord = {
   jobRoleId: string | null;
   jobRoleName: string | null;
   jobRoleIsActive: boolean | null;
-  jobRolePermissions: string | null;
+  jobRolePermissions: unknown;
 };
 
 export type EffectiveAccessProfile = {

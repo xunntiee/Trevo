@@ -268,7 +268,7 @@ async function seedOrdersAndIncomes(users: SeedUsers) {
         total,
         notes: order.notes,
         isPublicOrder: order.isPublicOrder,
-        deliveryInfo: JSON.stringify(order.deliveryInfo),
+        deliveryInfo: order.deliveryInfo,
         createdBy,
         assignedTo,
         createdAt,

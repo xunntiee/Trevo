@@ -356,12 +356,12 @@ async function failPendingPublicPaymentTransactionsTx(
     expectedPendingCount?: number;
   }
 ) {
-  const callbackPayload = JSON.stringify({
+  const callbackPayload = {
     source: input.reason,
     provider: "system_cleanup",
     status: "failed",
     handledAt: input.now.toISOString(),
-  });
+  };
 
   const failedRows = await tx
     .update(paymentTransactions)
@@ -606,11 +606,11 @@ export async function createPublicOrderService(input: CreatePublicOrderInput) {
   const orderId = randomUUID();
   const orderNumber = generatePublicOrderNumber();
   const now = new Date();
-  const deliveryInfo = JSON.stringify({
+  const deliveryInfo = {
     customerName,
     customerPhone,
     customerAddress,
-  });
+  };
 
   await db.transaction(async (tx) => {
     await tx.insert(orders).values({
@@ -826,14 +826,14 @@ export async function initPublicPaymentService(
       amount: lockedOrder.total,
       currency: "VND",
       status: "pending",
-      requestPayload: JSON.stringify({
+      requestPayload: {
         orderId: lockedOrder.id,
         orderNumber: lockedOrder.orderNumber,
         provider: paymentProvider,
         providerTransactionId,
         expiresInSeconds: Math.floor(PAYMENT_TOKEN_TTL_MS / 1000),
         paymentUrl,
-      }),
+      },
       callbackPayload: null,
       initiatedAt: now,
       completedAt: null,
@@ -965,14 +965,13 @@ export async function confirmPublicPaymentByTokenService(
       .update(paymentTransactions)
       .set({
         status: targetPaymentStatus,
-        callbackPayload: JSON.stringify(
+        callbackPayload:
           callbackPayload ?? {
             paymentToken,
             provider: payload.provider,
             providerTransactionId,
             status,
-          }
-        ),
+          },
         completedAt: status === "paid" ? now : null,
         failedAt: status === "failed" ? now : null,
         updatedAt: now,

@@ -16,14 +16,6 @@ type AuditLogInput = {
   createdAt?: Date;
 };
 
-function serializeData(value: unknown) {
-  if (value === undefined) {
-    return null;
-  }
-
-  return JSON.stringify(value);
-}
-
 export async function createAuditLogTx(
   tx: DbTransaction,
   input: AuditLogInput
@@ -37,8 +29,8 @@ export async function createAuditLogTx(
     action: input.action,
     entityType: input.entityType,
     entityId: input.entityId,
-    beforeData: serializeData(input.beforeData),
-    afterData: serializeData(input.afterData),
+    beforeData: input.beforeData ?? null,
+    afterData: input.afterData ?? null,
     createdAt,
   });
 }

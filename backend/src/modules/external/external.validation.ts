@@ -49,8 +49,8 @@ export const createExternalOrderBodySchema = z.object({
   paymentMethod: z.string().trim().optional(),
   paymentStatus: paymentStatusSchema.optional(),
   shippingStatus: shippingStatusSchema.optional(),
-  discountAmount: z.number().min(0).optional(),
-  shippingFee: z.number().min(0).optional(),
+  discountAmount: z.number().int().min(0).optional(),
+  shippingFee: z.number().int().min(0).optional(),
   notes: optionalText,
   recipientName: optionalText,
   recipientPhone: optionalText,
@@ -61,7 +61,7 @@ export const createExternalOrderBodySchema = z.object({
       z.object({
         productId: z.string().trim().min(1),
         quantity: z.number().int().positive(),
-        unitPrice: z.number().min(0).optional(),
+        unitPrice: z.number().int().min(0).optional(),
       })
     )
     .min(1)

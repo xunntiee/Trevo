@@ -9,7 +9,8 @@ const optionalText = z
 
 const customerTypeSchema = z.enum(["retail", "wholesale", "distributor", "company"]);
 const customerStatusSchema = z.enum(["active", "blocked", "archived"]);
-const optionalNonNegativeNumber = z.number().min(0).nullable().optional();
+// Money is whole VND.
+const optionalNonNegativeNumber = z.number().int().min(0).nullable().optional();
 const optionalNonNegativeInt = z.number().int().min(0).nullable().optional();
 
 export const customerIdParamsSchema = z.object({

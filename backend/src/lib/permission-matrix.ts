@@ -156,20 +156,34 @@ export function normalizeStoredPermissionMatrix(raw: unknown) {
   return normalized;
 }
 
-export function parseStoredPermissionMatrix(raw: string | null | undefined) {
-  if (!raw) {
+export function parseStoredPermissionMatrix(raw: unknown) {
+  if (raw == null) {
     return null;
   }
 
-  try {
-    return normalizeStoredPermissionMatrix(JSON.parse(raw));
-  } catch {
-    return null;
+  // jobRoles.permissions is jsonb, so the value is normally already an object.
+  // We still accept a string payload for legacy rows / API inputs that haven't
+  // been migrated yet.
+  if (typeof raw === "string") {
+    if (!raw) {
+      return null;
+    }
+    try {
+      return normalizeStoredPermissionMatrix(JSON.parse(raw));
+    } catch {
+      return null;
+    }
   }
+
+  return normalizeStoredPermissionMatrix(raw);
 }
 
-export function serializeStoredPermissionMatrix(matrix: StoredPermissionMatrix) {
-  return JSON.stringify(matrix);
+export function serializeStoredPermissionMatrix(
+  matrix: StoredPermissionMatrix
+): StoredPermissionMatrix {
+  // jsonb storage — return the object directly. Callers used to receive a
+  // serialized string; updated call sites should hand the object to Drizzle.
+  return matrix;
 }
 
 export function countEnabledPermissions(matrix: StoredPermissionMatrix) {
