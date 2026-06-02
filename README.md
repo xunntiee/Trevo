@@ -371,13 +371,9 @@ to keep uploaded files.
 
 ## Additional Docs
 
-- [docs/load-testing.md](/d:/Trevo/docs/load-testing.md)
-- `docs/architecture.md`
-- `docs/codebase.md`
-- `docs/current-state.md`
-- `docs/logic-review.md`
-- [docs/phase-d-business-roadmap.md](/d:/Trevo/docs/phase-d-business-roadmap.md)
-- `docs/roadmap.md`
+- Start here: [docs/README.md](/d:/Trevo/docs/README.md)
+- Load testing: [docs/load-testing.md](/d:/Trevo/docs/load-testing.md)
+- Phase D planning: [docs/phase-d-business-roadmap.md](/d:/Trevo/docs/phase-d-business-roadmap.md)
 
 ## License
 

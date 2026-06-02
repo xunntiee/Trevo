@@ -71,6 +71,13 @@
       "when": 1780239600000,
       "tag": "0009_purchase_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1780405200000,
+      "tag": "0010_direct_stature",
+      "breakpoints": true
     }
   ]
 }

@@ -8,12 +8,12 @@ into a product with richer retail workflows.
 
 | Item | Current status | What already exists | What is still missing | Difficulty | Recommendation |
 | --- | --- | --- | --- | --- | --- |
-| Loyalty points + tier | implemented v1 | customer has `loyaltyPoints` and `loyaltyTier`; backend recalculates from paid orders; UI shows read-only values | no point history, no redeem flow, no tier benefits, backend still allows manual loyalty edits through customer update API | medium | keep and harden |
-| Promotion engine | partial foundation | products already support `promoPrice`, `promoStartAt`, `promoEndAt`; POS supports manual `discountAmount` | no coupon codes, no promotion rules, no combo/flash sale, no validation priority between promotions | medium-high | good next feature |
-| Supplier management | partial foundation | products already support `supplierRef` | no `suppliers` table, no CRUD, no supplier detail page, no stock-in by supplier workflow | medium | good next feature |
+| Loyalty points + tier | implemented v1 | customer has `loyaltyPoints` and `loyaltyTier`; backend recalculates from paid orders; UI shows read-only values; customer update API no longer accepts manual loyalty edits | no point history, no redeem flow, no tier benefits, no reward rules by channel or segment | medium | keep and deepen |
+| Promotion engine | implemented v1 | `promotions` table, coupon code CRUD, fixed/percentage discount, validity window, usage limit, POS apply/preview, order detail promotion display | no stacking rules, no combo/flash sale, no per-customer eligibility, no advanced reporting | medium-high | deepen current feature |
+| Supplier management | implemented v1 | `suppliers` table, CRUD page, supplier detail, stock-in by supplier, purchase order draft/receive/cancel, product-to-supplier linkage | no payable workflow, no supplier invoice reconciliation, no supplier analytics/reporting | medium-high | deepen current feature |
 | Multi-currency + exchange rate | scaffold only | DB already has payment transaction `currency`; organization metadata has `currencyCode` and `locale` fields | currency formatting is still hardcoded to `VND` in many UI helpers; no exchange rate source; no per-order currency handling | high | roadmap only for now |
 | i18n vi/en | not started | organization metadata has `locale` field | no translation library, no message catalogs, no route-level language switch, no locale-aware copy management | medium-high | roadmap only for now |
-| Real payment gateway | not started | mock public payment flow exists with durable transaction ledger and idempotent callback handling | no VNPay, MoMo, or ZaloPay integration; no real signature verification; no webhook retry policy; no settlement/reconciliation | high | roadmap only for now |
+| Real payment gateway | implemented v1 | VNPay sandbox integration exists for public order and internal POS gateway flow, with callback verification and payment transaction tracking | no production credential rollout, no reconciliation workflow, no retry/settlement handling, no MoMo/ZaloPay | high | harden later if needed |
 | VAT e-invoice | not started | print invoice page already exists and organization metadata supports invoice prefix and legal info | no tax-provider integration, no digital signing, no XML/export pipeline, no legal compliance workflow | very high | roadmap only for now |
 | Mobile app | not started | responsive web UI already works on mobile browsers for core screens | no React Native app, no mobile auth/session strategy, no offline-first sync for cashier workflow | high | roadmap only for now |
 
@@ -34,24 +34,45 @@ Trevo already has a working loyalty v1:
 
 This means Phase D has already started, not just planned.
 
-### 2. Promotion has a pricing base
+### 2. Promotion is real now
 
-Trevo already supports product-level promotional pricing through:
+Trevo already has promotion v1:
 
-- `promoPrice`
-- `promoStartAt`
-- `promoEndAt`
+- `promotions` table
+- fixed amount or percentage discount
+- validity window
+- usage limit
+- apply one code per order
+- POS preview and validation
+- promotion info on order detail/invoice
 
-This is enough for "single-product scheduled promotion", but not enough for a
-real promotion engine.
+This is enough for a credible first promotion engine, but not enough for more
+advanced retail campaign logic.
 
-### 3. Supplier has a schema foothold
+### 3. Supplier is real now
 
-Trevo already stores `supplierRef` on products. That is useful as a placeholder,
-but it is not supplier management yet because there is no supplier entity or
-workflow around purchasing.
+Trevo already has supplier v1:
 
-### 4. Currency and locale have metadata only
+- supplier master data
+- supplier CRUD page
+- stock-in that records supplier source
+- supplier detail with linked products and recent stock-ins
+- purchase order draft / receive / cancel workflow
+- product-to-supplier linkage now moving from free-text style toward a harder FK-backed model
+
+### 4. Gateway is real now
+
+Trevo already has VNPay v1:
+
+- public order payment initialization
+- callback verification
+- internal POS gateway payment initialization
+- QR/link handoff from POS to gateway
+
+This is enough for sandbox demonstration, but not enough for full operational
+reconciliation.
+
+### 5. Currency and locale have metadata only
 
 The organization settings already store:
 
@@ -68,22 +89,19 @@ But the application still behaves as a VND-first single-currency app.
 - no loyalty ledger or point history
 - no reward redemption
 - no rule variation by sales channel or customer segment
-- customer APIs should stop accepting manual writes to loyalty fields
 
 ### Promotion gaps
 
-- no promotion entity
-- no rule engine
 - no stacking rules
-- no coupon usage tracking
+- no combo/flash sale rules
 - no per-customer or per-order eligibility
+- no campaign analytics
 
 ### Supplier gaps
 
-- no supplier master data
-- no supplier-product mapping beyond free text
-- no purchase order / stock-in source traceability
 - no payable workflow
+- no supplier invoice reconciliation
+- no supplier spend / vendor performance analytics
 
 ### Multi-currency gaps
 
@@ -94,8 +112,9 @@ But the application still behaves as a VND-first single-currency app.
 
 ### Gateway / VAT gaps
 
-- no real external payment provider
-- no webhook security model beyond mock flow
+- no production reconciliation workflow
+- no settlement / payout tracking
+- no multi-provider abstraction beyond VNPay
 - no tax invoice provider integration
 - no compliance workflow for official electronic invoice issuance
 
@@ -104,38 +123,39 @@ But the application still behaves as a VND-first single-currency app.
 If only one more Phase D feature should be built before a thesis defense, the
 safest order is:
 
-1. `Promotion engine` v1
-2. `Supplier management` v1
-3. keep the rest as roadmap
+1. `Loyalty ledger + redeem`
+2. `Promotion engine` v2
+3. `Supplier payable / reconciliation`
+4. keep the rest as roadmap
 
 Reason:
 
-- both features fit the existing retail story
-- both can be demonstrated clearly in UI
-- both are smaller and safer than payment gateway, VAT, or multi-currency
+- all three extend existing modules instead of opening a brand-new surface
+- all three can be demonstrated clearly in UI and tests
+- they are smaller and safer than VAT, multi-currency, or mobile
 
 ## Suggested Scope For Next Work
 
-### Promotion engine v1
+### Loyalty ledger v2
 
-- create `promotions` table
-- support `fixed_amount` and `percent` discount
-- allow validity window
-- apply one promotion code per order
-- show discount breakdown in POS and order detail
+- create `loyalty_ledger` table
+- record earn / redeem / expire events
+- add reward redemption flow
+- show point history in customer detail
 
-### Supplier management v1
+### Promotion engine v2
 
-- create `suppliers` table
-- CRUD supplier page
-- link product to supplier by `supplierId` instead of free-text `supplierRef`
-- optional supplier filter on products and stock-in notes
+- support combo / flash-sale rules
+- add basic stacking or exclusivity rules
+- add per-customer eligibility
+- add campaign reporting
 
 ## Thesis Positioning
 
 For the thesis, the correct message is:
 
 - Phase D has started with loyalty v1
-- promotion, supplier, and currency already have data-model or UI footholds
+- promotion, supplier, and gateway are already real `v1` features
+- currency and locale still remain scaffolds only
 - gateway, VAT, and mobile are intentionally deferred because they expand scope
   much faster than they improve demo reliability

@@ -307,7 +307,7 @@ export const products = pgTable(
     description: text("description"),
     internalNote: text("internal_note"),
     brand: text("brand"),
-    supplierRef: text("supplier_ref"),
+    supplierRef: text("supplier_id").references(() => suppliers.id),
     salePrice: doublePrecision("sale_price").notNull().default(0),
     listPrice: doublePrecision("list_price").notNull().default(0),
     currentSellingPrice: doublePrecision("current_selling_price")
@@ -345,6 +345,7 @@ export const products = pgTable(
   (table) => [
     index("products_organization_id_idx").on(table.organizationId),
     index("products_category_id_idx").on(table.categoryId),
+    index("products_supplier_id_idx").on(table.supplierRef),
     index("products_sku_idx").on(table.sku),
     index("products_barcode_idx").on(table.barcode),
     uniqueIndex("products_org_sku_uidx").on(table.organizationId, table.sku),
