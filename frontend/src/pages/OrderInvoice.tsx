@@ -46,8 +46,6 @@ function paymentMethodLabel(method?: string | null) {
   switch (method) {
     case "cash":
       return "Tiền mặt";
-    case "bank_transfer":
-      return "Chuyển khoản";
     case "gateway":
       return "Cổng thanh toán";
     case "cod":
@@ -97,11 +95,6 @@ export default function OrderInvoicePage() {
   const deliveryInfo = parseDeliveryInfo(order.deliveryInfo);
   const orderStatus = statusLabels[order.status] ?? statusLabels.pending;
   const paymentStatus = paymentLabels[order.paymentStatus] ?? paymentLabels.pending;
-  const showBankInfo =
-    order.paymentStatus === "pending" &&
-    (order.paymentMethod === "bank_transfer" || order.paymentMethod === "gateway") &&
-    orgMeta.payment.bankName &&
-    orgMeta.payment.accountNumber;
   const orgName = workspaceOrg?.name ?? "Trevo Workspace";
   const orgLegalName = orgMeta.legalName || orgName;
   const orgLogo = workspaceOrg?.logo;
@@ -291,20 +284,7 @@ export default function OrderInvoicePage() {
                 </div>
               ) : null}
 
-              {showBankInfo ? (
-                <div className="rounded-md border-2 border-dashed border-amber-400 bg-amber-50 p-4">
-                  <p className="mb-2 text-xs font-bold uppercase tracking-widest text-amber-900">
-                    Thông tin chuyển khoản
-                  </p>
-                  <div className="space-y-1 text-sm text-amber-950">
-                    <p><strong>Ngân hàng:</strong> {orgMeta.payment.bankName}</p>
-                    <p><strong>Số tài khoản:</strong> {orgMeta.payment.accountNumber}</p>
-                    <p><strong>Chủ tài khoản:</strong> {orgMeta.payment.accountHolder || orgLegalName}</p>
-                    <p><strong>Nội dung:</strong> {invoiceNumber}</p>
-                  </div>
-                </div>
-              ) : null}
-            </div>
+           </div>
 
             <div className="space-y-2 rounded-md border border-slate-300 bg-slate-50 p-4 text-sm">
               <TotalRow label="Tạm tính" value={formatCurrency(order.subtotal)} />
@@ -370,3 +350,4 @@ function TotalRow({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+

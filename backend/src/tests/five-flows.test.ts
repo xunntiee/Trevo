@@ -907,7 +907,7 @@ async function flow3_InternalOrder() {
     body: {
       customerId: customerBId,
       items: [{ productId, quantity: 2 }],
-      paymentMethod: "bank_transfer",
+      paymentMethod: "gateway",
       notes: "Đơn của owner",
     },
   });
@@ -951,11 +951,7 @@ async function flow4_PublicOrderAndPayment() {
     .set({
       metadata: JSON.stringify({
         payment: {
-          provider: "bank_transfer",
-          bankName: "BIDV",
-          accountNumber: "123456789",
-          accountHolder: "Flow Owner",
-          webhookSecret: "manual-confirm",
+          provider: "vnpay",
         },
       }),
     })
@@ -1008,7 +1004,7 @@ async function flow4_PublicOrderAndPayment() {
 
   // --- 4.4 Callback thanh toán thất bại ---
   logStep("Giả lập callback thanh toán thất bại");
-  await request("POST", "/api/public/payments/manual-confirm", {
+  await request("POST", "/api/public/payments/demo-callback", {
     body: {
       paymentToken: paymentInit.paymentToken,
       providerTransactionId: paymentInit.providerTransactionId,
@@ -1036,7 +1032,7 @@ async function flow4_PublicOrderAndPayment() {
 
   // --- 4.5 Callback trùng lặp không gây side-effect ---
   logStep("Callback trùng lặp idempotent");
-  await request("POST", "/api/public/payments/manual-confirm", {
+  await request("POST", "/api/public/payments/demo-callback", {
     body: {
       paymentToken: paymentInit.paymentToken,
       providerTransactionId: paymentInit.providerTransactionId,
@@ -1073,7 +1069,7 @@ async function flow4_PublicOrderAndPayment() {
     `/api/public/${orgSlug}/orders/${paidOrder.id}/payment/init`,
   );
 
-  await request("POST", "/api/public/payments/manual-confirm", {
+  await request("POST", "/api/public/payments/demo-callback", {
     body: {
       paymentToken: paidInit.paymentToken,
       providerTransactionId: paidInit.providerTransactionId,
@@ -1382,3 +1378,5 @@ main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
+
+

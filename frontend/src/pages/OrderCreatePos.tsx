@@ -4,13 +4,16 @@ import { Minus, PackageSearch, Plus, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
+import { PaymentLinkQrDialog } from "@/components/payment-link-qr-dialog";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
 import { useApiContext } from "@/hooks/use-api-context";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
   createOrder,
+  getOrderDetail,
   getApiErrorMessage,
+  initOrderGatewayPayment,
   listCustomers,
   listPromotions,
   listProductsWithFilters,
@@ -47,6 +50,13 @@ type PosLine = {
   productName: string;
   unitPrice: number;
   quantity: number;
+};
+
+type PosGatewayPaymentState = {
+  orderId: string;
+  orderNumber: string;
+  total: number;
+  paymentUrl: string | null;
 };
 
 type PromotionPreview =
@@ -156,6 +166,7 @@ export default function OrderCreatePosPage() {
   const [expectedDeliveryTime, setExpectedDeliveryTime] = useState("");
   const [lines, setLines] = useState<PosLine[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [gatewayPayment, setGatewayPayment] = useState<PosGatewayPaymentState | null>(null);
 
   const productsQuery = useQuery({
     queryKey: ["pos-products", context?.organizationId, search],
@@ -212,6 +223,12 @@ export default function OrderCreatePosPage() {
     }
   }, [assignedMemberId, context, membersQuery.data]);
 
+  useEffect(() => {
+    if (paymentMethod === "gateway" && paymentStatus !== "pending") {
+      setPaymentStatus("pending");
+    }
+  }, [paymentMethod, paymentStatus]);
+
   // Keyboard shortcuts for POS:
   //   F2          → focus product search
   //   Ctrl+Enter  → submit order
@@ -248,6 +265,51 @@ export default function OrderCreatePosPage() {
   }, []);
 
   const submitOrderRef = useRef<(() => void) | null>(null);
+  const lastGatewayPaymentStatusRef = useRef<string | null>(null);
+
+  const resetPosDraft = () => {
+    setSearch("");
+    setCustomerId("guest");
+    setPaymentMethod("cash");
+    setPaymentStatus("pending");
+    setPromotionCode("none");
+    setDiscountAmount(0);
+    setShippingFee(0);
+    setNotes("");
+    setRecipientName("");
+    setRecipientPhone("");
+    setRecipientAddress("");
+    setExpectedDeliveryDate("");
+    setExpectedDeliveryTime("");
+    setLines([]);
+    setFieldErrors({});
+  };
+
+  const initGatewayPaymentMutation = useMutation({
+    mutationFn: async (order: { id: string; orderNumber: string; total: number }) => {
+      if (!context) {
+        throw new Error("Thiếu ngữ cảnh không gian làm việc");
+      }
+
+      const payment = await initOrderGatewayPayment(context, order.id);
+      return { order, payment };
+    },
+    onSuccess: ({ order, payment }) => {
+      setGatewayPayment({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        total: order.total,
+        paymentUrl: payment.paymentUrl,
+      });
+      lastGatewayPaymentStatusRef.current = "pending";
+      toast.success(`Đã tạo ${order.orderNumber}. Mời khách quét QR để thanh toán.`);
+    },
+    onError: (error, order) => {
+      setGatewayPayment(null);
+      toast.error(`${getApiErrorMessage(error)}. Trevo sẽ mở chi tiết đơn để xử lý tiếp.`);
+      navigate(`/orders/${order.id}`);
+    },
+  });
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -281,6 +343,26 @@ export default function OrderCreatePosPage() {
       });
     },
     onSuccess: (created) => {
+      const shouldLaunchGatewayQr =
+        created.paymentMethod === "gateway" && created.paymentStatus === "pending";
+
+      resetPosDraft();
+
+      if (shouldLaunchGatewayQr) {
+        setGatewayPayment({
+          orderId: created.id,
+          orderNumber: created.orderNumber,
+          total: created.total,
+          paymentUrl: null,
+        });
+        initGatewayPaymentMutation.mutate({
+          id: created.id,
+          orderNumber: created.orderNumber,
+          total: created.total,
+        });
+        return;
+      }
+
       toast.success(`Đã tạo ${created.orderNumber}`);
       navigate(`/orders/${created.id}`);
     },
@@ -288,6 +370,44 @@ export default function OrderCreatePosPage() {
       toast.error(getApiErrorMessage(error));
     },
   });
+
+  const gatewayPaymentStatusQuery = useQuery({
+    queryKey: ["pos-gateway-payment-status", context?.organizationId, gatewayPayment?.orderId],
+    queryFn: async () => {
+      if (!context || !gatewayPayment?.orderId) {
+        throw new Error("Thiếu ngữ cảnh thanh toán");
+      }
+
+      return getOrderDetail(context, gatewayPayment.orderId);
+    },
+    enabled: Boolean(context && gatewayPayment?.orderId),
+    refetchInterval: (query) => {
+      const nextPaymentStatus = query.state.data?.paymentStatus;
+      if (!gatewayPayment?.orderId || nextPaymentStatus === "paid" || nextPaymentStatus === "failed") {
+        return false;
+      }
+
+      return 3000;
+    },
+  });
+
+  useEffect(() => {
+    const nextStatus = gatewayPaymentStatusQuery.data?.paymentStatus ?? null;
+    if (!nextStatus || nextStatus === lastGatewayPaymentStatusRef.current) {
+      return;
+    }
+
+    lastGatewayPaymentStatusRef.current = nextStatus;
+
+    if (nextStatus === "paid") {
+      toast.success("Khách đã thanh toán thành công qua VNPAY.");
+      return;
+    }
+
+    if (nextStatus === "failed") {
+      toast.error("Giao dịch VNPAY không thành công. Có thể tạo lại QR mới nếu cần.");
+    }
+  }, [gatewayPaymentStatusQuery.data?.paymentStatus]);
 
   const subtotal = useMemo(
     () => lines.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
@@ -583,6 +703,18 @@ export default function OrderCreatePosPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                {paymentMethod === "gateway" ? (
+                  <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                    <p className="font-medium">Gateway POS se mo QR VNPAY sau khi tao don</p>
+                    <p className="mt-1">
+                      Trevo se tao don noi bo truoc, sau do hien ma QR va lien ket thanh toan VNPAY de
+                      khach quet ngay tai quay.
+                    </p>
+                    <p className="mt-1">
+                      Khi callback ve thanh cong, modal QR se bao da thanh toan va cho phep xem hoac in hoa don.
+                    </p>
+                  </div>
+                ) : null}
               </div>
 
               <div className="space-y-2">
@@ -678,7 +810,6 @@ export default function OrderCreatePosPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="cash">Tiền mặt</SelectItem>
-                    <SelectItem value="bank_transfer">Chuyển khoản</SelectItem>
                     <SelectItem value="gateway">Cổng thanh toán</SelectItem>
                   </SelectContent>
                 </Select>
@@ -815,6 +946,19 @@ export default function OrderCreatePosPage() {
           </Card>
         </div>
       </div>
+      <PaymentLinkQrDialog
+        open={Boolean(gatewayPayment)}
+        orderId={gatewayPayment?.orderId ?? null}
+        orderNumber={gatewayPayment?.orderNumber ?? null}
+        total={gatewayPayment?.total ?? 0}
+        paymentUrl={gatewayPayment?.paymentUrl ?? null}
+        paymentStatus={
+          (gatewayPaymentStatusQuery.data?.paymentStatus as "pending" | "paid" | "failed" | "refunded" | undefined) ??
+          "pending"
+        }
+        isPolling={gatewayPaymentStatusQuery.isFetching}
+        onClose={() => setGatewayPayment(null)}
+      />
     </div>
   );
 }
@@ -835,3 +979,4 @@ function SummaryRow({
     </div>
   );
 }
+

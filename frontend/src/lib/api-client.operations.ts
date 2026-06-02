@@ -11,6 +11,7 @@ import type {
   DashboardTopProduct,
   ExpenseRecord,
   IncomeRecord,
+  OrderGatewayPaymentInit,
   OrderDetail,
   OrderRecord,
   PaginatedResponse,
@@ -330,6 +331,15 @@ export async function updateOrderStatus(
   const response = await api.patch<ApiEnvelope<OrderRecord>>(
     `/orders/${orderId}/status`,
     payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function initOrderGatewayPayment(context: ApiContext, orderId: string) {
+  const response = await api.post<ApiEnvelope<OrderGatewayPaymentInit>>(
+    `/orders/${orderId}/payment/init`,
+    {},
     withContext(context),
   );
   return response.data.data;

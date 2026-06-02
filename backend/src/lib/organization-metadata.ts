@@ -1,22 +1,14 @@
 import { z } from "zod";
 
-export const publicPaymentProviderSchema = z.enum(["vnpay", "bank_transfer"]);
+export const publicPaymentProviderSchema = z.enum(["vnpay"]);
 
 const organizationMetadataSchema = z.object({
   payment: z
     .object({
-      provider: publicPaymentProviderSchema.default("bank_transfer"),
-      bankName: z.string().default(""),
-      accountNumber: z.string().default(""),
-      accountHolder: z.string().default(""),
-      webhookSecret: z.string().default(""),
+      provider: publicPaymentProviderSchema.default("vnpay"),
     })
     .default({
-      provider: "bank_transfer",
-      bankName: "",
-      accountNumber: "",
-      accountHolder: "",
-      webhookSecret: "",
+      provider: "vnpay",
     }),
 });
 

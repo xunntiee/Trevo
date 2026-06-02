@@ -154,7 +154,7 @@ export const demoOrders = [
     assignedTo: "member",
     createdBy: "member",
     isPublicOrder: false,
-    paymentMethod: "bank_transfer",
+    paymentMethod: "gateway",
     status: "completed",
     paymentStatus: "paid",
     shippingStatus: "completed",

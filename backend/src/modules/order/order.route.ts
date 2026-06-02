@@ -5,6 +5,7 @@ import { validateRequest } from "../../middlewares/validate-request.middleware";
 import {
   createOrderController,
   getOrderByIdController,
+  initOrderGatewayPaymentController,
   listOrdersController,
   updateOrderStatusController,
 } from "./order.controller";
@@ -40,6 +41,12 @@ orderRouter.patch(
   authorize("order", "update"),
   validateRequest({ params: orderIdParamsSchema, body: updateOrderStatusBodySchema }),
   asyncHandler(updateOrderStatusController)
+);
+orderRouter.post(
+  "/:id/payment/init",
+  authorize("order", "update"),
+  validateRequest({ params: orderIdParamsSchema }),
+  asyncHandler(initOrderGatewayPaymentController)
 );
 
 export default orderRouter;

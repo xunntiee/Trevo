@@ -399,7 +399,7 @@ export type PublicStoreProducts = {
     name: string;
     slug: string | null;
     logo: string | null;
-    paymentProvider: "vnpay" | "bank_transfer";
+    paymentProvider: "vnpay";
   };
   products: Array<{
     id: string;
@@ -445,18 +445,25 @@ export type PublicPaymentInit = {
   orderNumber: string;
   total: number;
   paymentStatus: string;
-  provider: "vnpay" | "bank_transfer";
-  paymentAction: "redirect_url" | "bank_transfer_instructions";
+  provider: "vnpay";
+  paymentAction: "redirect_url";
   paymentToken: string;
   providerTransactionId: string;
   expiresInSeconds: number;
-  paymentUrl?: string;
-  bankTransferInstructions?: {
-    bankName: string;
-    accountNumber: string;
-    accountHolder: string;
-    transferContent: string;
-  };
+  paymentUrl: string;
+};
+
+export type OrderGatewayPaymentInit = {
+  orderId: string;
+  orderNumber: string;
+  total: number;
+  paymentStatus: string;
+  provider: "vnpay";
+  paymentAction: "redirect_url";
+  paymentToken: string;
+  providerTransactionId: string;
+  expiresInSeconds: number;
+  paymentUrl: string;
 };
 
 export type StockTransactionsResponse = {
@@ -548,6 +555,12 @@ export type OrderDetail = OrderRecord & {
     name: string;
     slug: string | null;
     logo: string | null;
+  } | null;
+  publicPayment?: {
+    provider: string;
+    providerTransactionId: string;
+    status: string;
+    initiatedAt: string;
   } | null;
   timeline: Array<{
     id: string;

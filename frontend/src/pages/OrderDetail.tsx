@@ -8,7 +8,12 @@ import { StatePanel } from "@/components/state-panel";
 import { StatusPill } from "@/components/status-pill";
 import { useApiContext } from "@/hooks/use-api-context";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
-import { getApiErrorMessage, getOrderDetail, type OrderDetail, updateOrderStatus } from "@/lib/api-client";
+import {
+  getApiErrorMessage,
+  getOrderDetail,
+  type OrderDetail,
+  updateOrderStatus,
+} from "@/lib/api-client";
 import {
   formatCurrency,
   formatDateTime,
@@ -400,7 +405,7 @@ export default function OrderDetailPage() {
               >
                 {updateMutation.isPending ? "Đang lưu..." : "Lưu cập nhật"}
               </Button>
-            </CardContent>
+           </CardContent>
           </Card>
 
           <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
@@ -468,3 +473,6 @@ function SummaryText({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+
+

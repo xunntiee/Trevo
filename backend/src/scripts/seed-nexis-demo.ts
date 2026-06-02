@@ -272,7 +272,7 @@ async function ensureOrders(ownerUserId: string, ownerMemberId: string, productI
     ...Array(Math.ceil(needed * 0.1)).fill({ s: "cancelled", ps: "pending", ss: "cancelled" }),
   ].slice(0, needed);
 
-  const paymentMethods = ["cash", "bank_transfer", "gateway", "cod"];
+  const paymentMethods = ["cash", "gateway", "cod"];
 
   let createdCount = 0;
   await db.transaction(async (tx) => {

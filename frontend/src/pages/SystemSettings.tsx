@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { AlertTriangle, Copy, HardDrive, Landmark, Webhook } from "lucide-react";
+import { AlertTriangle, Copy, ExternalLink, HardDrive, Webhook } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { PageHeader } from "@/components/page-header";
-import { organizationPaymentFormSchema } from "@/lib/form-schemas";
 import {
   mergeOrganizationMetadata,
   parseOrganizationMetadata,
@@ -16,13 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 type WorkspaceOrganization = {
   id: string;
@@ -30,17 +22,6 @@ type WorkspaceOrganization = {
   slug?: string | null;
   metadata?: unknown;
 };
-
-function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
-  const nextErrors: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path[0];
-    if (typeof key === "string" && !nextErrors[key]) {
-      nextErrors[key] = issue.message;
-    }
-  }
-  return nextErrors;
-}
 
 export default function SystemSettingsPage() {
   const { data: activeOrg } = authClient.useActiveOrganization();
@@ -50,30 +31,6 @@ export default function SystemSettingsPage() {
     () => ((activeOrg ?? orgs?.[0]) as WorkspaceOrganization | undefined),
     [activeOrg, orgs],
   );
-
-  const [form, setForm] = useState({
-    provider: "bank_transfer" as "vnpay" | "bank_transfer",
-    bankName: "",
-    accountNumber: "",
-    accountHolder: "",
-    webhookSecret: "",
-  });
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (!organization) {
-      return;
-    }
-
-    const metadata = parseOrganizationMetadata(organization.metadata);
-    setForm({
-      provider: metadata.payment.provider,
-      bankName: metadata.payment.bankName,
-      accountNumber: metadata.payment.accountNumber,
-      accountHolder: metadata.payment.accountHolder,
-      webhookSecret: metadata.payment.webhookSecret,
-    });
-  }, [organization]);
 
   const updateMutation = useMutation({
     mutationFn: async (patch: Partial<OrganizationMetadata>) => {
@@ -95,8 +52,7 @@ export default function SystemSettingsPage() {
       return data;
     },
     onSuccess: () => {
-      toast.success("Đã cập nhật cài đặt hệ thống");
-      setFieldErrors({});
+      toast.success("Da cap nhat cai dat he thong");
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : "Failed to update settings");
@@ -104,35 +60,11 @@ export default function SystemSettingsPage() {
   });
 
   const metadata = parseOrganizationMetadata(organization?.metadata);
+  const frontendBaseUrl = window.location.origin.replace(/\/$/, "");
+  const publicOrderUrl = organization?.slug ? `${frontendBaseUrl}/${organization.slug}/order` : "";
   const publicApiBaseUrl = `${import.meta.env.VITE_API_BASE_URL ?? window.location.origin.replace(/\/$/, "")}/api/public`;
   const paymentReturnUrl = `${publicApiBaseUrl}/payments/vnpay-return`;
   const paymentIpnUrl = `${publicApiBaseUrl}/payments/vnpay-ipn`;
-  const paymentWebhookUrl = `${paymentReturnUrl} | IPN: ${paymentIpnUrl}`;
-
-  const onSavePayment = () => {
-    if (form.provider === "bank_transfer") {
-      const parsed = organizationPaymentFormSchema.safeParse({
-        bankName: form.bankName,
-        accountNumber: form.accountNumber,
-        accountHolder: form.accountHolder,
-      });
-      if (!parsed.success) {
-        setFieldErrors(getFieldErrors(parsed.error));
-        return;
-      }
-    }
-
-    setFieldErrors({});
-    updateMutation.mutate({
-      payment: {
-        provider: form.provider,
-        bankName: form.bankName.trim(),
-        accountNumber: form.accountNumber.trim(),
-        accountHolder: form.accountHolder.trim(),
-        webhookSecret: form.webhookSecret.trim() || "manual-confirm",
-      },
-    });
-  };
 
   const toggleDriveConnection = () => {
     updateMutation.mutate({
@@ -142,25 +74,22 @@ export default function SystemSettingsPage() {
     });
   };
 
-  const copyPaymentUrl = async (value: string) => {
+  const copyText = async (value: string) => {
     await navigator.clipboard.writeText(value);
-    toast.success("Đã sao chép URL");
-  };
-  const copyWebhookUrl = async () => {
-    await copyPaymentUrl(paymentWebhookUrl);
+    toast.success("Da sao chep");
   };
 
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Hệ thống"
-        title="Tích hợp và cài đặt thanh toán"
-        description="Quản lý truy cập bên ngoài, cấu hình VNPAY và thiết lập thanh toán công khai ngay trong không gian làm việc."
+        eyebrow="He thong"
+        title="Tich hop va cai dat thanh toan"
+        description="Trevo hien chi giu mot luong thanh toan cong khai duy nhat la VNPAY sandbox de tranh trung lap giua chuyen khoan va cong thanh toan."
       />
 
       <ApiKeysManager
-        title="Tích hợp API key bên ngoài"
-        description="Cấp phát và thu hồi khóa truy cập cho trang đích, đối tác hoặc script đồng bộ dữ liệu bên ngoài."
+        title="Tich hop API key ben ngoai"
+        description="Cap phat va thu hoi khoa truy cap cho trang dich, doi tac hoac script dong bo du lieu ben ngoai."
       />
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
@@ -169,11 +98,11 @@ export default function SystemSettingsPage() {
             <div>
               <CardTitle className="text-base">Google Drive</CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">
-                Lưu trạng thái tích hợp tại metadata của tổ chức để phục vụ demo hệ thống.
+                Luu trang thai tich hop tai metadata cua to chuc de phuc vu demo he thong.
               </p>
             </div>
             <Badge variant={metadata.integrations.googleDriveConnected ? "default" : "secondary"}>
-              {metadata.integrations.googleDriveConnected ? "Đã kết nối" : "Chưa kết nối"}
+              {metadata.integrations.googleDriveConnected ? "Da ket noi" : "Chua ket noi"}
             </Badge>
           </div>
         </CardHeader>
@@ -181,104 +110,71 @@ export default function SystemSettingsPage() {
           <div className="flex items-start gap-3 text-sm text-muted-foreground">
             <HardDrive className="mt-0.5 size-5" />
             <p>
-              Trạng thái tích hợp này phục vụ mục đích demo. Cho thấy cách Trevo hiển thị cài đặt hệ thống
-              cấp tổ chức mà chưa cần thêm module tài liệu riêng.
+              Trang thai tich hop nay phuc vu muc dich demo. Cho thay cach Trevo hien thi cai dat he
+              thong cap to chuc ma chua can them module tai lieu rieng.
             </p>
           </div>
           <Button variant="outline" onClick={toggleDriveConnection} disabled={updateMutation.isPending}>
-            {metadata.integrations.googleDriveConnected ? "Ngắt kết nối" : "Kết nối Google Drive"}
+            {metadata.integrations.googleDriveConnected ? "Ngat ket noi" : "Ket noi Google Drive"}
           </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+        <CardHeader>
+          <CardTitle className="text-base">Trang dat hang cong khai</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Day la link khach hang tu vao de tao public order va di qua luong VNPAY sandbox.
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex gap-2">
+            <Input value={publicOrderUrl || `${frontendBaseUrl}/your-org/order`} readOnly />
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => copyText(publicOrderUrl || `${frontendBaseUrl}/your-org/order`)}
+              disabled={!publicOrderUrl}
+            >
+              <Copy className="size-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => window.open(publicOrderUrl, "_blank", "noopener,noreferrer")}
+              disabled={!publicOrderUrl}
+            >
+              <ExternalLink className="size-4" />
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Mau route: <code>/{`{slug}`}/order</code>. Slug hien tai:{" "}
+            <strong>{organization?.slug ?? "chua co slug"}</strong>
+          </p>
         </CardContent>
       </Card>
 
       <Card className="border-amber-200 bg-amber-50/30 shadow-sm shadow-black/[0.02] dark:border-amber-800/50 dark:bg-amber-950/10">
         <CardHeader className="space-y-3">
-          <CardTitle className="text-base">Cấu hình thanh toán</CardTitle>
+          <CardTitle className="text-base">Cau hinh VNPAY</CardTitle>
           <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <div>
-              <p className="font-medium">Han che ky thuat</p>
+              <p className="font-medium">Bank transfer da duoc loai bo</p>
               <p className="mt-0.5 text-xs">
-                Trevo da ho tro `vnpay` theo luong redirect/return/IPN va `bank_transfer` cho
-                xac nhan thu cong. De thanh toan live, can cau hinh them VNPAY_TMN_CODE va
-                VNPAY_HASH_SECRET trong backend env.
+                Public order va thanh toan cong khai gio chi con VNPAY sandbox. De thanh toan live,
+                can cau hinh VNPAY_TMN_CODE, VNPAY_HASH_SECRET va public URL cho backend.
               </p>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="payment-provider">Phuong thuc thanh toan cong khai</Label>
-            <Select
-              value={form.provider}
-              onValueChange={(value) =>
-                setForm((current) => ({
-                  ...current,
-                  provider: value as "vnpay" | "bank_transfer",
-                }))
-              }
-            >
-              <SelectTrigger id="payment-provider">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="vnpay">VNPay sandbox</SelectItem>
-                <SelectItem value="bank_transfer">Chuyen khoan ngan hang</SelectItem>
-              </SelectContent>
-            </Select>
+            <Label>Phuong thuc thanh toan cong khai</Label>
+            <Input value="VNPAY sandbox" readOnly />
             <p className="text-xs text-muted-foreground">
-              `vnpay` se redirect khach sang cong thanh toan sandbox. `bank_transfer` tao huong
-              dan chuyen khoan va cho phep xac nhan thu cong sau khi khach chuyen tien.
+              Trevo se redirect khach sang VNPAY va doi trang thai don hang qua return/IPN.
             </p>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="payment-bank">Ngân hàng</Label>
-              <Input
-                id="payment-bank"
-                value={form.bankName}
-                onChange={(event) => setForm((current) => ({ ...current, bankName: event.target.value }))}
-                placeholder="BIDV - Ngân hàng thụ hưởng"
-              />
-              {fieldErrors.bankName ? <p className="text-xs text-destructive">{fieldErrors.bankName}</p> : null}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="payment-holder">Chủ tài khoản</Label>
-              <Input
-                id="payment-holder"
-                value={form.accountHolder}
-                onChange={(event) => setForm((current) => ({ ...current, accountHolder: event.target.value }))}
-                placeholder="TÊN CHỦ TÀI KHOẢN"
-              />
-              {fieldErrors.accountHolder ? <p className="text-xs text-destructive">{fieldErrors.accountHolder}</p> : null}
-            </div>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="payment-account-number">Số tài khoản</Label>
-              <Input
-                id="payment-account-number"
-                value={form.accountNumber}
-                onChange={(event) => setForm((current) => ({ ...current, accountNumber: event.target.value }))}
-                placeholder="Số tài khoản nhận tiền"
-              />
-              {fieldErrors.accountNumber ? <p className="text-xs text-destructive">{fieldErrors.accountNumber}</p> : null}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="payment-webhook-secret">Ghi chú cấu hình</Label>
-              <Input
-                id="payment-webhook-secret"
-                type="password"
-                value={form.webhookSecret}
-                onChange={(event) => setForm((current) => ({ ...current, webhookSecret: event.target.value }))}
-                placeholder="Không bắt buộc. Trevo dùng env backend để ký số VNPAY."
-              />
-              <p className="text-xs text-muted-foreground">
-                Trường này chỉ giữ tương thích metadata cũ. Secret thật của VNPAY không nhập ở đây.
-              </p>
-            </div>
           </div>
 
           <div className="rounded-2xl border border-border/70 bg-muted/15 p-4">
@@ -287,21 +183,30 @@ export default function SystemSettingsPage() {
               VNPAY return URL
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              URL này dùng cho browser redirect sau khi khách thanh toán xong trên VNPAY sandbox.
+              Browser cua khach se quay ve URL nay sau khi thanh toan xong tren VNPAY sandbox.
             </p>
             <div className="mt-3 flex gap-2">
-              <Input value={paymentWebhookUrl} readOnly />
-              <Button variant="outline" size="icon" onClick={copyWebhookUrl}>
+              <Input value={paymentReturnUrl} readOnly />
+              <Button variant="outline" size="icon" onClick={() => copyText(paymentReturnUrl)}>
                 <Copy className="size-4" />
               </Button>
             </div>
           </div>
 
-          <div className="flex justify-end">
-            <Button onClick={onSavePayment} disabled={updateMutation.isPending}>
-              <Landmark className="mr-2 size-4" />
-              {updateMutation.isPending ? "Đang lưu..." : "Lưu thay đổi"}
-            </Button>
+          <div className="rounded-2xl border border-border/70 bg-muted/15 p-4">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <Webhook className="size-4" />
+              VNPAY IPN URL
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              VNPAY se goi server-to-server vao URL nay de Trevo cap nhat paymentStatus chinh xac.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <Input value={paymentIpnUrl} readOnly />
+              <Button variant="outline" size="icon" onClick={() => copyText(paymentIpnUrl)}>
+                <Copy className="size-4" />
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>

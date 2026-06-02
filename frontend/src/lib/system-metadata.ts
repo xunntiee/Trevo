@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const publicPaymentProviderSchema = z.enum(["vnpay", "bank_transfer"]);
+const publicPaymentProviderSchema = z.enum(["vnpay"]);
 
 const organizationMetadataSchema = z.object({
   legalName: z.string().default(""),
@@ -22,18 +22,10 @@ const organizationMetadataSchema = z.object({
   invoicePrefix: z.string().default("INV"),
   payment: z
     .object({
-      provider: publicPaymentProviderSchema.default("bank_transfer"),
-      bankName: z.string().default(""),
-      accountNumber: z.string().default(""),
-      accountHolder: z.string().default(""),
-      webhookSecret: z.string().default(""),
+      provider: publicPaymentProviderSchema.default("vnpay"),
     })
     .default({
-      provider: "bank_transfer",
-      bankName: "",
-      accountNumber: "",
-      accountHolder: "",
-      webhookSecret: "",
+      provider: "vnpay",
     }),
   integrations: z
     .object({

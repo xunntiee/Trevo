@@ -15,13 +15,11 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  confirmManualPublicPayment,
   createPublicOrder,
   getApiErrorMessage,
   getPublicOrderStatus,
-  initPublicPaymentWithProvider,
+  initPublicPayment,
   listPublicStoreProducts,
-  type PublicPaymentInit,
 } from "@/lib/api-client";
 import { publicOrderFormSchema } from "@/lib/form-schemas";
 import { formatCurrency } from "@/lib/order-ui";
@@ -49,19 +47,9 @@ function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: s
   return nextErrors;
 }
 
-function getPaymentButtonLabel(
-  provider: "vnpay" | "bank_transfer",
-  hasInstructions: boolean,
-) {
-  if (provider === "vnpay") {
-    return "Thanh toán qua VNPAY";
-  }
-  if (provider === "bank_transfer") {
-    return hasInstructions ? "Tạo lại hướng dẫn chuyển khoản" : "Xem hướng dẫn chuyển khoản";
-  }
-  return "Thanh toán thử";
+function getPaymentButtonLabel() {
+  return "Thanh toan qua VNPAY";
 }
-
 export default function PublicOrderPage() {
   const { orgSlug, orderId } = useParams();
   const navigate = useNavigate();
@@ -74,11 +62,9 @@ export default function PublicOrderPage() {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [trackingOrderId, setTrackingOrderId] = useState(orderId ?? "");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [activePayment, setActivePayment] = useState<PublicPaymentInit | null>(null);
 
   useEffect(() => {
     setTrackingOrderId(orderId ?? "");
-    setActivePayment(null);
   }, [orderId]);
 
   useEffect(() => {
@@ -153,7 +139,6 @@ export default function PublicOrderPage() {
     },
     onSuccess: (created) => {
       toast.success("Đã đặt hàng thành công");
-      setActivePayment(null);
       setTrackingOrderId(created.id);
       navigate(`/${orgSlug}/order/${created.id}`, { replace: true });
     },
@@ -180,73 +165,26 @@ export default function PublicOrderPage() {
     },
   });
 
-  useEffect(() => {
-    const paymentStatus = orderStatusQuery.data?.paymentStatus;
-    if (
-      paymentStatus === "paid" ||
-      paymentStatus === "failed" ||
-      paymentStatus === "refunded"
-    ) {
-      setActivePayment(null);
-    }
-  }, [orderStatusQuery.data?.paymentStatus]);
-
-  const confirmPaymentMutation = useMutation({
-    mutationFn: async (payload: {
-      payment: PublicPaymentInit;
-      status: "paid" | "failed";
-    }) => {
-      return confirmManualPublicPayment({
-        paymentToken: payload.payment.paymentToken,
-        providerTransactionId: payload.payment.providerTransactionId,
-        provider: payload.payment.provider,
-        status: payload.status,
-      });
-    },
-    onSuccess: async (_result, variables) => {
-      toast.success(
-        variables.status === "paid"
-          ? "Đã xác nhận thanh toán"
-          : "Đã đánh dấu thanh toán thất bại",
-      );
-      await orderStatusQuery.refetch();
-    },
-    onError: (error) => {
-      toast.error(getApiErrorMessage(error));
-    },
-  });
-
   const initPaymentMutation = useMutation({
     mutationFn: async () => {
       if (!orgSlug || !trackingOrderId) {
         throw new Error("Missing payment context");
       }
-      return initPublicPaymentWithProvider(
-        orgSlug,
-        trackingOrderId,
-        productsQuery.data?.organization.paymentProvider,
-      );
+      return initPublicPayment(orgSlug, trackingOrderId);
     },
     onSuccess: (paymentInit) => {
-      setActivePayment(paymentInit);
-
-      if (paymentInit.provider === "vnpay" && paymentInit.paymentAction === "redirect_url") {
-        if (!paymentInit.paymentUrl) {
-          toast.error("Khong tao duoc lien ket thanh toan VNPAY.");
-          return;
-        }
-        window.location.assign(paymentInit.paymentUrl);
+      if (!paymentInit.paymentUrl) {
+        toast.error("Khong tao duoc lien ket thanh toan VNPAY.");
         return;
       }
 
-      toast.success("Đã tạo hướng dẫn chuyển khoản cho đơn hàng");
+      window.location.assign(paymentInit.paymentUrl);
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error));
     },
   });
 
-  const paymentProvider = productsQuery.data?.organization.paymentProvider ?? "bank_transfer";
   const canStartPayment =
     orderStatusQuery.data?.paymentStatus === "pending" &&
     orderStatusQuery.data?.status !== "cancelled";
@@ -320,7 +258,7 @@ export default function PublicOrderPage() {
               <p className="text-muted-foreground">Sản phẩm</p>
               <p className="mt-1 text-2xl font-semibold">{productsQuery.data?.products.length ?? 0}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Thanh toán: {paymentProvider === "bank_transfer" ? "Chuyển khoản" : "VNPAY"}
+                Thanh toán: VNPAY
               </p>
             </div>
           </div>
@@ -548,89 +486,15 @@ export default function PublicOrderPage() {
                         variant="outline"
                         className="w-full"
                         onClick={() => initPaymentMutation.mutate()}
-                        disabled={initPaymentMutation.isPending || confirmPaymentMutation.isPending}
+                        disabled={initPaymentMutation.isPending}
                       >
                         {initPaymentMutation.isPending
-                          ? "Đang khởi tạo..."
-                          : confirmPaymentMutation.isPending
-                            ? "Đang xác nhận..."
-                            : getPaymentButtonLabel(
-                                paymentProvider,
-                                Boolean(
-                                  activePayment?.provider === "bank_transfer" &&
-                                    activePayment.bankTransferInstructions,
-                                ),
-                              )}
+                          ? "Dang khoi tao..."
+                          : getPaymentButtonLabel()}
                       </Button>
                     ) : null}
 
-                    {activePayment?.provider === "bank_transfer" &&
-                    activePayment.bankTransferInstructions ? (
-                      <div className="space-y-3 rounded-2xl border border-border/70 bg-muted/10 p-4">
-                        <div>
-                          <p className="text-sm font-medium">Hướng dẫn chuyển khoản</p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Đây là luồng xác nhận thủ công cho chuyển khoản ngân hàng. Sau khi khách
-                            chuyển tiền, dùng nút bên dưới để cập nhật trạng thái đơn.
-                          </p>
-                        </div>
-                        <div className="grid gap-3 text-sm md:grid-cols-2">
-                          <div>
-                            <p className="text-muted-foreground">Ngân hàng</p>
-                            <p className="font-medium">
-                              {activePayment.bankTransferInstructions.bankName}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-muted-foreground">Số tài khoản</p>
-                            <p className="font-medium">
-                              {activePayment.bankTransferInstructions.accountNumber}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-muted-foreground">Chủ tài khoản</p>
-                            <p className="font-medium">
-                              {activePayment.bankTransferInstructions.accountHolder}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="text-muted-foreground">Nội dung chuyển khoản</p>
-                            <p className="font-medium">
-                              {activePayment.bankTransferInstructions.transferContent}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex flex-col gap-2 sm:flex-row">
-                          <Button
-                            className="flex-1"
-                            onClick={() =>
-                              confirmPaymentMutation.mutate({
-                                payment: activePayment,
-                                status: "paid",
-                              })
-                            }
-                            disabled={confirmPaymentMutation.isPending}
-                          >
-                            {confirmPaymentMutation.isPending
-                              ? "Đang xác nhận..."
-                              : "Xác nhận đã chuyển khoản"}
-                          </Button>
-                          <Button
-                            variant="outline"
-                            className="flex-1"
-                            onClick={() =>
-                              confirmPaymentMutation.mutate({
-                                payment: activePayment,
-                                status: "failed",
-                              })
-                            }
-                            disabled={confirmPaymentMutation.isPending}
-                          >
-                            Đánh dấu thất bại
-                          </Button>
-                        </div>
-                      </div>
-                    ) : null}
+
                   </>
                 )}
               </CardContent>
@@ -641,3 +505,8 @@ export default function PublicOrderPage() {
     </div>
   );
 }
+
+
+
+
+

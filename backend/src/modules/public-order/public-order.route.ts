@@ -46,11 +46,6 @@ publicOrderRouter.post(
   asyncHandler(demoPaymentCallbackController)
 );
 publicOrderRouter.post(
-  "/payments/manual-confirm",
-  validateRequest({ body: demoPaymentCallbackBodySchema }),
-  asyncHandler(demoPaymentCallbackController)
-);
-publicOrderRouter.post(
   "/payments/mock-callback",
   validateRequest({ body: demoPaymentCallbackBodySchema }),
   asyncHandler(demoPaymentCallbackController)

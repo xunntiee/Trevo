@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const publicPaymentProviderSchema = z.enum(["vnpay", "bank_transfer"]);
+export const publicPaymentProviderSchema = z.enum(["vnpay"]);
 
 export const orgSlugParamsSchema = z.object({
   orgSlug: z.string().trim().min(1),

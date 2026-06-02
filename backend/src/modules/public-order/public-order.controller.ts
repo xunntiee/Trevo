@@ -6,6 +6,8 @@ import {
   buildPublicProductsCacheKey,
   catalogCacheTtls,
 } from "../../lib/catalog-cache";
+import { HttpError } from "../../lib/http-error";
+import { confirmInternalOrderPaymentByTokenService } from "../order/order.service";
 import {
   confirmPublicPaymentByTokenService,
   createPublicOrderService,
@@ -76,12 +78,29 @@ export const initPublicPaymentWithProviderController: RequestHandler = async (re
 export const demoPaymentCallbackController: RequestHandler = async (req, res) => {
   const body = req.body as z.infer<typeof demoPaymentCallbackBodySchema>;
 
-  const data = await confirmPublicPaymentByTokenService(
-    body.paymentToken,
-    body.status,
-    body.providerTransactionId,
-    body.provider
-  );
+  let data;
+
+  try {
+    data = await confirmPublicPaymentByTokenService(
+      body.paymentToken,
+      body.status,
+      body.providerTransactionId,
+      body.provider,
+      undefined,
+    );
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.statusCode !== 404) {
+      throw error;
+    }
+
+    data = await confirmInternalOrderPaymentByTokenService(
+      body.paymentToken,
+      body.status,
+      body.providerTransactionId,
+      undefined,
+    );
+  }
+
   sendSuccess(res, data);
 };
 

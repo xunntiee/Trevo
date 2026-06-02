@@ -4,6 +4,7 @@ import { sendSuccess } from "../../lib/api-response";
 import {
   createOrderService,
   getOrderByIdService,
+  initOrderGatewayPaymentService,
   listOrdersService,
   updateOrderStatusService,
 } from "./order.service";
@@ -81,6 +82,20 @@ export const updateOrderStatusController: RequestHandler = async (req, res) => {
     paymentStatus: body.paymentStatus,
     shippingStatus: body.shippingStatus,
     notes: body.notes ?? undefined,
+  });
+
+  sendSuccess(res, result);
+};
+
+export const initOrderGatewayPaymentController: RequestHandler = async (req, res) => {
+  const forwardedFor = req.headers["x-forwarded-for"];
+  const clientIp = Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor ?? req.ip;
+
+  const result = await initOrderGatewayPaymentService({
+    organizationId: req.organizationId!,
+    userId: req.userId,
+    orderId: req.params.id,
+    clientIp,
   });
 
   sendSuccess(res, result);

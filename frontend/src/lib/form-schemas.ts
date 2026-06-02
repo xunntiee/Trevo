@@ -214,13 +214,6 @@ export const organizationInfoFormSchema = z.object({
   invoicePrefix: z.string().trim().min(2, "Tiền tố hoá đơn là bắt buộc."),
 });
 
-export const organizationPaymentFormSchema = z.object({
-  bankName: z.string().trim().min(2, "Tên ngân hàng phải có ít nhất 2 ký tự."),
-  accountNumber: z.string().trim().min(4, "Số tài khoản phải có ít nhất 4 ký tự."),
-  accountHolder: z.string().trim().min(2, "Chủ tài khoản phải có ít nhất 2 ký tự."),
-  webhookSecret: z.string().trim().min(6, "Webhook secret phải có ít nhất 6 ký tự."),
-});
-
 export const accountProfileFormSchema = z.object({
   name: z.string().trim().min(2, "Tên hiển thị phải có ít nhất 2 ký tự."),
 });
@@ -295,3 +288,4 @@ export const workspaceMemberProfileFormSchema = z.object({
       "Ngày gia nhập không hợp lệ."
     ),
 });
+
