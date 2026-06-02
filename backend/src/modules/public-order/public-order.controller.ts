@@ -6,17 +6,17 @@ import {
   buildPublicProductsCacheKey,
   catalogCacheTtls,
 } from "../../lib/catalog-cache";
-import { HttpError } from "../../lib/http-error";
-import { confirmInternalOrderPaymentByTokenService } from "../order/order.service";
+import { confirmKnownPaymentByTokenService } from "../../lib/payment-confirm";
 import {
-  confirmPublicPaymentByTokenService,
   createPublicOrderService,
   getPublicOrderStatusService,
+  listPublicProductsService,
+} from "./public-order.service";
+import {
   handleVnpayIpnService,
   handleVnpayReturnService,
   initPublicPaymentService,
-  listPublicProductsService,
-} from "./public-order.service";
+} from "./public-order.payment.service";
 import {
   createPublicOrderBodySchema,
   demoPaymentCallbackBodySchema,
@@ -78,28 +78,12 @@ export const initPublicPaymentWithProviderController: RequestHandler = async (re
 export const demoPaymentCallbackController: RequestHandler = async (req, res) => {
   const body = req.body as z.infer<typeof demoPaymentCallbackBodySchema>;
 
-  let data;
-
-  try {
-    data = await confirmPublicPaymentByTokenService(
-      body.paymentToken,
-      body.status,
-      body.providerTransactionId,
-      body.provider,
-      undefined,
-    );
-  } catch (error) {
-    if (!(error instanceof HttpError) || error.statusCode !== 404) {
-      throw error;
-    }
-
-    data = await confirmInternalOrderPaymentByTokenService(
-      body.paymentToken,
-      body.status,
-      body.providerTransactionId,
-      undefined,
-    );
-  }
+  const data = await confirmKnownPaymentByTokenService({
+    paymentToken: body.paymentToken,
+    status: body.status,
+    providerTransactionId: body.providerTransactionId,
+    provider: body.provider,
+  });
 
   sendSuccess(res, data);
 };

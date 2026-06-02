@@ -368,6 +368,19 @@ async function flow1_AuthAndPermissions() {
     assert.equal(spoofRes.status, 403);
   });
 
+  logStep("Chặn dùng x-organization-id của tổ chức khác");
+  const foreignOwner = await createOwner();
+  const crossOrgRes = await requestRaw("GET", "/api/v1/customers", {
+    headers: {
+      ...ownerH,
+      "x-organization-id": foreignOwner.organizationId,
+    },
+  });
+
+  await check("Spoofing x-organization-id bị chặn (403)", () => {
+    assert.equal(crossOrgRes.status, 403);
+  });
+
   // --- 1.6 Restricted member không xem được khách hàng ---
   logStep("Restricted member bị chặn xem khách hàng");
   const forbiddenCustomers = await requestRaw("GET", "/api/v1/customers", {

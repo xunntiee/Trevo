@@ -1,11 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
-import { env } from "../../config/env";
 import { db } from "../../db";
 import {
   auditLogs,
   customers,
-  incomes,
   member,
   organization,
   orderItems,
@@ -18,12 +16,8 @@ import {
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
-import { buildPaymentToken, verifyPaymentToken } from "../../lib/payment-token";
-import {
-  buildVnpayPaymentUrl,
-  isVnpayPaymentSuccess,
-  sanitizeVnpayOrderInfo,
-} from "../../lib/vnpay";
+import { createOrderIncomeIfMissingTx } from "../../lib/order-income";
+import { safeRefreshOrderDailyMetrics } from "../../lib/order-daily-metrics";
 import {
   getQuantityRuleError,
   resolveEffectiveSellingPrice,
@@ -39,7 +33,6 @@ import {
 type OrderStatus = "draft" | "pending" | "confirmed" | "completed" | "cancelled";
 type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 type ShippingStatus = "pending" | "shipping" | "completed" | "cancelled" | "returned";
-type PaymentCallbackStatus = "paid" | "failed";
 
 type CreateOrderItemInput = {
   productId: string;
@@ -77,36 +70,6 @@ type UpdateOrderStatusInput = {
   shippingStatus?: ShippingStatus;
   notes?: string;
 };
-
-type InitOrderGatewayPaymentInput = {
-  organizationId: string;
-  userId?: string;
-  orderId: string;
-  clientIp?: string;
-};
-
-type GatewayPaymentInitResponse = {
-  orderId: string;
-  orderNumber: string;
-  total: number;
-  paymentStatus: string;
-  provider: "vnpay";
-  paymentAction: "redirect_url";
-  paymentToken: string;
-  providerTransactionId: string;
-  expiresInSeconds: number;
-  paymentUrl: string;
-};
-
-type PaymentRedirectContext = {
-  orderId: string;
-  orderNumber: string;
-  paymentStatus: PaymentStatus;
-};
-
-const INTERNAL_PAYMENT_PROVIDER = "vnpay" as const;
-const INTERNAL_ORDER_PAYMENT_TIMEOUT_MINUTES = env.PUBLIC_ORDER_TIMEOUT_MINUTES;
-const INTERNAL_ORDER_PAYMENT_TTL_MS = INTERNAL_ORDER_PAYMENT_TIMEOUT_MINUTES * 60 * 1000;
 
 type ListOrdersInput = {
   organizationId: string;
@@ -165,237 +128,6 @@ function generateOrderNumber() {
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
   const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
   return `OD-${stamp}-${suffix}`;
-}
-
-function getPaymentSecret() {
-  return env.PUBLIC_PAYMENT_SECRET;
-}
-
-function getVnpayConfig() {
-  if (!env.VNPAY_TMN_CODE || !env.VNPAY_HASH_SECRET) {
-    throw new HttpError(
-      400,
-      "VNPAY chua duoc cau hinh. Vui long thiet lap VNPAY_TMN_CODE va VNPAY_HASH_SECRET."
-    );
-  }
-
-  return {
-    tmnCode: env.VNPAY_TMN_CODE,
-    hashSecret: env.VNPAY_HASH_SECRET,
-    paymentUrl: env.VNPAY_PAYMENT_URL,
-    returnUrl:
-      env.VNPAY_RETURN_URL ??
-      `${env.APP_BASE_URL.replace(/\/$/, "")}/api/public/payments/vnpay-return`,
-    orderType: env.VNPAY_ORDER_TYPE,
-    locale: env.VNPAY_LOCALE,
-  };
-}
-
-function resolveClientIp(rawIp?: string) {
-  const fallback = "127.0.0.1";
-  if (!rawIp) {
-    return fallback;
-  }
-
-  const normalized = rawIp.split(",")[0]?.trim().replace(/^::ffff:/, "");
-  return normalized || fallback;
-}
-
-function generateProviderTransactionId() {
-  const compactId = `${Date.now()}${randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
-  return `VNP${compactId}`.slice(0, 64);
-}
-
-function buildVnpayRedirectTarget(input: {
-  providerTransactionId: string;
-  orderNumber: string;
-  total: number;
-  clientIp?: string;
-}) {
-  const config = getVnpayConfig();
-  return buildVnpayPaymentUrl({
-    tmnCode: config.tmnCode,
-    hashSecret: config.hashSecret,
-    paymentUrl: config.paymentUrl,
-    returnUrl: config.returnUrl,
-    txnRef: input.providerTransactionId,
-    amount: input.total,
-    ipAddr: resolveClientIp(input.clientIp),
-    locale: config.locale,
-    orderInfo: sanitizeVnpayOrderInfo(`Thanh toan ${input.orderNumber}`),
-    orderType: config.orderType,
-    expireMinutes: INTERNAL_ORDER_PAYMENT_TIMEOUT_MINUTES,
-  }).paymentUrl;
-}
-
-export function buildInternalOrderFrontendUrl(input: {
-  orderId: string;
-  paymentStatus: string;
-  responseCode?: string;
-  transactionStatus?: string;
-  message?: string;
-}) {
-  const url = new URL(`${env.FRONTEND_BASE_URL.replace(/\/$/, "")}/orders/${input.orderId}`);
-  url.searchParams.set("paymentStatus", input.paymentStatus);
-  url.searchParams.set("paymentProvider", INTERNAL_PAYMENT_PROVIDER);
-  if (input.responseCode) {
-    url.searchParams.set("responseCode", input.responseCode);
-  }
-  if (input.transactionStatus) {
-    url.searchParams.set("transactionStatus", input.transactionStatus);
-  }
-  if (input.message) {
-    url.searchParams.set("paymentMessage", input.message);
-  }
-  return url.toString();
-}
-
-function buildGatewayPaymentInitResponse(input: {
-  orderId: string;
-  orderNumber: string;
-  total: number;
-  paymentStatus: string;
-  paymentToken: string;
-  providerTransactionId: string;
-  paymentUrl: string;
-}): GatewayPaymentInitResponse {
-  if (!input.paymentUrl) {
-    throw new HttpError(500, "Khong tao duoc URL thanh toan VNPAY.");
-  }
-
-  return {
-    orderId: input.orderId,
-    orderNumber: input.orderNumber,
-    total: input.total,
-    paymentStatus: input.paymentStatus,
-    provider: INTERNAL_PAYMENT_PROVIDER,
-    paymentAction: "redirect_url",
-    paymentToken: input.paymentToken,
-    providerTransactionId: input.providerTransactionId,
-    expiresInSeconds: Math.floor(INTERNAL_ORDER_PAYMENT_TTL_MS / 1000),
-    paymentUrl: input.paymentUrl,
-  };
-}
-
-type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-async function lockInternalOrderTx(
-  tx: DbTransaction,
-  input: {
-    organizationId: string;
-    orderId: string;
-  }
-) {
-  const [lockedOrder] = await tx
-    .update(orders)
-    .set({
-      updatedAt: sql`${orders.updatedAt}`,
-    })
-    .where(
-      and(
-        eq(orders.id, input.orderId),
-        eq(orders.organizationId, input.organizationId),
-        eq(orders.isPublicOrder, false)
-      )
-    )
-    .returning({
-      id: orders.id,
-      organizationId: orders.organizationId,
-      customerId: orders.customerId,
-      orderNumber: orders.orderNumber,
-      total: orders.total,
-      status: orders.status,
-      paymentStatus: orders.paymentStatus,
-      paymentMethod: orders.paymentMethod,
-      shippingStatus: orders.shippingStatus,
-      createdAt: orders.createdAt,
-      updatedAt: orders.updatedAt,
-    });
-
-  return lockedOrder ?? null;
-}
-
-async function failPendingInternalPaymentTransactionsTx(
-  tx: DbTransaction,
-  input: {
-    organizationId: string;
-    orderId: string;
-    now: Date;
-    reason: "replaced_by_new_init";
-  }
-) {
-  const callbackPayload = {
-    source: input.reason,
-    provider: "system_cleanup",
-    status: "failed",
-    handledAt: input.now.toISOString(),
-  };
-
-  return tx
-    .update(paymentTransactions)
-    .set({
-      status: "failed",
-      callbackPayload,
-      failedAt: input.now,
-      updatedAt: input.now,
-    })
-    .where(
-      and(
-        eq(paymentTransactions.organizationId, input.organizationId),
-        eq(paymentTransactions.orderId, input.orderId),
-        eq(paymentTransactions.status, "pending")
-      )
-    )
-    .returning({
-      id: paymentTransactions.id,
-    });
-}
-
-async function createIncomeIfMissingTx(
-  tx: DbTransaction,
-  orderId: string,
-  organizationId: string,
-  userId?: string
-) {
-  const existing = await tx.query.incomes.findFirst({
-    where: and(eq(incomes.referenceId, orderId), eq(incomes.categoryId, "orders")),
-    columns: { id: true },
-  });
-
-  if (existing) {
-    return;
-  }
-
-  const order = await tx.query.orders.findFirst({
-    where: and(eq(orders.id, orderId), eq(orders.organizationId, organizationId)),
-    columns: {
-      id: true,
-      orderNumber: true,
-      total: true,
-      notes: true,
-      createdAt: true,
-    },
-  });
-
-  if (!order) {
-    return;
-  }
-
-  const orderDate = new Date(order.createdAt);
-  await tx.insert(incomes).values({
-    id: randomUUID(),
-    organizationId,
-    name: order.orderNumber,
-    categoryId: "orders",
-    referenceId: order.id,
-    amount: order.total,
-    expectedDate: orderDate,
-    receivedDate: orderDate,
-    notes: order.notes,
-    createdBy: userId,
-    createdAt: orderDate,
-    updatedAt: orderDate,
-  });
 }
 
 async function resolveAssignedMemberId(
@@ -886,7 +618,11 @@ export async function createOrderService(input: CreateOrderInput) {
     }
 
     if ((paymentStatus ?? "pending") === "paid") {
-      await createIncomeIfMissingTx(tx, orderId, organizationId, access.userId);
+      await createOrderIncomeIfMissingTx(tx, {
+        organizationId,
+        orderId,
+        userId: access.userId,
+      });
 
       if (customerId) {
         await syncCustomerLoyaltyTx(tx, {
@@ -913,143 +649,9 @@ export async function createOrderService(input: CreateOrderInput) {
     orderBy: [desc(orderItems.createdAt)],
   });
 
+  await safeRefreshOrderDailyMetrics({ organizationId, date: now });
+
   return { ...created, items: createdItems };
-}
-
-export async function initOrderGatewayPaymentService(input: InitOrderGatewayPaymentInput) {
-  const access = await resolveAccess(input.organizationId, input.userId, "order", "update");
-  const existing = await db.query.orders.findFirst({
-    where: and(eq(orders.id, input.orderId), eq(orders.organizationId, input.organizationId)),
-    columns: {
-      id: true,
-      organizationId: true,
-      customerId: true,
-      orderNumber: true,
-      total: true,
-      status: true,
-      paymentStatus: true,
-      paymentMethod: true,
-      shippingStatus: true,
-      isPublicOrder: true,
-      createdBy: true,
-      assignedTo: true,
-    },
-  });
-
-  if (!existing) {
-    throw new HttpError(404, "Order not found");
-  }
-
-  if (existing.isPublicOrder) {
-    throw new HttpError(400, "Use public payment flow for public orders");
-  }
-
-  assertOwnScope(
-    access.scope,
-    { createdBy: existing.createdBy, assignedTo: existing.assignedTo },
-    { userId: access.userId, memberId: access.memberId },
-    "orders"
-  );
-
-  if (existing.status === "cancelled") {
-    throw new HttpError(400, "Cancelled orders cannot be paid");
-  }
-
-  if (existing.paymentStatus === "paid") {
-    throw new HttpError(400, "Order has already been paid");
-  }
-
-  const now = new Date();
-
-  return db.transaction(async (tx) => {
-    const lockedOrder = await lockInternalOrderTx(tx, {
-      organizationId: input.organizationId,
-      orderId: input.orderId,
-    });
-
-    if (!lockedOrder) {
-      throw new HttpError(404, "Order not found");
-    }
-
-    const pendingPaymentTx = await tx.query.paymentTransactions.findFirst({
-      where: and(
-        eq(paymentTransactions.organizationId, input.organizationId),
-        eq(paymentTransactions.orderId, input.orderId),
-        eq(paymentTransactions.status, "pending")
-      ),
-      orderBy: [desc(paymentTransactions.initiatedAt)],
-      columns: {
-        id: true,
-      },
-    });
-
-    if (pendingPaymentTx) {
-      await failPendingInternalPaymentTransactionsTx(tx, {
-        organizationId: input.organizationId,
-        orderId: input.orderId,
-        now,
-        reason: "replaced_by_new_init",
-      });
-    }
-
-    const providerTransactionId = generateProviderTransactionId();
-    const paymentToken = buildPaymentToken(
-      {
-        organizationId: input.organizationId,
-        orderId: input.orderId,
-        provider: INTERNAL_PAYMENT_PROVIDER,
-        providerTransactionId,
-        exp: now.getTime() + INTERNAL_ORDER_PAYMENT_TTL_MS,
-      },
-      getPaymentSecret()
-    );
-    const paymentUrl = buildVnpayRedirectTarget({
-      providerTransactionId,
-      orderNumber: lockedOrder.orderNumber,
-      total: lockedOrder.total,
-      clientIp: input.clientIp,
-    });
-
-    await tx.insert(paymentTransactions).values({
-      id: randomUUID(),
-      organizationId: input.organizationId,
-      orderId: input.orderId,
-      provider: INTERNAL_PAYMENT_PROVIDER,
-      providerTransactionId,
-      paymentToken,
-      amount: lockedOrder.total,
-      currency: "VND",
-      status: "pending",
-      requestPayload: {
-        source: "internal_gateway_init",
-        paymentUrl,
-      },
-      initiatedAt: now,
-      createdAt: now,
-      updatedAt: now,
-    });
-
-    await tx
-      .update(orders)
-      .set({
-        paymentMethod: "gateway",
-        paymentStatus: "pending",
-        updatedAt: now,
-      })
-      .where(
-        and(eq(orders.id, input.orderId), eq(orders.organizationId, input.organizationId))
-      );
-
-    return buildGatewayPaymentInitResponse({
-      orderId: lockedOrder.id,
-      orderNumber: lockedOrder.orderNumber,
-      total: lockedOrder.total,
-      paymentStatus: "pending",
-      paymentToken,
-      providerTransactionId,
-      paymentUrl,
-    });
-  });
 }
 
 export async function getOrderByIdService(
@@ -1183,262 +785,6 @@ export async function getOrderByIdService(
     publicPayment,
     timeline: timelineRows,
   };
-}
-
-export async function getInternalOrderPaymentRedirectContext(
-  providerTransactionId: string
-): Promise<PaymentRedirectContext | null> {
-  const paymentTx = await db.query.paymentTransactions.findFirst({
-    where: and(
-      eq(paymentTransactions.provider, INTERNAL_PAYMENT_PROVIDER),
-      eq(paymentTransactions.providerTransactionId, providerTransactionId)
-    ),
-    columns: {
-      orderId: true,
-      organizationId: true,
-    },
-  });
-
-  if (!paymentTx) {
-    return null;
-  }
-
-  const order = await db.query.orders.findFirst({
-    where: and(
-      eq(orders.id, paymentTx.orderId),
-      eq(orders.organizationId, paymentTx.organizationId),
-      eq(orders.isPublicOrder, false)
-    ),
-    columns: {
-      id: true,
-      orderNumber: true,
-      paymentStatus: true,
-    },
-  });
-
-  if (!order) {
-    return null;
-  }
-
-  return {
-    orderId: order.id,
-    orderNumber: order.orderNumber,
-    paymentStatus: order.paymentStatus as PaymentStatus,
-  };
-}
-
-export async function confirmInternalOrderPaymentByTokenService(
-  paymentToken: string,
-  status: PaymentCallbackStatus,
-  providerTransactionId: string,
-  callbackPayload?: unknown
-) {
-  const payload = verifyPaymentToken(paymentToken, getPaymentSecret());
-
-  if (payload.provider !== INTERNAL_PAYMENT_PROVIDER) {
-    throw new HttpError(400, "Payment provider mismatch");
-  }
-
-  if (providerTransactionId !== payload.providerTransactionId) {
-    throw new HttpError(400, "Payment transaction mismatch");
-  }
-
-  const targetPaymentStatus = status === "paid" ? "paid" : "failed";
-  const now = new Date();
-
-  const updated = await db.transaction(async (tx) => {
-    const lockedOrder = await lockInternalOrderTx(tx, {
-      organizationId: payload.organizationId,
-      orderId: payload.orderId,
-    });
-
-    if (!lockedOrder) {
-      throw new HttpError(404, "Order not found for payment callback");
-    }
-
-    const getCurrentOrderStatus = async () => {
-      const order = await tx.query.orders.findFirst({
-        where: and(
-          eq(orders.id, payload.orderId),
-          eq(orders.organizationId, payload.organizationId),
-          eq(orders.isPublicOrder, false)
-        ),
-        columns: {
-          id: true,
-          orderNumber: true,
-          total: true,
-          status: true,
-          paymentStatus: true,
-          shippingStatus: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-      });
-
-      if (!order) {
-        throw new HttpError(404, "Order not found for payment callback");
-      }
-
-      return order;
-    };
-
-    const existingPaymentTx = await tx.query.paymentTransactions.findFirst({
-      where: and(
-        eq(paymentTransactions.orderId, payload.orderId),
-        eq(paymentTransactions.organizationId, payload.organizationId),
-        eq(paymentTransactions.provider, INTERNAL_PAYMENT_PROVIDER),
-        eq(paymentTransactions.providerTransactionId, payload.providerTransactionId)
-      ),
-      columns: {
-        id: true,
-        status: true,
-      },
-    });
-
-    if (!existingPaymentTx) {
-      throw new HttpError(404, "Payment transaction not found");
-    }
-
-    if (existingPaymentTx.status !== "pending") {
-      if (existingPaymentTx.status === targetPaymentStatus) {
-        return getCurrentOrderStatus();
-      }
-
-      throw new HttpError(409, "Payment transaction has already been finalized");
-    }
-
-    const [updatedPaymentTx] = await tx
-      .update(paymentTransactions)
-      .set({
-        status: targetPaymentStatus,
-        callbackPayload:
-          callbackPayload ?? {
-            paymentToken,
-            provider: INTERNAL_PAYMENT_PROVIDER,
-            providerTransactionId,
-            status,
-          },
-        completedAt: status === "paid" ? now : null,
-        failedAt: status === "failed" ? now : null,
-        updatedAt: now,
-      })
-      .where(
-        and(
-          eq(paymentTransactions.id, existingPaymentTx.id),
-          eq(paymentTransactions.status, "pending")
-        )
-      )
-      .returning({
-        id: paymentTransactions.id,
-      });
-
-    if (!updatedPaymentTx) {
-      const latestPaymentTx = await tx.query.paymentTransactions.findFirst({
-        where: eq(paymentTransactions.id, existingPaymentTx.id),
-        columns: {
-          status: true,
-        },
-      });
-
-      if (!latestPaymentTx) {
-        throw new HttpError(404, "Payment transaction not found");
-      }
-
-      if (latestPaymentTx.status === targetPaymentStatus) {
-        return getCurrentOrderStatus();
-      }
-
-      throw new HttpError(409, "Payment transaction has already been finalized");
-    }
-
-    const nextStatus =
-      status === "paid" && ["draft", "pending"].includes(lockedOrder.status)
-        ? "confirmed"
-        : lockedOrder.status;
-
-    const [updatedOrder] = await tx
-      .update(orders)
-      .set({
-        status: nextStatus,
-        paymentStatus:
-          lockedOrder.paymentStatus === "paid" && status === "failed"
-            ? lockedOrder.paymentStatus
-            : targetPaymentStatus,
-        paymentMethod: "gateway",
-        updatedAt: now,
-      })
-      .where(
-        and(
-          eq(orders.id, payload.orderId),
-          eq(orders.organizationId, payload.organizationId),
-          eq(orders.isPublicOrder, false)
-        )
-      )
-      .returning({
-        id: orders.id,
-        orderNumber: orders.orderNumber,
-        total: orders.total,
-        status: orders.status,
-        paymentStatus: orders.paymentStatus,
-        shippingStatus: orders.shippingStatus,
-        createdAt: orders.createdAt,
-        updatedAt: orders.updatedAt,
-      });
-
-    if (targetPaymentStatus === "paid") {
-      await createIncomeIfMissingTx(tx, payload.orderId, payload.organizationId);
-
-      if (lockedOrder.customerId) {
-        await syncCustomerLoyaltyTx(tx, {
-          organizationId: payload.organizationId,
-          customerId: lockedOrder.customerId,
-          now,
-          referenceId: payload.orderId,
-          referenceLabel: lockedOrder.orderNumber,
-          referenceType: "order",
-        });
-      }
-    }
-
-    return updatedOrder;
-  });
-
-  if (!updated) {
-    throw new HttpError(404, "Order not found for payment callback");
-  }
-
-  return updated;
-}
-
-export async function confirmInternalOrderPaymentByProviderTransactionService(input: {
-  providerTransactionId: string;
-  status: PaymentCallbackStatus;
-  callbackPayload?: unknown;
-}) {
-  const paymentTx = await db.query.paymentTransactions.findFirst({
-    where: and(
-      eq(paymentTransactions.provider, INTERNAL_PAYMENT_PROVIDER),
-      eq(paymentTransactions.providerTransactionId, input.providerTransactionId)
-    ),
-    columns: {
-      paymentToken: true,
-    },
-  });
-
-  if (!paymentTx) {
-    throw new HttpError(404, "Payment transaction not found");
-  }
-
-  if (!paymentTx.paymentToken) {
-    throw new HttpError(400, "Payment transaction is missing payment token");
-  }
-
-  return confirmInternalOrderPaymentByTokenService(
-    paymentTx.paymentToken,
-    input.status,
-    input.providerTransactionId,
-    input.callbackPayload
-  );
 }
 
 export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
@@ -1610,7 +956,11 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
     }
 
     if (paymentStatus === "paid" && existing.paymentStatus !== "paid") {
-      await createIncomeIfMissingTx(tx, existing.id, organizationId, access.userId);
+      await createOrderIncomeIfMissingTx(tx, {
+        organizationId,
+        orderId: existing.id,
+        userId: access.userId,
+      });
     }
 
     if (
@@ -1663,6 +1013,11 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
   const updatedItems = await db.query.orderItems.findMany({
     where: eq(orderItems.orderId, updated.id),
     orderBy: [desc(orderItems.createdAt)],
+  });
+
+  await safeRefreshOrderDailyMetrics({
+    organizationId,
+    date: existing.createdAt,
   });
 
   return { ...updated, items: updatedItems };

@@ -389,6 +389,15 @@ async function main() {
     });
     assert.equal(spoofedOwnerAttempt.status, 403);
 
+    const foreignOwnerMembership = await createAuthenticatedOwner(baseUrl);
+    const crossOrgAttempt = await requestRaw(baseUrl, "GET", "/api/v1/customers", {
+      headers: {
+        ...ownerHeaders,
+        "x-organization-id": foreignOwnerMembership.organizationId,
+      },
+    });
+    assert.equal(crossOrgAttempt.status, 403);
+
     const roleMember = await createAuthenticatedMember(baseUrl, ownerMembership.organizationId, "role");
     const roleMemberHeaders = buildInternalApiHeaders(roleMember);
     const apiRole = await request(baseUrl, "POST", "/api/v1/workspace/job-roles", {

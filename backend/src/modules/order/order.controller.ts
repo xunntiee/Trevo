@@ -4,10 +4,10 @@ import { sendSuccess } from "../../lib/api-response";
 import {
   createOrderService,
   getOrderByIdService,
-  initOrderGatewayPaymentService,
   listOrdersService,
   updateOrderStatusService,
 } from "./order.service";
+import { initOrderGatewayPaymentService } from "./order.payment.service";
 import {
   createOrderBodySchema,
   listOrdersQuerySchema,
