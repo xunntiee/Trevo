@@ -3,6 +3,7 @@ import { and, desc, eq, gte, ilike, isNotNull, isNull, lte, sql } from "drizzle-
 import { db } from "../../db";
 import { expenses, incomes, orders, products, stockTransactions } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
+import { safeRefreshOrderDailyMetrics } from "../../lib/order-daily-metrics";
 
 type CashflowSummaryInput = {
   organizationId: string;
@@ -47,6 +48,30 @@ function applyDateRange(conditions: any[], column: any, from?: Date, to?: Date) 
   if (to) {
     conditions.push(lte(column, to));
   }
+}
+
+async function refreshOrderDailyMetricsForDates(
+  organizationId: string,
+  dates: Array<Date | string>
+) {
+  const uniqueDates = [
+    ...new Set(
+      dates.map((value) =>
+        typeof value === "string"
+          ? value.slice(0, 10)
+          : value.toISOString().slice(0, 10)
+      )
+    ),
+  ];
+
+  await Promise.all(
+    uniqueDates.map((date) =>
+      safeRefreshOrderDailyMetrics({
+        organizationId,
+        date,
+      })
+    )
+  );
 }
 
 export async function getCashflowSummaryService(input: CashflowSummaryInput) {
@@ -126,6 +151,10 @@ export async function syncOrdersToIncomesService(organizationId: string, userId?
   });
 
   await db.insert(incomes).values(records);
+  await refreshOrderDailyMetricsForDates(
+    organizationId,
+    records.map((record) => record.createdAt)
+  );
   return { syncedCount: records.length, message: "Synced paid orders to incomes" };
 }
 
@@ -184,6 +213,10 @@ export async function syncStockInToExpensesService(organizationId: string, userI
 
   if (records.length > 0) {
     await db.insert(expenses).values(records);
+    await refreshOrderDailyMetricsForDates(
+      organizationId,
+      records.map((record) => record.createdAt)
+    );
   }
 
   return { syncedCount: records.length, message: "Synced stock-in transactions to expenses" };

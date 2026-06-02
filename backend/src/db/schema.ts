@@ -1,10 +1,12 @@
 import {
   bigint,
   boolean,
+  date,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -765,5 +767,40 @@ export const apiKeys = pgTable(
     uniqueIndex("api_keys_key_hash_uidx").on(table.keyHash),
     index("api_keys_organization_id_idx").on(table.organizationId),
     index("api_keys_key_prefix_idx").on(table.keyPrefix),
+  ]
+);
+
+// Denormalized daily rollup of orders/cashflow/customer metrics per org.
+// The dashboard reads from this table instead of running ~26 aggregate queries
+// against orders/order_items/customers/incomes/expenses on every page load.
+// Rows are refreshed eagerly on order mutations via refreshOrderDailyMetrics()
+// (see lib/order-daily-metrics.ts). When the user has "own" scope, the
+// dashboard falls back to raw queries because this table is org-wide.
+export const orderDailyMetrics = pgTable(
+  "order_daily_metrics",
+  {
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    metricDate: date("metric_date").notNull(),
+    orderCount: integer("order_count").notNull().default(0),
+    unitsSold: integer("units_sold").notNull().default(0),
+    revenue: money("revenue").notNull().default(0),
+    paidRevenue: money("paid_revenue").notNull().default(0),
+    refundAmount: money("refund_amount").notNull().default(0),
+    costAmount: money("cost_amount").notNull().default(0),
+    pendingPaymentCount: integer("pending_payment_count").notNull().default(0),
+    processingOrderCount: integer("processing_order_count").notNull().default(0),
+    newCustomers: integer("new_customers").notNull().default(0),
+    buyers: integer("buyers").notNull().default(0),
+    cashIn: money("cash_in").notNull().default(0),
+    cashOut: money("cash_out").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.organizationId, table.metricDate] }),
+    index("order_daily_metrics_date_idx").on(table.metricDate),
   ]
 );

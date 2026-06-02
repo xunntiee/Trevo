@@ -99,6 +99,13 @@
       "when": 1780500001000,
       "tag": "0013_money_to_bigint",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1780500002000,
+      "tag": "0014_order_daily_metrics",
+      "breakpoints": true
     }
   ]
 }

@@ -16,6 +16,7 @@ import {
   customers,
   expenses,
   incomes,
+  orderDailyMetrics,
   orderItems,
   orders,
   products,
@@ -130,12 +131,90 @@ async function resolveDashboardAccess(
 // 1. getDashboardSummaryService
 // ---------------------------------------------------------------------------
 
+// Fast path: when the user has org-wide scope, read pre-aggregated daily
+// rollups instead of running ~10 aggregations against orders. Falls back to
+// the raw path below when the user has "own" scope (because the aggregate is
+// not partitioned by user).
+async function computePeriodMetricsFromAggregate(
+  organizationId: string,
+  access: DashboardAccess,
+  from?: Date,
+  to?: Date
+) {
+  const conds = [eq(orderDailyMetrics.organizationId, organizationId)];
+  if (from) conds.push(gte(orderDailyMetrics.metricDate, formatDate(from)));
+  if (to) conds.push(lte(orderDailyMetrics.metricDate, formatDate(to)));
+
+  const [aggRow] = await db
+    .select({
+      revenue: sql<number>`COALESCE(SUM(${orderDailyMetrics.revenue}), 0)`,
+      paidRevenue: sql<number>`COALESCE(SUM(${orderDailyMetrics.paidRevenue}), 0)`,
+      refundAmount: sql<number>`COALESCE(SUM(${orderDailyMetrics.refundAmount}), 0)`,
+      orderCount: sql<number>`COALESCE(SUM(${orderDailyMetrics.orderCount}), 0)`,
+      unitsSold: sql<number>`COALESCE(SUM(${orderDailyMetrics.unitsSold}), 0)`,
+      processingOrders: sql<number>`COALESCE(SUM(${orderDailyMetrics.processingOrderCount}), 0)`,
+      pendingPaymentCount: sql<number>`COALESCE(SUM(${orderDailyMetrics.pendingPaymentCount}), 0)`,
+      newCustomers: sql<number>`COALESCE(SUM(${orderDailyMetrics.newCustomers}), 0)`,
+      buyers: sql<number>`COALESCE(SUM(${orderDailyMetrics.buyers}), 0)`,
+    })
+    .from(orderDailyMetrics)
+    .where(and(...conds));
+
+  // repeatCustomers still needs cross-day cardinality, run one focused query.
+  let repeatCustomers = 0;
+  if (access.customerScope) {
+    const orgCond = eq(orders.organizationId, organizationId);
+    const dateConds = dateConditions(orders.createdAt, from, to);
+    const successConds = successfulOrderConds();
+    const repeatRows = await db
+      .select({ customerId: orders.customerId })
+      .from(orders)
+      .where(
+        and(orgCond, ...successConds, isNotNull(orders.customerId), ...dateConds)
+      )
+      .groupBy(orders.customerId)
+      .having(sql`count(*) >= 2`);
+    repeatCustomers = repeatRows.length;
+  }
+
+  const revenue = Number(aggRow?.revenue ?? 0);
+  // Only surface customer analytics when the user has customer:view.
+  const newCustomers = access.customerScope
+    ? Number(aggRow?.newCustomers ?? 0)
+    : 0;
+  const activeCustomers = access.customerScope ? Number(aggRow?.buyers ?? 0) : 0;
+  const averageCustomerSpend =
+    access.customerScope && activeCustomers > 0 ? revenue / activeCustomers : 0;
+
+  return {
+    revenue,
+    orderCount: Number(aggRow?.orderCount ?? 0),
+    unitsSold: Number(aggRow?.unitsSold ?? 0),
+    newCustomers,
+    processingOrders: Number(aggRow?.processingOrders ?? 0),
+    paidRevenue: Number(aggRow?.paidRevenue ?? 0),
+    refundAmount: Number(aggRow?.refundAmount ?? 0),
+    pendingPaymentCount: Number(aggRow?.pendingPaymentCount ?? 0),
+    activeCustomers,
+    repeatCustomers,
+    averageCustomerSpend,
+  };
+}
+
+function formatDate(value: Date) {
+  return value.toISOString().slice(0, 10);
+}
+
 async function computePeriodMetrics(
   organizationId: string,
   access: DashboardAccess,
   from?: Date,
   to?: Date
 ) {
+  if (access.orderScope === "all") {
+    return computePeriodMetricsFromAggregate(organizationId, access, from, to);
+  }
+
   const orgCond = eq(orders.organizationId, organizationId);
   const dateConds = dateConditions(orders.createdAt, from, to);
   const successConds = successfulOrderConds();
@@ -315,28 +394,22 @@ async function computeCashflow(
     return { income: 0, expense: 0, net: 0 };
   }
 
-  const incomeConditions = [
-    eq(incomes.organizationId, organizationId),
-    ...dateConditions(incomes.createdAt, from, to),
-  ];
-  const expenseConditions = [
-    eq(expenses.organizationId, organizationId),
-    ...dateConditions(expenses.createdAt, from, to),
-  ];
+  // Fast path: cashflow totals are already aggregated per-day in
+  // order_daily_metrics.cash_in / cash_out.
+  const conds = [eq(orderDailyMetrics.organizationId, organizationId)];
+  if (from) conds.push(gte(orderDailyMetrics.metricDate, formatDate(from)));
+  if (to) conds.push(lte(orderDailyMetrics.metricDate, formatDate(to)));
 
-  const [incomeAgg, expenseAgg] = await Promise.all([
-    db
-      .select({ amount: sql<number>`COALESCE(SUM(${incomes.amount}), 0)` })
-      .from(incomes)
-      .where(and(...incomeConditions)),
-    db
-      .select({ amount: sql<number>`COALESCE(SUM(${expenses.amount}), 0)` })
-      .from(expenses)
-      .where(and(...expenseConditions)),
-  ]);
+  const [aggRow] = await db
+    .select({
+      income: sql<number>`COALESCE(SUM(${orderDailyMetrics.cashIn}), 0)`,
+      expense: sql<number>`COALESCE(SUM(${orderDailyMetrics.cashOut}), 0)`,
+    })
+    .from(orderDailyMetrics)
+    .where(and(...conds));
 
-  const income = Number(incomeAgg[0]?.amount ?? 0);
-  const expense = Number(expenseAgg[0]?.amount ?? 0);
+  const income = Number(aggRow?.income ?? 0);
+  const expense = Number(aggRow?.expense ?? 0);
   return { income, expense, net: income - expense };
 }
 
