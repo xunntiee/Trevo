@@ -6,11 +6,13 @@ import {
   deleteCustomerService,
   getCustomerByIdService,
   listCustomersService,
+  redeemCustomerLoyaltyService,
   updateCustomerService,
 } from "./customer.service";
 import {
   createCustomerBodySchema,
   listCustomersQuerySchema,
+  redeemCustomerLoyaltyBodySchema,
   updateCustomerBodySchema,
 } from "./customer.validation";
 
@@ -159,5 +161,18 @@ export const deleteCustomerController: RequestHandler = async (req, res) => {
     req.userId,
     req.params.id
   );
+  sendSuccess(res, data);
+};
+
+export const redeemCustomerLoyaltyController: RequestHandler = async (req, res) => {
+  const body = req.body as z.infer<typeof redeemCustomerLoyaltyBodySchema>;
+  const data = await redeemCustomerLoyaltyService({
+    organizationId: req.organizationId!,
+    userId: req.userId,
+    id: req.params.id,
+    points: body.points,
+    note: body.note ?? null,
+  });
+
   sendSuccess(res, data);
 };

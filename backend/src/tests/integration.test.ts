@@ -12,6 +12,7 @@ import {
   auditLogs,
   expenses,
   incomes,
+  loyaltyLedger,
   member,
   orders,
   organization,
@@ -520,6 +521,85 @@ async function main() {
       columns: { id: true },
     });
     assert.equal(incomeForOrder.length, 1);
+
+    const memberCustomerDetail = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/customers/${customerMember.id}`,
+      { headers: memberHeaders }
+    );
+    assert(memberCustomerDetail.loyaltyEntries.length >= 1);
+    assert.equal(memberCustomerDetail.loyaltyEntries[0]?.referenceId, memberOrderId);
+    assert.equal(memberCustomerDetail.loyaltyEntries[0]?.referenceType, "order");
+
+    const memberCustomerLedgerRows = await db.query.loyaltyLedger.findMany({
+      where: and(
+        eq(loyaltyLedger.organizationId, ownerMembership.organizationId),
+        eq(loyaltyLedger.customerId, customerMember.id)
+      ),
+      columns: {
+        points: true,
+        balanceAfter: true,
+        referenceId: true,
+      },
+    });
+    assert.equal(memberCustomerLedgerRows.length, 1);
+    assert.equal(memberCustomerLedgerRows[0]?.referenceId, memberOrderId);
+    assert(Number(memberCustomerLedgerRows[0]?.points ?? 0) > 0);
+    assert.equal(
+      Number(memberCustomerLedgerRows[0]?.balanceAfter ?? 0),
+      Number(memberCustomerLedgerRows[0]?.points ?? 0)
+    );
+
+    const redeemPoints = Math.min(
+      5,
+      Number(memberCustomerDetail.customer?.loyaltyPoints ?? 0)
+    );
+    assert(redeemPoints > 0);
+
+    const redeemResult = await request(
+      baseUrl,
+      "POST",
+      `/api/v1/customers/${customerMember.id}/loyalty/redeem`,
+      {
+        headers: memberHeaders,
+        body: {
+          points: redeemPoints,
+          note: "Doi diem loyalty integration",
+        },
+      }
+    );
+    assert.equal(
+      Number(redeemResult.customer?.loyaltyPoints ?? 0),
+      Number(memberCustomerDetail.customer?.loyaltyPoints ?? 0) - redeemPoints
+    );
+    assert.equal(redeemResult.loyaltyEntry?.entryType, "redeem");
+    assert.equal(Number(redeemResult.loyaltyEntry?.points ?? 0), -redeemPoints);
+
+    const memberCustomerAfterRedeem = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/customers/${customerMember.id}`,
+      { headers: memberHeaders }
+    );
+    assert.equal(memberCustomerAfterRedeem.loyaltyEntries[0]?.entryType, "redeem");
+    assert.equal(
+      Number(memberCustomerAfterRedeem.customer?.loyaltyPoints ?? 0),
+      Number(memberCustomerDetail.customer?.loyaltyPoints ?? 0) - redeemPoints
+    );
+
+    const overRedeemAttempt = await requestRaw(
+      baseUrl,
+      "POST",
+      `/api/v1/customers/${customerMember.id}/loyalty/redeem`,
+      {
+        headers: memberHeaders,
+        body: {
+          points: 10_000,
+        },
+      }
+    );
+    assert.equal(overRedeemAttempt.status, 400);
 
     const gatewayOrder = await request(baseUrl, "POST", "/api/v1/orders", {
       headers: memberHeaders,

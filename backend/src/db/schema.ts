@@ -488,6 +488,38 @@ export const customers = pgTable(
   ]
 );
 
+export const loyaltyLedger = pgTable(
+  "loyalty_ledger",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    entryType: text("entry_type").notNull(),
+    referenceType: text("reference_type"),
+    referenceId: text("reference_id"),
+    points: integer("points").notNull(),
+    balanceAfter: integer("balance_after").notNull().default(0),
+    note: text("note"),
+    createdBy: text("created_by").references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("loyalty_ledger_organization_id_idx").on(table.organizationId),
+    index("loyalty_ledger_customer_id_idx").on(table.customerId),
+    index("loyalty_ledger_entry_type_idx").on(table.entryType),
+    index("loyalty_ledger_reference_idx").on(table.referenceType, table.referenceId),
+  ]
+);
+
 export const orders = pgTable(
   "orders",
   {

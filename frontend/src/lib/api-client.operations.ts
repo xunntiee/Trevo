@@ -4,6 +4,7 @@ import type {
   CashflowSummary,
   Customer,
   CustomerDetail,
+  CustomerLoyaltyRedemption,
   DashboardChartRow,
   DashboardStockRisk,
   DashboardSummary,
@@ -156,6 +157,22 @@ export async function listCustomers(
 export async function getCustomerDetail(context: ApiContext, customerId: string) {
   const response = await api.get<ApiEnvelope<CustomerDetail>>(
     `/customers/${customerId}`,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function redeemCustomerLoyalty(
+  context: ApiContext,
+  customerId: string,
+  payload: {
+    points: number;
+    note?: string;
+  },
+) {
+  const response = await api.post<ApiEnvelope<CustomerLoyaltyRedemption>>(
+    `/customers/${customerId}/loyalty/redeem`,
+    payload,
     withContext(context),
   );
   return response.data.data;

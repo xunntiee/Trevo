@@ -890,9 +890,13 @@ export async function createOrderService(input: CreateOrderInput) {
 
       if (customerId) {
         await syncCustomerLoyaltyTx(tx, {
+          createdBy: access.userId,
           organizationId,
           customerId,
           now,
+          referenceId: orderId,
+          referenceLabel: orderNumber,
+          referenceType: "order",
         });
       }
     }
@@ -1390,6 +1394,9 @@ export async function confirmInternalOrderPaymentByTokenService(
           organizationId: payload.organizationId,
           customerId: lockedOrder.customerId,
           now,
+          referenceId: payload.orderId,
+          referenceLabel: lockedOrder.orderNumber,
+          referenceType: "order",
         });
       }
     }
@@ -1612,9 +1619,13 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
       (existing.paymentStatus !== nextPaymentStatus || existing.status !== nextStatus)
     ) {
       await syncCustomerLoyaltyTx(tx, {
+        createdBy: access.userId,
         organizationId,
         customerId: existing.customerId,
         now,
+        referenceId: existing.id,
+        referenceLabel: existing.orderNumber,
+        referenceType: "order",
       });
     }
 

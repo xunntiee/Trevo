@@ -30,6 +30,7 @@ import {
   customers,
   expenses,
   incomes,
+  loyaltyLedger,
   member,
   orders,
   organization,
@@ -900,8 +901,82 @@ async function flow3_InternalOrder() {
     assert.equal(customer?.loyaltyTier, "Silver");
   });
 
+  await check("Loyalty ledger ghi nhan bien dong diem tu don paid", async () => {
+    const ledgerRows = await db.query.loyaltyLedger.findMany({
+      where: and(
+        eq(loyaltyLedger.organizationId, owner.organizationId),
+        eq(loyaltyLedger.customerId, customerAId)
+      ),
+      columns: {
+        referenceType: true,
+        referenceId: true,
+        points: true,
+        balanceAfter: true,
+      },
+    });
+
+    assert.equal(ledgerRows.length, 1);
+    assert.equal(ledgerRows[0]?.referenceType, "order");
+    assert.equal(Number(ledgerRows[0]?.points ?? 0), 125);
+    assert.equal(Number(ledgerRows[0]?.balanceAfter ?? 0), 125);
+    assert.equal(typeof ledgerRows[0]?.referenceId, "string");
+  });
+
   // --- 3.6 Member không sửa đơn của owner ---
   logStep("Kiểm tra scope: member không sửa đơn owner");
+  logStep("Doi diem loyalty va kiem tra ledger");
+  const redeemResponse = await request("POST", `/api/v1/customers/${customerAId}/loyalty/redeem`, {
+    headers: ownerH,
+    body: {
+      points: 25,
+      note: "Doi diem test phase D",
+    },
+  });
+
+  await check("Redeem loyalty cap nhat so du khach hang", async () => {
+    assert.equal(Number(redeemResponse.customer?.loyaltyPoints ?? 0), 100);
+    assert.equal(redeemResponse.customer?.loyaltyTier, "Silver");
+    assert.equal(redeemResponse.loyaltyEntry?.entryType, "redeem");
+    assert.equal(Number(redeemResponse.loyaltyEntry?.points ?? 0), -25);
+  });
+
+  await check("Loyalty ledger luu them dong redeem voi balance moi", async () => {
+    const ledgerRows = await db.query.loyaltyLedger.findMany({
+      where: and(
+        eq(loyaltyLedger.organizationId, owner.organizationId),
+        eq(loyaltyLedger.customerId, customerAId)
+      ),
+      columns: {
+        entryType: true,
+        points: true,
+        balanceAfter: true,
+        note: true,
+      },
+    });
+
+    const redeemEntry = ledgerRows.find((row) => row.entryType === "redeem");
+    assert.equal(ledgerRows.length, 2);
+    assert(redeemEntry);
+    assert.equal(Number(redeemEntry?.points ?? 0), -25);
+    assert.equal(Number(redeemEntry?.balanceAfter ?? 0), 100);
+    assert.equal(redeemEntry?.note, "Doi diem test phase D");
+  });
+
+  const overRedeemAttempt = await requestRaw(
+    "POST",
+    `/api/v1/customers/${customerAId}/loyalty/redeem`,
+    {
+      headers: ownerH,
+      body: {
+        points: 9999,
+      },
+    },
+  );
+
+  await check("Redeem vuot so du bi chan (400)", () => {
+    assert.equal(overRedeemAttempt.status, 400);
+  });
+
   const ownerOrder = await request("POST", "/api/v1/orders", {
     headers: ownerH,
     body: {

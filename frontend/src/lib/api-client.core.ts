@@ -249,6 +249,16 @@ export type CustomerDetail = {
     lifetimeValue: number;
     lastOrderAt: string | null;
   };
+  loyaltyEntries: Array<{
+    id: string;
+    entryType: "adjustment" | "earn" | "expire" | "redeem" | "revoke" | string;
+    referenceType: "adjustment" | "order" | "redeem" | string | null;
+    referenceId: string | null;
+    points: number;
+    balanceAfter: number;
+    note: string | null;
+    createdAt: string;
+  }>;
   recentOrders: Array<{
     id: string;
     orderNumber: string;
@@ -257,7 +267,21 @@ export type CustomerDetail = {
     shippingStatus: "pending" | "shipping" | "completed" | "cancelled" | "returned";
     total: number;
     createdAt: string;
-  }>;
+    }>;
+};
+
+export type CustomerLoyaltyRedemption = {
+  customer: Customer;
+  loyaltyEntry: {
+    id: string;
+    entryType: "adjustment" | "earn" | "expire" | "redeem" | "revoke" | string;
+    referenceType: "adjustment" | "order" | "redeem" | string | null;
+    referenceId: string | null;
+    points: number;
+    balanceAfter: number;
+    note: string | null;
+    createdAt: string;
+  };
 };
 
 export type IncomeRecord = {

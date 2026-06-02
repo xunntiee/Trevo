@@ -8,7 +8,7 @@ into a product with richer retail workflows.
 
 | Item | Current status | What already exists | What is still missing | Difficulty | Recommendation |
 | --- | --- | --- | --- | --- | --- |
-| Loyalty points + tier | implemented v1 | customer has `loyaltyPoints` and `loyaltyTier`; backend recalculates from paid orders; UI shows read-only values; customer update API no longer accepts manual loyalty edits | no point history, no redeem flow, no tier benefits, no reward rules by channel or segment | medium | keep and deepen |
+| Loyalty points + tier | implemented v2 | customer has `loyaltyPoints` and `loyaltyTier`; backend recalculates earned points from paid orders; loyalty ledger records earn/revoke/redeem history; customer detail shows loyalty history and tier benefits; customer update API no longer accepts manual loyalty edits; staff can redeem points from customer detail | no automatic reward catalog, no rule variation by channel or segment, no tier-specific redemption rules | medium | keep and deepen |
 | Promotion engine | implemented v1 | `promotions` table, coupon code CRUD, fixed/percentage discount, validity window, usage limit, POS apply/preview, order detail promotion display | no stacking rules, no combo/flash sale, no per-customer eligibility, no advanced reporting | medium-high | deepen current feature |
 | Supplier management | implemented v1 | `suppliers` table, CRUD page, supplier detail, stock-in by supplier, purchase order draft/receive/cancel, product-to-supplier linkage | no payable workflow, no supplier invoice reconciliation, no supplier analytics/reporting | medium-high | deepen current feature |
 | Multi-currency + exchange rate | scaffold only | DB already has payment transaction `currency`; organization metadata has `currencyCode` and `locale` fields | currency formatting is still hardcoded to `VND` in many UI helpers; no exchange rate source; no per-order currency handling | high | roadmap only for now |
@@ -21,11 +21,15 @@ into a product with richer retail workflows.
 
 ### 1. Loyalty is real now
 
-Trevo already has a working loyalty v1:
+Trevo already has a working loyalty v2 baseline:
 
 - paid, non-cancelled orders are converted into points
 - current rule: `1 point / 10,000 VND`
 - customer tier is recalculated automatically
+- loyalty ledger stores point delta history
+- customer detail shows loyalty history
+- staff can redeem points manually from customer detail
+- customer detail shows tier thresholds and current tier benefits
 - tier thresholds:
   - `Member`: `0+`
   - `Silver`: `100+`
@@ -86,9 +90,10 @@ But the application still behaves as a VND-first single-currency app.
 
 ### Loyalty gaps
 
-- no loyalty ledger or point history
-- no reward redemption
 - no rule variation by sales channel or customer segment
+- no reward catalog or voucher conversion workflow
+- no tier-specific redemption rules
+- no automatic point expiry schedule
 
 ### Promotion gaps
 
@@ -123,7 +128,7 @@ But the application still behaves as a VND-first single-currency app.
 If only one more Phase D feature should be built before a thesis defense, the
 safest order is:
 
-1. `Loyalty ledger + redeem`
+1. `Loyalty redeem + tier benefits`
 2. `Promotion engine` v2
 3. `Supplier payable / reconciliation`
 4. keep the rest as roadmap
@@ -136,12 +141,12 @@ Reason:
 
 ## Suggested Scope For Next Work
 
-### Loyalty ledger v2
+### Loyalty deepen next
 
-- create `loyalty_ledger` table
-- record earn / redeem / expire events
-- add reward redemption flow
-- show point history in customer detail
+- add reward catalog or voucher conversion flow
+- support scheduled expiry rules
+- add tier-specific redemption rules
+- add loyalty analytics per customer segment
 
 ### Promotion engine v2
 
@@ -154,7 +159,7 @@ Reason:
 
 For the thesis, the correct message is:
 
-- Phase D has started with loyalty v1
+- Phase D now has loyalty v2
 - promotion, supplier, and gateway are already real `v1` features
 - currency and locale still remain scaffolds only
 - gateway, VAT, and mobile are intentionally deferred because they expand scope

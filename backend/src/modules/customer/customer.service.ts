@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db";
-import { customers, orders } from "../../db/schema";
+import { customers, loyaltyLedger, orders } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { HttpError } from "../../lib/http-error";
+import { redeemCustomerLoyaltyTx } from "./customer-loyalty";
 
 type ListCustomersInput = {
   organizationId: string;
@@ -56,6 +57,14 @@ type UpdateCustomerInput = {
   paymentTermsDays?: number | null;
   creditLimit?: number | null;
   currentDebt?: number | null;
+};
+
+type RedeemCustomerLoyaltyInput = {
+  organizationId: string;
+  userId?: string;
+  id: string;
+  points: number;
+  note?: string | null;
 };
 
 export async function listCustomersService(input: ListCustomersInput) {
@@ -141,37 +150,57 @@ export async function getCustomerByIdService(
     "customers"
   );
 
-  const recentOrders = await db.query.orders.findMany({
-    where: and(eq(orders.organizationId, organizationId), eq(orders.customerId, customer.id)),
-    orderBy: [desc(orders.createdAt)],
-    limit: 10,
-    columns: {
-      id: true,
-      orderNumber: true,
-      status: true,
-      paymentStatus: true,
-      shippingStatus: true,
-      total: true,
-      createdAt: true,
-    },
-  });
-
-  const [{ orderCount, lifetimeValue, lastOrderAt }] = await db
-    .select({
-      orderCount: sql<number>`count(*)`,
-      lifetimeValue: sql<number>`coalesce(sum(${orders.total}), 0)`,
-      lastOrderAt: sql<Date | null>`max(${orders.createdAt})`,
-    })
-    .from(orders)
-    .where(and(eq(orders.organizationId, organizationId), eq(orders.customerId, customer.id)));
+  const [recentOrders, loyaltyEntries, [stats]] = await Promise.all([
+    db.query.orders.findMany({
+      where: and(eq(orders.organizationId, organizationId), eq(orders.customerId, customer.id)),
+      orderBy: [desc(orders.createdAt)],
+      limit: 10,
+      columns: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        paymentStatus: true,
+        shippingStatus: true,
+        total: true,
+        createdAt: true,
+      },
+    }),
+    db.query.loyaltyLedger.findMany({
+      where: and(
+        eq(loyaltyLedger.organizationId, organizationId),
+        eq(loyaltyLedger.customerId, customer.id)
+      ),
+      orderBy: [desc(loyaltyLedger.createdAt)],
+      limit: 20,
+      columns: {
+        id: true,
+        entryType: true,
+        referenceType: true,
+        referenceId: true,
+        points: true,
+        balanceAfter: true,
+        note: true,
+        createdAt: true,
+      },
+    }),
+    db
+      .select({
+        orderCount: sql<number>`count(*)`,
+        lifetimeValue: sql<number>`coalesce(sum(${orders.total}), 0)`,
+        lastOrderAt: sql<Date | null>`max(${orders.createdAt})`,
+      })
+      .from(orders)
+      .where(and(eq(orders.organizationId, organizationId), eq(orders.customerId, customer.id))),
+  ]);
 
   return {
     customer,
+    loyaltyEntries,
     recentOrders,
     stats: {
-      orderCount: Number(orderCount),
-      lifetimeValue: Number(lifetimeValue),
-      lastOrderAt: lastOrderAt ? new Date(lastOrderAt).toISOString() : null,
+      orderCount: Number(stats?.orderCount ?? 0),
+      lifetimeValue: Number(stats?.lifetimeValue ?? 0),
+      lastOrderAt: stats?.lastOrderAt ? new Date(stats.lastOrderAt).toISOString() : null,
     },
   };
 }
@@ -331,4 +360,57 @@ export async function deleteCustomerService(
     .where(and(eq(customers.id, id), eq(customers.organizationId, organizationId)));
 
   return { deleted: true };
+}
+
+export async function redeemCustomerLoyaltyService(input: RedeemCustomerLoyaltyInput) {
+  const access = await resolveAccess(
+    input.organizationId,
+    input.userId,
+    "customer",
+    "update"
+  );
+
+  const existing = await db.query.customers.findFirst({
+    where: and(
+      eq(customers.id, input.id),
+      eq(customers.organizationId, input.organizationId),
+      isNull(customers.deletedAt)
+    ),
+  });
+
+  if (!existing) {
+    throw new HttpError(404, "Customer not found");
+  }
+
+  assertOwnScope(
+    access.scope,
+    { createdBy: existing.createdBy, assignedTo: existing.assignedTo },
+    { userId: access.userId, memberId: access.memberId },
+    "customers"
+  );
+
+  return db.transaction(async (tx) => {
+    const result = await redeemCustomerLoyaltyTx(tx, {
+      organizationId: input.organizationId,
+      customerId: input.id,
+      points: input.points,
+      note: input.note ?? null,
+      createdBy: access.userId,
+    });
+
+    const [customer] = await tx
+      .select()
+      .from(customers)
+      .where(and(eq(customers.id, input.id), eq(customers.organizationId, input.organizationId)))
+      .limit(1);
+
+    if (!customer) {
+      throw new HttpError(404, "Customer not found");
+    }
+
+    return {
+      customer,
+      loyaltyEntry: result.loyaltyEntry,
+    };
+  });
 }

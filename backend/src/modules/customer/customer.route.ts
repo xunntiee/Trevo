@@ -7,12 +7,14 @@ import {
   deleteCustomerController,
   getCustomerByIdController,
   listCustomersController,
+  redeemCustomerLoyaltyController,
   updateCustomerController,
 } from "./customer.controller";
 import {
   createCustomerBodySchema,
   customerIdParamsSchema,
   listCustomersQuerySchema,
+  redeemCustomerLoyaltyBodySchema,
   updateCustomerBodySchema,
 } from "./customer.validation";
 
@@ -41,6 +43,12 @@ customerRouter.patch(
   authorize("customer", "update"),
   validateRequest({ params: customerIdParamsSchema, body: updateCustomerBodySchema }),
   asyncHandler(updateCustomerController)
+);
+customerRouter.post(
+  "/:id/loyalty/redeem",
+  authorize("customer", "update"),
+  validateRequest({ params: customerIdParamsSchema, body: redeemCustomerLoyaltyBodySchema }),
+  asyncHandler(redeemCustomerLoyaltyController)
 );
 customerRouter.delete(
   "/:id",

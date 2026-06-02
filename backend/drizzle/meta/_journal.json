@@ -78,6 +78,13 @@
       "when": 1780405200000,
       "tag": "0010_direct_stature",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1780412400000,
+      "tag": "0011_loyalty_ledger",
+      "breakpoints": true
     }
   ]
 }
