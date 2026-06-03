@@ -5,7 +5,7 @@
 - Node.js compatible with the installed dependencies
 - npm
 - Docker Desktop or a local PostgreSQL instance
-- ports available: `4400`, `5176`, `14000`, `17617`, `15433`, `16379`
+- ports available: `4400`, `6517`, `14000`, `17617`, `15433`, `16379`
 
 ## Local Development Setup
 
@@ -75,10 +75,10 @@ docker compose exec backend npm run demo:seed
 
 ## URLs
 
-- frontend: `http://localhost:5176`
+- frontend: `http://localhost:6517`
 - backend: `http://localhost:4400`
 - health check: `http://localhost:4400/health/ready`
-- public order: `http://localhost:5176/trevo-demo/order`
+- public order: `http://localhost:6517/trevo-demo/order`
 
 ## Demo Credentials
 
@@ -114,7 +114,7 @@ External API key:
 6. Print invoice.
 
 ### Flow 3: public order
-1. Open `http://localhost:5176/trevo-demo/order`.
+1. Open `http://localhost:6517/trevo-demo/order`.
 2. Add products.
 3. Enter customer/recipient details.
 4. Submit order.

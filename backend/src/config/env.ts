@@ -35,14 +35,14 @@ const envSchema = z.object({
   CORS_ORIGINS: z
     .string()
     .default(
-      "http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5517,http://127.0.0.1:5517"
+      "http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:6517,http://127.0.0.1:6517,http://localhost:5517,http://127.0.0.1:5517"
       + ",http://localhost:7617,http://127.0.0.1:7617"
       + ",http://localhost:17617,http://127.0.0.1:17617"
     ),
   TRUSTED_ORIGINS: z
     .string()
     .default(
-      "http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5517,http://127.0.0.1:5517"
+      "http://localhost:5100,http://127.0.0.1:5100,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:6517,http://127.0.0.1:6517,http://localhost:5517,http://127.0.0.1:5517"
       + ",http://localhost:7617,http://127.0.0.1:7617"
       + ",http://localhost:17617,http://127.0.0.1:17617"
     ),
@@ -84,7 +84,7 @@ const envSchema = z.object({
   UPLOAD_PUBLIC_BASE_URL: z.string().optional(),
 
   // Frontend URL for building links in emails
-  FRONTEND_BASE_URL: z.string().url().default("http://127.0.0.1:5176"),
+  FRONTEND_BASE_URL: z.string().url().default("http://127.0.0.1:6517"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

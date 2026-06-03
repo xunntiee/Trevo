@@ -27,7 +27,7 @@ He thong quan ly ban hang da to chuc cho cua hang va doanh nghiep nho, bao gom:
 ## Ports
 
 - Backend dev: `http://localhost:4400`
-- Frontend dev: `http://127.0.0.1:5176`
+- Frontend dev: `http://127.0.0.1:6517`
 - Backend Docker: `http://localhost:14000`
 - Frontend Docker: `http://localhost:17617`
 - PostgreSQL from host: `localhost:15433`
@@ -68,7 +68,7 @@ npm run dev
 Useful URLs:
 
 - Backend: `http://localhost:4400`
-- Frontend: `http://127.0.0.1:5176`
+- Frontend: `http://127.0.0.1:6517`
 - Liveness: `http://localhost:4400/health/live`
 - Readiness: `http://localhost:4400/health/ready`
 - Combined health: `http://localhost:4400/health`

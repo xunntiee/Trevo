@@ -1,0 +1,112 @@
+import { Worker } from "bullmq";
+import { env } from "../config/env";
+import { logger } from "../lib/logger";
+import {
+  CASHFLOW_QUEUE_NAME,
+  EMAIL_QUEUE_NAME,
+  PUBLIC_ORDER_QUEUE_NAME,
+  closeQueueResources,
+  createQueueConnection,
+  getPublicOrderQueue,
+  isQueueEnabled,
+} from "../lib/queue";
+import { deliverEmailNow, type SendEmailInput } from "../lib/email";
+import {
+  syncOrdersToIncomesService,
+  syncStockInToExpensesService,
+} from "../modules/cashflow/cashflow.service";
+import { runPublicOrderCleanupJob } from "../modules/public-order/public-order.cleanup";
+import { queueJobNames } from "./client";
+
+const PUBLIC_ORDER_CLEANUP_JOB_NAME = "cleanup-stale-public-orders";
+const PUBLIC_ORDER_CLEANUP_JOB_ID = "cleanup-stale-public-orders";
+
+let started = false;
+let workers: Worker[] = [];
+
+export function areBackgroundWorkersStarted() {
+  return started;
+}
+
+function attachWorkerLogging(worker: Worker) {
+  worker.on("failed", (job, error) => {
+    logger.error("Background job failed", {
+      queue: worker.name,
+      jobName: job?.name,
+      jobId: job?.id,
+      message: error.message,
+    });
+  });
+}
+
+export async function startBackgroundWorkers() {
+  if (started || !isQueueEnabled()) {
+    return;
+  }
+
+  const emailWorker = new Worker(
+    EMAIL_QUEUE_NAME,
+    async (job) => {
+      await deliverEmailNow(job.data as SendEmailInput);
+    },
+    { connection: createQueueConnection() },
+  );
+
+  const publicOrderWorker = new Worker(
+    PUBLIC_ORDER_QUEUE_NAME,
+    async (job) => {
+      if (job.name === PUBLIC_ORDER_CLEANUP_JOB_NAME) {
+        await runPublicOrderCleanupJob();
+      }
+    },
+    { connection: createQueueConnection() },
+  );
+
+  const cashflowWorker = new Worker(
+    CASHFLOW_QUEUE_NAME,
+    async (job) => {
+      const payload = job.data as { organizationId: string; userId?: string };
+      if (job.name === queueJobNames.cashflowSyncOrders) {
+        await syncOrdersToIncomesService(payload.organizationId, payload.userId);
+      }
+      if (job.name === queueJobNames.cashflowSyncStock) {
+        await syncStockInToExpensesService(payload.organizationId, payload.userId);
+      }
+    },
+    { connection: createQueueConnection() },
+  );
+
+  workers = [emailWorker, publicOrderWorker, cashflowWorker];
+  for (const worker of workers) {
+    attachWorkerLogging(worker);
+  }
+
+  if (env.PUBLIC_ORDER_CLEANUP_INTERVAL_SECONDS > 0) {
+    await getPublicOrderQueue().add(
+      PUBLIC_ORDER_CLEANUP_JOB_NAME,
+      {},
+      {
+        jobId: PUBLIC_ORDER_CLEANUP_JOB_ID,
+        repeat: { every: env.PUBLIC_ORDER_CLEANUP_INTERVAL_SECONDS * 1000 },
+        removeOnComplete: 10,
+        removeOnFail: 50,
+      },
+    );
+  }
+
+  started = true;
+  logger.info("BullMQ background workers started", {
+    queues: [EMAIL_QUEUE_NAME, PUBLIC_ORDER_QUEUE_NAME, CASHFLOW_QUEUE_NAME],
+  });
+}
+
+export async function stopBackgroundWorkers() {
+  if (!started) {
+    return;
+  }
+
+  await Promise.allSettled(workers.map((worker) => worker.close()));
+  workers = [];
+  started = false;
+  await closeQueueResources();
+}

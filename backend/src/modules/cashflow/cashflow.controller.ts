@@ -2,6 +2,11 @@ import type { RequestHandler } from "express";
 import type { z } from "zod";
 import { sendSuccess } from "../../lib/api-response";
 import {
+  enqueueSyncOrdersToIncomesJob,
+  enqueueSyncStockInToExpensesJob,
+} from "../../jobs/client";
+import { areBackgroundWorkersStarted } from "../../jobs/worker";
+import {
   getCashflowSummaryService,
   listExpensesService,
   listIncomesService,
@@ -27,11 +32,41 @@ export const getCashflowSummaryController: RequestHandler = async (req, res) => 
 };
 
 export const syncOrdersToIncomesController: RequestHandler = async (req, res) => {
+  if (areBackgroundWorkersStarted()) {
+    const enqueued = await enqueueSyncOrdersToIncomesJob({
+      organizationId: req.organizationId!,
+      userId: req.userId,
+    });
+    if (enqueued) {
+      sendSuccess(
+        res,
+        { enqueued: true, syncedCount: 0, message: "Cashflow sync queued" },
+        { statusCode: 202 },
+      );
+      return;
+    }
+  }
+
   const result = await syncOrdersToIncomesService(req.organizationId!, req.userId);
   sendSuccess(res, result);
 };
 
 export const syncStockInToExpensesController: RequestHandler = async (req, res) => {
+  if (areBackgroundWorkersStarted()) {
+    const enqueued = await enqueueSyncStockInToExpensesJob({
+      organizationId: req.organizationId!,
+      userId: req.userId,
+    });
+    if (enqueued) {
+      sendSuccess(
+        res,
+        { enqueued: true, syncedCount: 0, message: "Stock-in expense sync queued" },
+        { statusCode: 202 },
+      );
+      return;
+    }
+  }
+
   const result = await syncStockInToExpensesService(req.organizationId!, req.userId);
   sendSuccess(res, result);
 };

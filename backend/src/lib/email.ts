@@ -1,5 +1,7 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { env } from "../config/env";
+import { enqueueEmailJob } from "../jobs/client";
+import { areBackgroundWorkersStarted } from "../jobs/worker";
 import { logger } from "./logger";
 
 /**
@@ -54,7 +56,7 @@ export type SendEmailInput = {
   text?: string;
 };
 
-export async function sendEmail(input: SendEmailInput): Promise<void> {
+export async function deliverEmailNow(input: SendEmailInput): Promise<void> {
   const transport = getTransport();
 
   try {
@@ -89,6 +91,19 @@ export async function sendEmail(input: SendEmailInput): Promise<void> {
     });
     throw error;
   }
+}
+
+export async function sendEmail(input: SendEmailInput): Promise<void> {
+  const queued = areBackgroundWorkersStarted() ? await enqueueEmailJob(input) : false;
+  if (queued) {
+    logger.info("Email enqueued", {
+      to: input.to,
+      subject: input.subject,
+    });
+    return;
+  }
+
+  await deliverEmailNow(input);
 }
 
 // ---------------------------------------------------------------------------
