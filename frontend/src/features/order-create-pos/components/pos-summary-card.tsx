@@ -1,6 +1,6 @@
+import type { Promotion } from "@/lib/api-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/order-ui";
-import type { Promotion } from "@/lib/api-client";
 
 function SummaryRow({
   label,
@@ -24,6 +24,7 @@ type PosSummaryCardProps = {
   effectiveManualDiscount: number;
   selectedPromotion: Promotion | null;
   effectivePromotionDiscount: number;
+  taxTotal: number;
   shippingFee: number;
   total: number;
 };
@@ -33,27 +34,29 @@ export function PosSummaryCard({
   effectiveManualDiscount,
   selectedPromotion,
   effectivePromotionDiscount,
+  taxTotal,
   shippingFee,
   total,
 }: PosSummaryCardProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Tổng kết</CardTitle>
+        <CardTitle className="text-base">Tong ket</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
-        <SummaryRow label="Tạm tính" value={formatCurrency(subtotal)} />
+        <SummaryRow label="Tam tinh" value={formatCurrency(subtotal)} />
         <SummaryRow
-          label="Giảm giá thủ công"
+          label="Giam gia thu cong"
           value={`- ${formatCurrency(effectiveManualDiscount)}`}
         />
         <SummaryRow
-          label={selectedPromotion ? `Mã ${selectedPromotion.code}` : "Khuyến mãi"}
+          label={selectedPromotion ? `Ma ${selectedPromotion.code}` : "Khuyen mai"}
           value={`- ${formatCurrency(effectivePromotionDiscount)}`}
         />
-        <SummaryRow label="Phí giao hàng" value={formatCurrency(shippingFee)} />
+        <SummaryRow label="VAT (10%)" value={formatCurrency(taxTotal)} />
+        <SummaryRow label="Phi giao hang" value={formatCurrency(shippingFee)} />
         <div className="my-2 border-t" />
-        <SummaryRow label="Tổng cộng" value={formatCurrency(total)} strong />
+        <SummaryRow label="Tong cong" value={formatCurrency(total)} strong />
       </CardContent>
     </Card>
   );

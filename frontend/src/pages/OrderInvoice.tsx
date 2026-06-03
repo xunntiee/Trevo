@@ -304,6 +304,7 @@ export default function OrderInvoicePage() {
               {order.shippingFee > 0 ? (
                 <TotalRow label="Phí giao hàng" value={formatCurrency(order.shippingFee)} />
               ) : null}
+              <TotalRow label="VAT (10%)" value={formatCurrency(order.taxTotal)} />
               <div className="my-2 border-t border-slate-300" />
               <div className="flex items-center justify-between text-base font-bold text-slate-900">
                 <span>TỔNG CỘNG</span>

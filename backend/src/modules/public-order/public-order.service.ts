@@ -4,6 +4,7 @@ import { db } from "../../db";
 import { categories, orderItems, orders, products } from "../../db/schema";
 import { HttpError } from "../../lib/http-error";
 import { safeRefreshOrderDailyMetrics } from "../../lib/order-daily-metrics";
+import { calculateOrderTotals } from "../../lib/tax";
 import {
   getQuantityRuleError,
   resolveEffectiveSellingPrice,
@@ -189,6 +190,7 @@ export async function createPublicOrderService(input: CreatePublicOrderInput) {
   });
 
   const subtotal = computedItems.reduce((sum, item) => sum + item.subtotal, 0);
+  const { taxTotal, total } = calculateOrderTotals({ subtotal });
   const orderId = randomUUID();
   const orderNumber = generatePublicOrderNumber();
   const now = new Date();
@@ -213,9 +215,9 @@ export async function createPublicOrderService(input: CreatePublicOrderInput) {
       subtotal,
       discountAmount: 0,
       itemDiscountTotal: computedItems.reduce((sum, item) => sum + item.discountAmount, 0),
-      taxTotal: 0,
+      taxTotal,
       shippingFee: 0,
-      total: subtotal,
+      total,
       notes: notes || null,
       isPublicOrder: true,
       deliveryInfo,
@@ -264,7 +266,7 @@ export async function createPublicOrderService(input: CreatePublicOrderInput) {
   return {
     id: orderId,
     orderNumber,
-    total: subtotal,
+    total,
     status: "pending",
     paymentStatus: "pending",
     shippingStatus: "pending",

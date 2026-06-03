@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "../db";
-import { incomes, orders } from "../db/schema";
+import { expenses, incomes, orders } from "../db/schema";
 
 type DbClient = Pick<typeof db, "query" | "insert">;
 
@@ -61,5 +61,61 @@ export async function createOrderIncomeIfMissingTx(
     createdBy: input.userId ?? null,
     createdAt: orderDate,
     updatedAt: orderDate,
+  });
+}
+
+export async function createOrderRefundExpenseIfMissingTx(
+  client: DbClient,
+  input: {
+    organizationId: string;
+    orderId: string;
+    userId?: string | null;
+    reason?: string | null;
+    now?: Date;
+  }
+) {
+  const existing = await client.query.expenses.findFirst({
+    where: and(
+      eq(expenses.referenceId, input.orderId),
+      eq(expenses.categoryId, "refund")
+    ),
+    columns: { id: true },
+  });
+
+  if (existing) {
+    return;
+  }
+
+  const order = await client.query.orders.findFirst({
+    where: and(
+      eq(orders.id, input.orderId),
+      eq(orders.organizationId, input.organizationId)
+    ),
+    columns: {
+      id: true,
+      orderNumber: true,
+      total: true,
+      createdAt: true,
+    },
+  });
+
+  if (!order || order.total <= 0) {
+    return;
+  }
+
+  const refundDate = input.now ?? new Date();
+  await client.insert(expenses).values({
+    id: randomUUID(),
+    organizationId: input.organizationId,
+    name: `Hoan tien: ${order.orderNumber}`,
+    categoryId: "refund",
+    referenceId: order.id,
+    amount: order.total,
+    dueDate: refundDate,
+    completedDate: refundDate,
+    notes: input.reason ?? null,
+    createdBy: input.userId ?? null,
+    createdAt: refundDate,
+    updatedAt: refundDate,
   });
 }

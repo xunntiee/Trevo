@@ -80,3 +80,7 @@ export const updateOrderStatusBodySchema = z
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one field must be provided",
   });
+
+export const returnOrderBodySchema = z.object({
+  reason: z.string().trim().min(3, "Return reason must be at least 3 characters"),
+});

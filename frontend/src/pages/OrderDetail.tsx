@@ -12,6 +12,7 @@ import {
   getApiErrorMessage,
   getOrderDetail,
   type OrderDetail,
+  returnOrder,
   updateOrderStatus,
 } from "@/lib/api-client";
 import {
@@ -83,6 +84,13 @@ function describeTimelineEntry(entry: OrderDetail["timeline"][number]) {
     };
   }
 
+  if (entry.action === "order.returned") {
+    return {
+      title: "Đã trả hàng",
+      description: `Thanh toán ${String(before?.paymentStatus ?? "unknown")} -> ${String(after?.paymentStatus ?? "unknown")}, vận chuyển ${String(before?.shippingStatus ?? "unknown")} -> ${String(after?.shippingStatus ?? "unknown")}. Lý do: ${String(after?.refundReason ?? "-")}`,
+    };
+  }
+
   return {
     title: entry.action,
     description: "Đã thay đổi trạng thái",
@@ -131,6 +139,7 @@ export default function OrderDetailPage() {
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("pending");
   const [shippingStatus, setShippingStatus] = useState<ShippingStatus>("pending");
   const [notes, setNotes] = useState("");
+  const [returnReason, setReturnReason] = useState("");
 
   const detailQuery = useQuery({
     queryKey: ["order-detail", context?.organizationId, orderId],
@@ -174,6 +183,28 @@ export default function OrderDetailPage() {
     },
   });
 
+  const returnMutation = useMutation({
+    mutationFn: async () => {
+      if (!context || !orderId) {
+        throw new Error("Thiếu ngữ cảnh đơn hàng");
+      }
+
+      return returnOrder(context, orderId, {
+        reason: returnReason.trim(),
+      });
+    },
+    onSuccess: async (updated) => {
+      toast.success(`Đã trả hàng cho ${updated.orderNumber}`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["orders", context?.organizationId] }),
+        queryClient.invalidateQueries({ queryKey: ["order-detail", context?.organizationId, orderId] }),
+      ]);
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error));
+    },
+  });
+
   useEffect(() => {
     if (!order) {
       return;
@@ -182,7 +213,20 @@ export default function OrderDetailPage() {
     setPaymentStatus(order.paymentStatus);
     setShippingStatus(order.shippingStatus);
     setNotes(order.notes ?? "");
+    setReturnReason(order.refundReason ?? "");
   }, [order]);
+
+  const canReturnOrder = Boolean(
+    canUpdateOrders &&
+      order &&
+      order.shippingStatus !== "returned" &&
+      order.shippingStatus !== "cancelled" &&
+      order.status !== "cancelled" &&
+      (order.paymentStatus === "paid" ||
+        order.shippingStatus === "shipping" ||
+        order.shippingStatus === "completed" ||
+        order.status === "completed")
+  );
 
   if (isPending || accessPending || detailQuery.isLoading) {
     return <OrderDetailSkeleton />;
@@ -257,11 +301,12 @@ export default function OrderDetailPage() {
             <CardHeader>
               <CardTitle className="text-base">Tóm tắt đơn hàng</CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
               <InfoBlock label="Khách hàng" value={getCustomerLabel(order)} />
               <InfoBlock label="Phương thức thanh toán" value={order.paymentMethod || "Chưa xác định"} />
               <InfoBlock label="Tạm tính" value={formatCurrency(order.subtotal)} />
               <InfoBlock label="Tổng cộng" value={formatCurrency(order.total)} />
+              <InfoBlock label="VAT (10%)" value={formatCurrency(order.taxTotal)} />
             </CardContent>
           </Card>
 
@@ -304,6 +349,7 @@ export default function OrderDetailPage() {
                 />
                 <SummaryText label="Giảm giá" value={formatCurrency(order.discountAmount)} />
                 <SummaryText label="Phí giao hàng" value={formatCurrency(order.shippingFee)} />
+                <SummaryText label="Lý do trả/hoàn" value={order.refundReason || "-"} />
                 <SummaryText label="Người tạo" value={order.createdBy || "Hệ thống"} />
                 <SummaryText label="Cập nhật lúc" value={formatDateTime(order.updatedAt)} />
               </div>
@@ -405,6 +451,31 @@ export default function OrderDetailPage() {
               >
                 {updateMutation.isPending ? "Đang lưu..." : "Lưu cập nhật"}
               </Button>
+
+              <div className="rounded-2xl border border-border/70 bg-muted/10 p-4">
+                <div className="space-y-2">
+                  <Label htmlFor="order-return-reason">Lý do trả hàng</Label>
+                  <Textarea
+                    id="order-return-reason"
+                    value={returnReason}
+                    onChange={(event) => setReturnReason(event.target.value)}
+                    placeholder="Nhập lý do trả hàng / hoàn tiền"
+                    disabled={!canReturnOrder || returnMutation.isPending}
+                  />
+                </div>
+                <Button
+                  variant="destructive"
+                  className="mt-3 w-full"
+                  onClick={() => returnMutation.mutate()}
+                  disabled={
+                    !canReturnOrder ||
+                    returnMutation.isPending ||
+                    returnReason.trim().length < 3
+                  }
+                >
+                  {returnMutation.isPending ? "Đang xử lý trả hàng..." : "Trả hàng"}
+                </Button>
+              </div>
            </CardContent>
           </Card>
 

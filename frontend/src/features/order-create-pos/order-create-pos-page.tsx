@@ -21,6 +21,7 @@ import {
   type Promotion,
 } from "@/lib/api-client";
 import { posOrderFormSchema } from "@/lib/form-schemas";
+import { calculateOrderTotal } from "@/lib/order-ui";
 import { PosCustomerAssignmentCard } from "./components/pos-customer-assignment-card";
 import { PosDeliveryCard } from "./components/pos-delivery-card";
 import { PosPaymentCard } from "./components/pos-payment-card";
@@ -288,7 +289,15 @@ export function OrderCreatePosFeaturePage() {
   const effectiveManualDiscount = promotionCode === "none" ? discountAmount : 0;
   const effectivePromotionDiscount =
     promotionPreview && promotionPreview.applicable ? promotionPreview.discountAmount : 0;
-  const total = Math.max(0, subtotal - effectiveManualDiscount - effectivePromotionDiscount + shippingFee);
+  const { taxTotal, total } = useMemo(
+    () =>
+      calculateOrderTotal({
+        subtotal,
+        discountAmount: effectiveManualDiscount + effectivePromotionDiscount,
+        shippingFee,
+      }),
+    [effectiveManualDiscount, effectivePromotionDiscount, shippingFee, subtotal]
+  );
 
   const addProduct = (product: Product) => {
     setLines((prev) => {
@@ -505,6 +514,7 @@ export function OrderCreatePosFeaturePage() {
             effectiveManualDiscount={effectiveManualDiscount}
             selectedPromotion={selectedPromotion as Promotion | null}
             effectivePromotionDiscount={effectivePromotionDiscount}
+            taxTotal={taxTotal}
             shippingFee={shippingFee}
             total={total}
           />

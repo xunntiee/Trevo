@@ -4,6 +4,7 @@ import { sendSuccess } from "../../lib/api-response";
 import {
   createOrderService,
   getOrderByIdService,
+  returnOrderService,
   listOrdersService,
   updateOrderStatusService,
 } from "./order.service";
@@ -11,6 +12,7 @@ import { initOrderGatewayPaymentService } from "./order.payment.service";
 import {
   createOrderBodySchema,
   listOrdersQuerySchema,
+  returnOrderBodySchema,
   updateOrderStatusBodySchema,
 } from "./order.validation";
 
@@ -96,6 +98,19 @@ export const initOrderGatewayPaymentController: RequestHandler = async (req, res
     userId: req.userId,
     orderId: req.params.id,
     clientIp,
+  });
+
+  sendSuccess(res, result);
+};
+
+export const returnOrderController: RequestHandler = async (req, res) => {
+  const body = req.body as z.infer<typeof returnOrderBodySchema>;
+
+  const result = await returnOrderService({
+    organizationId: req.organizationId!,
+    userId: req.userId,
+    orderId: req.params.id,
+    reason: body.reason,
   });
 
   sendSuccess(res, result);

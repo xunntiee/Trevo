@@ -697,6 +697,86 @@ async function main() {
     );
     assert.equal(qtyAfterOwnerCancel.quantities[productId], 27);
 
+    const returnProduct = await request(baseUrl, "POST", "/api/v1/products", {
+      headers: ownerHeaders,
+      body: {
+        name: `IT-RETURN-${unique}`,
+        categoryId,
+        supplierRef: supplierId,
+        salePrice: 90000,
+        costPrice: 55000,
+        sku: `IT-RETURN-${unique}`,
+        unit: "cai",
+      },
+    });
+
+    await request(baseUrl, "POST", "/api/v1/stocks/transactions", {
+      headers: ownerHeaders,
+      body: {
+        productId: returnProduct.id,
+        type: "in",
+        quantity: 3,
+        supplierId,
+        notes: "return-flow seed stock",
+      },
+    });
+
+    const qtyBeforeReturnOrder = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${returnProduct.id}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(qtyBeforeReturnOrder.quantities[returnProduct.id], 3);
+
+    const returnOrderDraft = await request(baseUrl, "POST", "/api/v1/orders", {
+      headers: ownerHeaders,
+      body: {
+        paymentMethod: "cash",
+        recipientName: "Return Guest",
+        items: [{ productId: returnProduct.id, quantity: 1 }],
+        notes: "integration return order",
+      },
+    });
+
+    await request(baseUrl, "PATCH", `/api/v1/orders/${returnOrderDraft.id}/status`, {
+      headers: ownerHeaders,
+      body: {
+        paymentStatus: "paid",
+      },
+    });
+
+    const returnedOrder = await request(baseUrl, "POST", `/api/v1/orders/${returnOrderDraft.id}/return`, {
+      headers: ownerHeaders,
+      body: {
+        reason: "Khach tra hang do loi giao sai",
+      },
+    });
+    assert.equal(returnedOrder.shippingStatus, "returned");
+    assert.equal(returnedOrder.paymentStatus, "refunded");
+    assert.equal(returnedOrder.refundReason, "Khach tra hang do loi giao sai");
+
+    const qtyAfterReturnOrder = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/stocks/quantities?productIds=${returnProduct.id}`,
+      { headers: ownerHeaders }
+    );
+    assert.equal(qtyAfterReturnOrder.quantities[returnProduct.id], 3);
+
+    const refundExpenseRows = await db.query.expenses.findMany({
+      where: and(
+        eq(expenses.organizationId, ownerMembership.organizationId),
+        eq(expenses.referenceId, returnOrderDraft.id),
+        eq(expenses.categoryId, "refund")
+      ),
+      columns: {
+        amount: true,
+      },
+    });
+    assert.equal(refundExpenseRows.length, 1);
+    assert.equal(refundExpenseRows[0]?.amount, returnedOrder.total);
+
     await db
       .update(organization)
       .set({

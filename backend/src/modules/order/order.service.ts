@@ -16,8 +16,12 @@ import {
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
-import { createOrderIncomeIfMissingTx } from "../../lib/order-income";
+import {
+  createOrderIncomeIfMissingTx,
+  createOrderRefundExpenseIfMissingTx,
+} from "../../lib/order-income";
 import { safeRefreshOrderDailyMetrics } from "../../lib/order-daily-metrics";
+import { calculateOrderTotals } from "../../lib/tax";
 import {
   getQuantityRuleError,
   resolveEffectiveSellingPrice,
@@ -78,6 +82,13 @@ type UpdateOrderStatusInput = {
   paymentStatus?: PaymentStatus;
   shippingStatus?: ShippingStatus;
   notes?: string;
+};
+
+type ReturnOrderInput = {
+  organizationId: string;
+  userId?: string;
+  orderId: string;
+  reason: string;
 };
 
 type ListOrdersInput = {
@@ -407,7 +418,11 @@ export async function createOrderService(input: CreateOrderInput) {
     appliedPromotionName = resolvedPromotion.promotion.name;
   }
 
-  const total = subtotal - resolvedDiscountAmount + shippingFee;
+  const { taxTotal, total } = calculateOrderTotals({
+    subtotal,
+    discountAmount: resolvedDiscountAmount,
+    shippingFee,
+  });
   if (total < 0) {
     throw new HttpError(400, "Order total cannot be negative");
   }
@@ -440,7 +455,7 @@ export async function createOrderService(input: CreateOrderInput) {
       promotionCode: appliedPromotionCode,
       promotionName: appliedPromotionName,
       itemDiscountTotal: computedItems.reduce((sum, item) => sum + item.discountAmount, 0),
-      taxTotal: 0,
+      taxTotal,
       shippingFee,
       total,
       notes,
@@ -903,6 +918,168 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
   });
   if (!updated) {
     throw new HttpError(404, "Order not found after update");
+  }
+  const updatedItems = await db.query.orderItems.findMany({
+    where: eq(orderItems.orderId, updated.id),
+    orderBy: [desc(orderItems.createdAt)],
+  });
+
+  await safeRefreshOrderDailyMetrics({
+    organizationId,
+    date: existing.createdAt,
+  });
+
+  return { ...updated, items: updatedItems };
+}
+
+export async function returnOrderService(input: ReturnOrderInput) {
+  const { organizationId, userId, orderId, reason } = input;
+  const access = await resolveAccess(organizationId, userId, "order", "update");
+
+  const existing = await db.query.orders.findFirst({
+    where: and(eq(orders.id, orderId), eq(orders.organizationId, organizationId)),
+  });
+
+  if (!existing) {
+    throw new HttpError(404, "Order not found");
+  }
+
+  assertOwnScope(
+    access.scope,
+    { createdBy: existing.createdBy, assignedTo: existing.assignedTo },
+    { userId: access.userId, memberId: access.memberId },
+    "orders"
+  );
+
+  if (existing.status === "cancelled") {
+    throw new HttpError(400, "Cancelled orders cannot be returned");
+  }
+
+  if (existing.shippingStatus === "cancelled" || existing.shippingStatus === "returned") {
+    throw new HttpError(400, "Order has already been cancelled or returned");
+  }
+
+  const existingItems = await db.query.orderItems.findMany({
+    where: eq(orderItems.orderId, existing.id),
+    orderBy: [desc(orderItems.createdAt)],
+  });
+
+  const now = new Date();
+  const nextPaymentStatus: PaymentStatus =
+    existing.paymentStatus === "paid" ? "refunded" : (existing.paymentStatus as PaymentStatus);
+  const countedPromotionBefore = shouldCountPromotionUsage({
+    promotionCode: existing.promotionCode,
+    status: existing.status as OrderStatus,
+    paymentStatus: existing.paymentStatus as PaymentStatus,
+  });
+  const countedPromotionAfter = shouldCountPromotionUsage({
+    promotionCode: existing.promotionCode,
+    status: existing.status as OrderStatus,
+    paymentStatus: nextPaymentStatus,
+  });
+
+  await db.transaction(async (tx) => {
+    const stockState = await getReferenceStockMovementState(
+      organizationId,
+      "order",
+      existing.id,
+      tx
+    );
+
+    if (!stockState.hasOutbound) {
+      throw new HttpError(400, "Order cannot be returned before stock has been issued");
+    }
+
+    if (stockState.hasInbound) {
+      throw new HttpError(400, "Order has already been returned");
+    }
+
+    await createStockTransactionsTx(
+      tx,
+      buildOrderStockTransactions(existingItems, {
+        organizationId,
+        userId: access.userId,
+        orderId: existing.id,
+        orderNumber: existing.orderNumber,
+        type: "in",
+        notes: `Return order ${existing.orderNumber}`,
+        createdAt: now,
+      })
+    );
+
+    if (existing.paymentStatus === "paid") {
+      await createOrderRefundExpenseIfMissingTx(tx, {
+        organizationId,
+        orderId: existing.id,
+        userId: access.userId,
+        reason,
+        now,
+      });
+    }
+
+    await tx
+      .update(orders)
+      .set({
+        shippingStatus: "returned",
+        paymentStatus: nextPaymentStatus,
+        refundReason: reason,
+        updatedAt: now,
+      })
+      .where(and(eq(orders.id, existing.id), eq(orders.organizationId, organizationId)));
+
+    if (countedPromotionBefore && !countedPromotionAfter && existing.promotionCode) {
+      await tx
+        .update(promotions)
+        .set({
+          usedCount: sql`greatest(${promotions.usedCount} - 1, 0)`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(promotions.organizationId, organizationId),
+            eq(promotions.code, existing.promotionCode),
+            isNull(promotions.deletedAt)
+          )
+        );
+    }
+
+    if (existing.customerId) {
+      await syncCustomerLoyaltyTx(tx, {
+        createdBy: access.userId,
+        organizationId,
+        customerId: existing.customerId,
+        now,
+        referenceId: existing.id,
+        referenceLabel: existing.orderNumber,
+        referenceType: "order",
+      });
+    }
+
+    await createAuditLogTx(tx, {
+      organizationId,
+      actorUserId: access.userId,
+      action: "order.returned",
+      entityType: "order",
+      entityId: existing.id,
+      beforeData: {
+        paymentStatus: existing.paymentStatus,
+        shippingStatus: existing.shippingStatus,
+        refundReason: existing.refundReason,
+      },
+      afterData: {
+        paymentStatus: nextPaymentStatus,
+        shippingStatus: "returned",
+        refundReason: reason,
+      },
+      createdAt: now,
+    });
+  });
+
+  const updated = await db.query.orders.findFirst({
+    where: and(eq(orders.id, existing.id), eq(orders.organizationId, organizationId)),
+  });
+  if (!updated) {
+    throw new HttpError(404, "Order not found after return");
   }
   const updatedItems = await db.query.orderItems.findMany({
     where: eq(orderItems.orderId, updated.id),

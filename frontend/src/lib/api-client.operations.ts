@@ -362,6 +362,21 @@ export async function initOrderGatewayPayment(context: ApiContext, orderId: stri
   return response.data.data;
 }
 
+export async function returnOrder(
+  context: ApiContext,
+  orderId: string,
+  payload: {
+    reason: string;
+  },
+) {
+  const response = await api.post<ApiEnvelope<OrderRecord>>(
+    `/orders/${orderId}/return`,
+    payload,
+    withContext(context),
+  );
+  return response.data.data;
+}
+
 export async function getDashboardSummary(
   context: ApiContext,
   params: { from?: string; to?: string; previousFrom?: string; previousTo?: string },

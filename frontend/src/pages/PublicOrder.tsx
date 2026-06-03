@@ -22,7 +22,7 @@ import {
   listPublicStoreProducts,
 } from "@/lib/api-client";
 import { publicOrderFormSchema } from "@/lib/form-schemas";
-import { formatCurrency } from "@/lib/order-ui";
+import { calculateOrderTotal, formatCurrency } from "@/lib/order-ui";
 
 function PublicSkeleton() {
   return (
@@ -122,7 +122,8 @@ export default function PublicOrderPage() {
       .filter((item): item is NonNullable<typeof item> => item !== null);
   }, [productsQuery.data, quantities]);
 
-  const total = selectedItems.reduce((sum, item) => sum + item.subtotal, 0);
+  const subtotal = selectedItems.reduce((sum, item) => sum + item.subtotal, 0);
+  const { total } = useMemo(() => calculateOrderTotal({ subtotal }), [subtotal]);
 
   const createOrderMutation = useMutation({
     mutationFn: async (payload: {
@@ -408,6 +409,14 @@ export default function PublicOrderPage() {
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-3">
                     <span className="text-sm text-muted-foreground">Tổng tạm tính</span>
+                    <span className="font-medium">{formatCurrency(subtotal)}</span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <span className="text-sm text-muted-foreground">VAT (10%)</span>
+                    <span className="font-medium">{formatCurrency(calculateOrderTotal({ subtotal }).taxTotal)}</span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <span className="text-sm text-muted-foreground">Tá»•ng cá»™ng</span>
                     <span className="text-lg font-semibold">{formatCurrency(total)}</span>
                   </div>
                 </div>

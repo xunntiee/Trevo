@@ -7,12 +7,14 @@ import {
   getOrderByIdController,
   initOrderGatewayPaymentController,
   listOrdersController,
+  returnOrderController,
   updateOrderStatusController,
 } from "./order.controller";
 import {
   createOrderBodySchema,
   listOrdersQuerySchema,
   orderIdParamsSchema,
+  returnOrderBodySchema,
   updateOrderStatusBodySchema,
 } from "./order.validation";
 
@@ -41,6 +43,12 @@ orderRouter.patch(
   authorize("order", "update"),
   validateRequest({ params: orderIdParamsSchema, body: updateOrderStatusBodySchema }),
   asyncHandler(updateOrderStatusController)
+);
+orderRouter.post(
+  "/:id/return",
+  authorize("order", "update"),
+  validateRequest({ params: orderIdParamsSchema, body: returnOrderBodySchema }),
+  asyncHandler(returnOrderController)
 );
 orderRouter.post(
   "/:id/payment/init",

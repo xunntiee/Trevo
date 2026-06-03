@@ -848,7 +848,8 @@ async function flow3_InternalOrder() {
 
   await check("Đơn hàng tạo thành công", () => {
     assert(internalOrderId.length > 0);
-    assert.equal(order.total, 5 * 250000);
+    assert.equal(order.taxTotal, 125000);
+    assert.equal(order.total, 5 * 250000 + 125000);
   });
 
   // --- 3.3 Tồn kho giảm sau tạo đơn ---
@@ -910,7 +911,7 @@ async function flow3_InternalOrder() {
       },
     });
 
-    assert.equal(customer?.loyaltyPoints, 125);
+    assert.equal(customer?.loyaltyPoints, 137);
     assert.equal(customer?.loyaltyTier, "Silver");
   });
 
@@ -930,8 +931,8 @@ async function flow3_InternalOrder() {
 
     assert.equal(ledgerRows.length, 1);
     assert.equal(ledgerRows[0]?.referenceType, "order");
-    assert.equal(Number(ledgerRows[0]?.points ?? 0), 125);
-    assert.equal(Number(ledgerRows[0]?.balanceAfter ?? 0), 125);
+    assert.equal(Number(ledgerRows[0]?.points ?? 0), 137);
+    assert.equal(Number(ledgerRows[0]?.balanceAfter ?? 0), 137);
     assert.equal(typeof ledgerRows[0]?.referenceId, "string");
   });
 
@@ -947,7 +948,7 @@ async function flow3_InternalOrder() {
   });
 
   await check("Redeem loyalty cap nhat so du khach hang", async () => {
-    assert.equal(Number(redeemResponse.customer?.loyaltyPoints ?? 0), 100);
+    assert.equal(Number(redeemResponse.customer?.loyaltyPoints ?? 0), 112);
     assert.equal(redeemResponse.customer?.loyaltyTier, "Silver");
     assert.equal(redeemResponse.loyaltyEntry?.entryType, "redeem");
     assert.equal(Number(redeemResponse.loyaltyEntry?.points ?? 0), -25);
@@ -971,7 +972,7 @@ async function flow3_InternalOrder() {
     assert.equal(ledgerRows.length, 2);
     assert(redeemEntry);
     assert.equal(Number(redeemEntry?.points ?? 0), -25);
-    assert.equal(Number(redeemEntry?.balanceAfter ?? 0), 100);
+    assert.equal(Number(redeemEntry?.balanceAfter ?? 0), 112);
     assert.equal(redeemEntry?.note, "Doi diem test phase D");
   });
 
