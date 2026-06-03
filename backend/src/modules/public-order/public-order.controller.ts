@@ -8,13 +8,15 @@ import {
 } from "../../lib/catalog-cache";
 import { confirmKnownPaymentByTokenService } from "../../lib/payment-confirm";
 import {
+  handleVnpayIpnService,
+  handleVnpayReturnService,
+} from "../../lib/payment-providers/vnpay-callback.service";
+import {
   createPublicOrderService,
   getPublicOrderStatusService,
   listPublicProductsService,
 } from "./public-order.service";
 import {
-  handleVnpayIpnService,
-  handleVnpayReturnService,
   initPublicPaymentService,
 } from "./public-order.payment.service";
 import {
