@@ -104,7 +104,7 @@ export function getCustomerLabel(input: {
   }
 
   const deliveryInfo = parseDeliveryInfo(input.deliveryInfo);
-  return deliveryInfo?.customerName || deliveryInfo?.recipientName || "Khach le";
+  return deliveryInfo?.customerName || deliveryInfo?.recipientName || "Khách lẻ";
 }
 
 // Audit log before_data/after_data are jsonb — API returns parsed objects.

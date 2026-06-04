@@ -62,6 +62,8 @@ export function sanitizeVnpayOrderInfo(value: string) {
     .replace(/\s+/g, " ")
     .trim();
 
+  // VNPay yêu cầu order_info không dấu / ASCII-only — đây là chuỗi đã được
+  // sanitize từ tiếng Việt có dấu sang không dấu, KHÔNG sửa thành có dấu.
   return (normalized || "Thanh toan don hang").slice(0, 255);
 }
 

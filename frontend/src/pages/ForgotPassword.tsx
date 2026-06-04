@@ -16,6 +16,8 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const showLocalMailpitHint = typeof window !== "undefined"
+    && ["localhost", "127.0.0.1"].includes(window.location.hostname);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,10 +25,9 @@ export default function ForgotPasswordPage() {
     try {
       const redirectTo = `${window.location.origin}/reset-password`;
       await authClient.requestPasswordReset({ email, redirectTo });
-      // For security, we ALWAYS show the success state even if the email doesn't exist.
+      // Always show success to avoid revealing whether the email exists.
       setSent(true);
     } catch (err) {
-      // Network error — fall back to success state to avoid leaking info
       console.error(err);
       setSent(true);
     } finally {
@@ -54,6 +55,20 @@ export default function ForgotPasswordPage() {
                 <p className="text-muted-foreground">
                   Hãy kiểm tra cả mục Spam/Quảng cáo. Liên kết hết hạn sau 60 phút.
                 </p>
+                {showLocalMailpitHint ? (
+                  <p className="text-muted-foreground">
+                    Nếu bạn đang chạy local với Mailpit, hãy mở inbox tại{" "}
+                    <a
+                      href="http://localhost:18025"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline underline-offset-4"
+                    >
+                      http://localhost:18025
+                    </a>
+                    .
+                  </p>
+                ) : null}
                 <Button asChild className="w-full">
                   <Link to="/login">Quay lại đăng nhập</Link>
                 </Button>

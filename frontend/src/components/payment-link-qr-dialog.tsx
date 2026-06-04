@@ -65,9 +65,9 @@ export function PaymentLinkQrDialog(props: PaymentLinkQrDialogProps) {
 
     try {
       await navigator.clipboard.writeText(paymentUrl);
-      toast.success("Da copy lien ket thanh toan.");
+      toast.success("Đã sao chép liên kết thanh toán.");
     } catch {
-      toast.error("Khong copy duoc lien ket thanh toan.");
+      toast.error("Không sao chép được liên kết thanh toán.");
     }
   };
 
@@ -102,9 +102,9 @@ export function PaymentLinkQrDialog(props: PaymentLinkQrDialogProps) {
     <Dialog open={open} onOpenChange={(nextOpen) => (!nextOpen ? onClose() : undefined)}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Thanh toan VNPAY cho don POS</DialogTitle>
+          <DialogTitle>Thanh toán VNPAY cho đơn POS</DialogTitle>
           <DialogDescription>
-            Quet QR bang dien thoai cua khach hoac mo lien ket thanh toan neu thiet bi quet khong mo duoc QR.
+            Quét QR bằng điện thoại của khách hoặc mở liên kết thanh toán nếu thiết bị quét không mở được QR.
           </DialogDescription>
         </DialogHeader>
 
@@ -113,7 +113,7 @@ export function PaymentLinkQrDialog(props: PaymentLinkQrDialogProps) {
             {qrDataUrl ? (
               <img
                 src={qrDataUrl}
-                alt="Ma QR lien ket thanh toan VNPAY"
+                alt="Mã QR liên kết thanh toán VNPAY"
                 className="mx-auto size-[288px] rounded-xl bg-white p-3"
               />
             ) : (
@@ -123,32 +123,32 @@ export function PaymentLinkQrDialog(props: PaymentLinkQrDialogProps) {
 
           <div className="space-y-4">
             <div className="rounded-2xl border border-border bg-card p-4">
-              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Don hang</p>
+              <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Đơn hàng</p>
               <p className="mt-2 text-xl font-semibold">{orderNumber ?? "--"}</p>
-              <p className="mt-1 text-sm text-muted-foreground">Tong thanh toan {formatCurrency(total)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">Tổng thanh toán {formatCurrency(total)}</p>
             </div>
 
             <div className="rounded-2xl border border-border bg-card p-4 text-sm">
-              <p className="font-medium">Trang thai thanh toan</p>
+              <p className="font-medium">Trạng thái thanh toán</p>
               <p className="mt-2 text-sm text-muted-foreground">
                 {isPaid
-                  ? "Da thanh toan thanh cong. Co the in hoa don ngay."
+                  ? "Đã thanh toán thành công. Có thể in hóa đơn ngay."
                   : isFailed
-                    ? "Thanh toan that bai. Co the dong modal va tao lai QR moi."
+                    ? "Thanh toán thất bại. Có thể đóng và tạo lại QR mới."
                     : isPolling
-                      ? "Dang cho callback tu VNPAY. POS se tu cap nhat khi khach thanh toan xong."
-                      : "Dang cho khach quet QR va thanh toan."}
+                      ? "Đang chờ callback từ VNPAY. POS sẽ tự cập nhật khi khách thanh toán xong."
+                      : "Đang chờ khách quét QR và thanh toán."}
               </p>
             </div>
 
             <div className="space-y-2">
               <Button type="button" className="w-full" onClick={handleOpenPayment} disabled={!paymentUrl}>
                 <ExternalLink className="mr-2 size-4" />
-                Mo trang thanh toan
+                Mở trang thanh toán
               </Button>
               <Button type="button" variant="outline" className="w-full" onClick={handleCopy} disabled={!paymentUrl}>
                 <Copy className="mr-2 size-4" />
-                Copy lien ket thanh toan
+                Sao chép liên kết thanh toán
               </Button>
             </div>
           </div>
@@ -158,15 +158,15 @@ export function PaymentLinkQrDialog(props: PaymentLinkQrDialogProps) {
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button type="button" variant="outline" onClick={handleOpenOrder} disabled={!orderId}>
               <ReceiptText className="mr-2 size-4" />
-              Xem don hang
+              Xem đơn hàng
             </Button>
             <Button type="button" variant="outline" onClick={handleOpenInvoice} disabled={!isPaid || !orderId}>
               <Printer className="mr-2 size-4" />
-              In hoa don
+              In hóa đơn
             </Button>
           </div>
           <Button type="button" variant={isPaid ? "default" : "secondary"} onClick={onClose}>
-            {isPaid ? "Dong" : "Tam dong"}
+            {isPaid ? "Đóng" : "Tạm đóng"}
           </Button>
         </DialogFooter>
       </DialogContent>

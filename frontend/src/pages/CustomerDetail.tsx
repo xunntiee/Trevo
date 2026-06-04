@@ -52,15 +52,15 @@ function formatLoyaltyDelta(points: number) {
 function getLoyaltyEntryLabel(entryType: string) {
   switch (entryType) {
     case "earn":
-      return "Cong diem";
+      return "Cộng điểm";
     case "revoke":
-      return "Dieu chinh giam";
+      return "Điều chỉnh giảm";
     case "redeem":
-      return "Doi diem";
+      return "Đổi điểm";
     case "expire":
-      return "Het han";
+      return "Hết hạn";
     default:
-      return "Dieu chinh";
+      return "Điều chỉnh";
   }
 }
 
@@ -69,32 +69,32 @@ const loyaltyTierBenefits = [
     tier: "Member",
     minimumPoints: 0,
     benefits: [
-      "Bat dau tich 1 diem moi 10.000 VND thanh toan thanh cong.",
-      "Theo doi lich su diem ngay trong ho so khach hang.",
+      "Bắt đầu tích 1 điểm mỗi 10.000 VND thanh toán thành công.",
+      "Theo dõi lịch sử điểm ngay trong hồ sơ khách hàng.",
     ],
   },
   {
     tier: "Silver",
     minimumPoints: 100,
     benefits: [
-      "Danh dau nhom khach quay lai de uu tien CSKH.",
-      "Du diem de bat dau doi loyalty cho uu dai noi bo.",
+      "Đánh dấu nhóm khách quay lại để ưu tiên CSKH.",
+      "Đủ điểm để bắt đầu đổi loyalty cho ưu đãi nội bộ.",
     ],
   },
   {
     tier: "Gold",
     minimumPoints: 300,
     benefits: [
-      "Phu hop khach hang mua thuong xuyen va don gia tri cao.",
-      "Nhan vien de nhan dien nhom khach can cham soc uu tien.",
+      "Phù hợp khách hàng mua thường xuyên và đơn giá trị cao.",
+      "Nhân viên dễ nhận diện nhóm khách cần chăm sóc ưu tiên.",
     ],
   },
   {
     tier: "Platinum",
     minimumPoints: 700,
     benefits: [
-      "Moc loyalty cao nhat hien tai cua Trevo.",
-      "Danh rieng cho khach hang than thiet co gia tri mua lap lai lon.",
+      "Mốc loyalty cao nhất hiện tại của Trevo.",
+      "Dành riêng cho khách hàng thân thiết có giá trị mua lặp lại lớn.",
     ],
   },
 ] as const;
@@ -154,7 +154,7 @@ export default function CustomerDetailPage() {
       });
     },
     onSuccess: async (result) => {
-      toast.success(`Da doi ${Math.abs(result.loyaltyEntry.points)} diem loyalty.`);
+      toast.success(`Đã đổi ${Math.abs(result.loyaltyEntry.points)} điểm loyalty.`);
       setIsRedeemDialogOpen(false);
       setRedeemPoints("");
       setRedeemNote("");
@@ -180,8 +180,8 @@ export default function CustomerDetailPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Thieu ngu canh khong gian lam viec"
-        message="Vui long chon to chuc truoc khi xem chi tiet khach hang."
+        title="Thiếu ngữ cảnh không gian làm việc"
+        message="Vui lòng chọn tổ chức trước khi xem chi tiết khách hàng."
         className="mt-4"
       />
     );
@@ -191,11 +191,11 @@ export default function CustomerDetailPage() {
     return (
       <StatePanel
         tone="danger"
-        title="Khong tim thay khach hang"
+        title="Không tìm thấy khách hàng"
         message={
           detailQuery.isError
             ? getApiErrorMessage(detailQuery.error)
-            : "Thong tin khach hang khong kha dung."
+            : "Thông tin khách hàng không khả dụng."
         }
         className="mt-4"
       />
@@ -211,12 +211,12 @@ export default function CustomerDetailPage() {
 
     const points = Number(redeemPoints);
     if (!Number.isFinite(points) || points <= 0) {
-      toast.error("So diem doi phai lon hon 0.");
+      toast.error("Số điểm đổi phải lớn hơn 0.");
       return;
     }
 
     if (points > availablePoints) {
-      toast.error("So diem doi vuot qua so diem hien co.");
+      toast.error("Số điểm đổi vượt quá số điểm hiện có.");
       return;
     }
 
@@ -226,22 +226,22 @@ export default function CustomerDetailPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Chi tiet khach hang"
+        eyebrow="Chi tiết khách hàng"
         title={customer.name}
-        description="Xem ho so lien he, loyalty, va lich su don hang gan day cua khach hang."
+        description="Xem hồ sơ liên hệ, loyalty, và lịch sử đơn hàng gần đây của khách hàng."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline">
               <Link to="/customers">
                 <ArrowLeft className="mr-2 size-4" />
-                Quay lai danh sach
+                Quay lại danh sách
               </Link>
             </Button>
             <Button
               onClick={() => setIsRedeemDialogOpen(true)}
               disabled={availablePoints <= 0}
             >
-              Doi diem
+              Đổi điểm
             </Button>
           </div>
         }
@@ -249,46 +249,46 @@ export default function CustomerDetailPage() {
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Ho so lien he</CardTitle>
+          <CardTitle className="text-base">Hồ sơ liên hệ</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-          <InfoItem label="Ma khach" value={customer.customerCode || "-"} />
-          <InfoItem label="Loai khach" value={customer.customerType || "-"} />
-          <InfoItem label="Trang thai" value={customer.status || "-"} />
-          <InfoItem label="Nguoi lien he" value={customer.contactPerson || "-"} />
-          <InfoItem label="So dien thoai" value={customer.phone || "-"} />
+          <InfoItem label="Mã khách" value={customer.customerCode || "-"} />
+          <InfoItem label="Loại khách" value={customer.customerType || "-"} />
+          <InfoItem label="Trạng thái" value={customer.status || "-"} />
+          <InfoItem label="Người liên hệ" value={customer.contactPerson || "-"} />
+          <InfoItem label="Số điện thoại" value={customer.phone || "-"} />
           <InfoItem label="Email" value={customer.email || "-"} />
-          <InfoItem label="Cong ty" value={customer.companyName || "-"} />
-          <InfoItem label="Ma so thue" value={customer.taxCode || "-"} />
-          <InfoItem label="Dia chi" value={customer.address || "-"} />
-          <InfoItem label="Kenh nguon" value={customer.sourceChannel || "-"} />
+          <InfoItem label="Công ty" value={customer.companyName || "-"} />
+          <InfoItem label="Mã số thuế" value={customer.taxCode || "-"} />
+          <InfoItem label="Địa chỉ" value={customer.address || "-"} />
+          <InfoItem label="Kênh nguồn" value={customer.sourceChannel || "-"} />
           <InfoItem
-            label="PT thanh toan ua thich"
+            label="PT thanh toán ưa thích"
             value={customer.preferredPaymentMethod || "-"}
           />
-          <InfoItem label="Hang thanh vien" value={customer.loyaltyTier || "-"} />
-          <InfoItem label="Diem tich luy" value={String(customer.loyaltyPoints ?? 0)} />
+          <InfoItem label="Hạng thành viên" value={customer.loyaltyTier || "-"} />
+          <InfoItem label="Điểm tích lũy" value={String(customer.loyaltyPoints ?? 0)} />
           <InfoItem
-            label="Cong no hien tai"
+            label="Công nợ hiện tại"
             value={formatCurrency(customer.currentDebt ?? 0)}
           />
           <InfoItem
-            label="Han muc cong no"
+            label="Hạn mức công nợ"
             value={formatCurrency(customer.creditLimit ?? 0)}
           />
-          <InfoItem label="Ghi chu" value={customer.notes || "-"} />
+          <InfoItem label="Ghi chú" value={customer.notes || "-"} />
         </CardContent>
       </Card>
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Tong hop kinh doanh</CardTitle>
+          <CardTitle className="text-base">Tổng hợp kinh doanh</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-3">
-          <InfoItem label="Tong so don" value={String(stats.orderCount)} />
-          <InfoItem label="Gia tri tron doi" value={formatCurrency(stats.lifetimeValue)} />
+          <InfoItem label="Tổng số đơn" value={String(stats.orderCount)} />
+          <InfoItem label="Giá trị trọn đời" value={formatCurrency(stats.lifetimeValue)} />
           <InfoItem
-            label="Lan mua gan nhat"
+            label="Lần mua gần nhất"
             value={stats.lastOrderAt ? formatDateTime(stats.lastOrderAt) : "-"}
           />
         </CardContent>
@@ -298,8 +298,8 @@ export default function CustomerDetailPage() {
         <CardHeader className="gap-2">
           <CardTitle className="text-base">Tier benefits</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Quy tac loyalty hien tai: 1 diem cho moi 10.000 VND thanh toan thanh
-            cong. Hang hien tai cua khach: {activeTier.tier}.
+            Quy tắc loyalty hiện tại: 1 điểm cho mỗi 10.000 VND thanh toán thành
+            công. Hạng hiện tại của khách: {activeTier.tier}.
           </p>
         </CardHeader>
         <CardContent className="grid gap-3 xl:grid-cols-4">
@@ -319,12 +319,12 @@ export default function CustomerDetailPage() {
                   <div>
                     <p className="text-sm font-semibold">{tier.tier}</p>
                     <p className="text-xs text-muted-foreground">
-                      Moc tu {tier.minimumPoints} diem
+                      Mốc từ {tier.minimumPoints} điểm
                     </p>
                   </div>
                   {isActive ? (
                     <span className="rounded-full bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground">
-                      Dang ap dung
+                      Đang áp dụng
                     </span>
                   ) : null}
                 </div>
@@ -341,24 +341,24 @@ export default function CustomerDetailPage() {
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Lich su diem loyalty</CardTitle>
+          <CardTitle className="text-base">Lịch sử điểm loyalty</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Thoi gian</TableHead>
-                <TableHead>Loai</TableHead>
-                <TableHead className="text-right">Bien dong</TableHead>
-                <TableHead className="text-right">So du sau</TableHead>
-                <TableHead>Ghi chu</TableHead>
+                <TableHead>Thời gian</TableHead>
+                <TableHead>Loại</TableHead>
+                <TableHead className="text-right">Biến động</TableHead>
+                <TableHead className="text-right">Số dư sau</TableHead>
+                <TableHead>Ghi chú</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loyaltyEntries.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="h-20 text-center text-muted-foreground">
-                    Khach hang chua co lich su loyalty.
+                    Khách hàng chưa có lịch sử loyalty.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -385,25 +385,25 @@ export default function CustomerDetailPage() {
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Don hang gan day</CardTitle>
+          <CardTitle className="text-base">Đơn hàng gần đây</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Ma don</TableHead>
-                <TableHead>Ngay tao</TableHead>
-                <TableHead className="text-right">Tong tien</TableHead>
-                <TableHead>Thanh toan</TableHead>
-                <TableHead>Van chuyen</TableHead>
-                <TableHead>Trang thai</TableHead>
+                <TableHead>Mã đơn</TableHead>
+                <TableHead>Ngày tạo</TableHead>
+                <TableHead className="text-right">Tổng tiền</TableHead>
+                <TableHead>Thanh toán</TableHead>
+                <TableHead>Vận chuyển</TableHead>
+                <TableHead>Trạng thái</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {recentOrders.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="h-20 text-center text-muted-foreground">
-                    Khach hang chua co don hang.
+                    Khách hàng chưa có đơn hàng.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -445,24 +445,24 @@ export default function CustomerDetailPage() {
       >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Doi diem loyalty</DialogTitle>
+            <DialogTitle>Đổi điểm loyalty</DialogTitle>
             <DialogDescription>
-              Ghi nhan mot lan doi diem thu cong cho khach hang nay. He thong se
-              luu vao loyalty ledger va cap nhat lai hang thanh vien.
+              Ghi nhận một lần đổi điểm thủ công cho khách hàng này. Hệ thống sẽ
+              lưu vào loyalty ledger và cập nhật lại hạng thành viên.
             </DialogDescription>
           </DialogHeader>
 
           <form className="space-y-4" onSubmit={handleRedeemSubmit}>
             <div className="rounded-xl border border-border/70 bg-muted/30 p-4">
-              <p className="text-sm text-muted-foreground">So diem kha dung</p>
+              <p className="text-sm text-muted-foreground">Số điểm khả dụng</p>
               <p className="mt-1 text-2xl font-semibold">{availablePoints}</p>
               <p className="mt-2 text-xs text-muted-foreground">
-                Hang hien tai: {customer.loyaltyTier || "Member"}
+                Hạng hiện tại: {customer.loyaltyTier || "Member"}
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="redeem-points">So diem doi</Label>
+              <Label htmlFor="redeem-points">Số điểm đổi</Label>
               <Input
                 id="redeem-points"
                 type="number"
@@ -470,17 +470,17 @@ export default function CustomerDetailPage() {
                 step={1}
                 value={redeemPoints}
                 onChange={(event) => setRedeemPoints(event.target.value)}
-                placeholder="Nhap so diem can doi"
+                placeholder="Nhập số điểm cần đổi"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="redeem-note">Ghi chu</Label>
+              <Label htmlFor="redeem-note">Ghi chú</Label>
               <Textarea
                 id="redeem-note"
                 value={redeemNote}
                 onChange={(event) => setRedeemNote(event.target.value)}
-                placeholder="Vi du: Doi diem cho uu dai sinh nhat"
+                placeholder="Ví dụ: Đổi điểm cho ưu đãi sinh nhật"
                 rows={4}
               />
             </div>
@@ -492,10 +492,10 @@ export default function CustomerDetailPage() {
                 onClick={() => setIsRedeemDialogOpen(false)}
                 disabled={redeemMutation.isPending}
               >
-                Huy
+                Hủy
               </Button>
               <Button type="submit" disabled={redeemMutation.isPending || availablePoints <= 0}>
-                {redeemMutation.isPending ? "Dang xu ly..." : "Xac nhan doi diem"}
+                {redeemMutation.isPending ? "Đang xử lý..." : "Xác nhận đổi điểm"}
               </Button>
             </DialogFooter>
           </form>

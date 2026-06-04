@@ -24,6 +24,19 @@ function buildTransport(): Transporter {
       port: env.SMTP_PORT,
       secure: env.SMTP_SECURE ?? false,
     });
+    // Surface the local Mailpit inbox URL whenever the backend is pointed at a
+    // local Mailpit instance. The port differs between modes:
+    //   - backend-in-docker      → SMTP_PORT=1025   (container-to-container)
+    //   - backend-on-host        → SMTP_PORT=11025  (host-mapped port)
+    // so we key the hint on hostname instead of port.
+    const isLocalMailpit = ["127.0.0.1", "localhost", "mailpit"].includes(
+      env.SMTP_HOST
+    );
+    if (isLocalMailpit) {
+      logger.info("Local email inbox available", {
+        url: env.MAILPIT_UI_URL ?? "http://localhost:18025",
+      });
+    }
     return nodemailer.createTransport({
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,

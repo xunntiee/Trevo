@@ -25,13 +25,13 @@ function buildLoyaltyNote(input: {
 }) {
   if (input.referenceType === "order" && input.referenceLabel) {
     return input.entryType === "earn"
-      ? `Cong diem loyalty tu don ${input.referenceLabel}`
-      : `Dieu chinh loyalty do thay doi don ${input.referenceLabel}`;
+      ? `Cộng điểm loyalty từ đơn ${input.referenceLabel}`
+      : `Điều chỉnh loyalty do thay đổi đơn ${input.referenceLabel}`;
   }
 
   return input.entryType === "earn"
-    ? "Cong diem loyalty"
-    : "Dieu chinh diem loyalty";
+    ? "Cộng điểm loyalty"
+    : "Điều chỉnh điểm loyalty";
 }
 
 export function calculateLoyaltyPoints(totalSpent: number) {
@@ -164,7 +164,7 @@ function buildRedeemNote(points: number, note?: string | null) {
     return safeNote;
   }
 
-  return `Doi ${points} diem loyalty`;
+  return `Đổi ${points} điểm loyalty`;
 }
 
 export async function redeemCustomerLoyaltyTx(
@@ -198,7 +198,7 @@ export async function redeemCustomerLoyaltyTx(
 
   const currentPoints = Number(existingCustomer.loyaltyPoints ?? 0);
   if (currentPoints < safePoints) {
-    throw new HttpError(400, "Khach hang khong du diem loyalty de doi.");
+    throw new HttpError(400, "Khách hàng không đủ điểm loyalty để đổi.");
   }
 
   const balanceAfter = currentPoints - safePoints;

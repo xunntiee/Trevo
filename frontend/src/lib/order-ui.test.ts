@@ -66,7 +66,7 @@ describe("order-ui helpers", () => {
         customer: null,
         deliveryInfo: null,
       })
-    ).toBe("Khach le");
+    ).toBe("Khách lẻ");
   });
 
   it("parses audit payload JSON safely", () => {

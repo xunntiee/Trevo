@@ -32,6 +32,8 @@ He thong quan ly ban hang da to chuc cho cua hang va doanh nghiep nho, bao gom:
 - Frontend Docker: `http://localhost:17617`
 - PostgreSQL from host: `localhost:15433`
 - Redis from host: `localhost:16379`
+- Mailpit SMTP from host: `localhost:11025`
+- Mailpit inbox UI: `http://localhost:18025`
 
 ## Quick Start
 
@@ -47,12 +49,12 @@ cp backend/.env.example backend/.env
 
 ## Run In Dev
 
-1. Start PostgreSQL:
+1. Start local infrastructure:
 
 ```bash
-docker compose up -d postgres
+docker compose up -d postgres redis mailpit
 ```
-khoo
+
 2. Run migrations:
 
 ```bash
@@ -75,6 +77,7 @@ Useful URLs:
 - Swagger UI: `http://localhost:4400/docs`
 - OpenAPI JSON: `http://localhost:4400/docs/openapi.json`
 - Prometheus metrics: `http://localhost:4400/metrics`
+- Mail inbox (Mailpit): `http://localhost:18025`
 
 ## Run With Docker
 
@@ -94,6 +97,7 @@ Docker flow:
 
 - `postgres` starts first
 - `redis` starts for catalog cache
+- `mailpit` starts for local SMTP testing
 - `migrate` runs once and exits `0` after applying migrations
 - `backend` starts only after `migrate` succeeds
 - `frontend` starts after `backend` is healthy
@@ -122,6 +126,7 @@ Docker URLs:
 - Combined health: `http://localhost:14000/health`
 - Swagger UI: `http://localhost:14000/docs`
 - Prometheus metrics: `http://localhost:14000/metrics`
+- Mail inbox (Mailpit): `http://localhost:18025`
 
 ## Seed Demo Data
 
@@ -208,6 +213,35 @@ Important variables:
 - `UPLOAD_PUBLIC_BASE_URL`
 
 See [backend/.env.example](/d:/Trevo/backend/.env.example) for the full template.
+
+### Forgot Password In Local Dev
+
+Trevo can send reset-password emails through a local Mailpit inbox without any
+external SMTP account.
+
+1. Start Mailpit with the dev stack:
+
+```bash
+docker compose up -d postgres redis mailpit
+```
+
+2. Keep these values in [backend/.env](/d:/Trevo/backend/.env):
+
+```env
+SMTP_HOST=127.0.0.1
+SMTP_PORT=11025
+SMTP_SECURE=false
+EMAIL_FROM=Trevo <no-reply@trevo.local>
+FRONTEND_BASE_URL=http://127.0.0.1:6517
+```
+
+3. Open the Mailpit inbox:
+
+```text
+http://localhost:18025
+```
+
+4. Submit `Forgot password` in Trevo, then open the reset email from Mailpit.
 
 ### Frontend
 

@@ -52,7 +52,7 @@ export default function SystemSettingsPage() {
       return data;
     },
     onSuccess: () => {
-      toast.success("Da cap nhat cai dat he thong");
+      toast.success("Đã cập nhật cài đặt hệ thống");
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : "Failed to update settings");
@@ -76,20 +76,20 @@ export default function SystemSettingsPage() {
 
   const copyText = async (value: string) => {
     await navigator.clipboard.writeText(value);
-    toast.success("Da sao chep");
+    toast.success("Đã sao chép");
   };
 
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="He thong"
-        title="Tich hop va cai dat thanh toan"
-        description="Trevo hien chi giu mot luong thanh toan cong khai duy nhat la VNPAY sandbox de tranh trung lap giua chuyen khoan va cong thanh toan."
+        eyebrow="Hệ thống"
+        title="Tích hợp và cài đặt thanh toán"
+        description="Trevo hiện chỉ giữ một luồng thanh toán công khai duy nhất là VNPAY sandbox để tránh trùng lặp giữa chuyển khoản và cổng thanh toán."
       />
 
       <ApiKeysManager
-        title="Tich hop API key ben ngoai"
-        description="Cap phat va thu hoi khoa truy cap cho trang dich, doi tac hoac script dong bo du lieu ben ngoai."
+        title="Tích hợp API key bên ngoài"
+        description="Cấp phát và thu hồi khóa truy cập cho trang đích, đối tác hoặc script đồng bộ dữ liệu bên ngoài."
       />
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
@@ -98,11 +98,11 @@ export default function SystemSettingsPage() {
             <div>
               <CardTitle className="text-base">Google Drive</CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">
-                Luu trang thai tich hop tai metadata cua to chuc de phuc vu demo he thong.
+                Lưu trạng thái tích hợp tại metadata của tổ chức để phục vụ demo hệ thống.
               </p>
             </div>
             <Badge variant={metadata.integrations.googleDriveConnected ? "default" : "secondary"}>
-              {metadata.integrations.googleDriveConnected ? "Da ket noi" : "Chua ket noi"}
+              {metadata.integrations.googleDriveConnected ? "Đã kết nối" : "Chưa kết nối"}
             </Badge>
           </div>
         </CardHeader>
@@ -110,21 +110,21 @@ export default function SystemSettingsPage() {
           <div className="flex items-start gap-3 text-sm text-muted-foreground">
             <HardDrive className="mt-0.5 size-5" />
             <p>
-              Trang thai tich hop nay phuc vu muc dich demo. Cho thay cach Trevo hien thi cai dat he
-              thong cap to chuc ma chua can them module tai lieu rieng.
+              Trạng thái tích hợp này phục vụ mục đích demo. Cho thấy cách Trevo hiển thị cài đặt hệ
+              thống cấp tổ chức mà chưa cần thêm module tài liệu riêng.
             </p>
           </div>
           <Button variant="outline" onClick={toggleDriveConnection} disabled={updateMutation.isPending}>
-            {metadata.integrations.googleDriveConnected ? "Ngat ket noi" : "Ket noi Google Drive"}
+            {metadata.integrations.googleDriveConnected ? "Ngắt kết nối" : "Kết nối Google Drive"}
           </Button>
         </CardContent>
       </Card>
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Trang dat hang cong khai</CardTitle>
+          <CardTitle className="text-base">Trang đặt hàng công khai</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Day la link khach hang tu vao de tao public order va di qua luong VNPAY sandbox.
+            Đây là link khách hàng tự vào để tạo public order và đi qua luồng VNPAY sandbox.
           </p>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -148,8 +148,8 @@ export default function SystemSettingsPage() {
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Mau route: <code>/{`{slug}`}/order</code>. Slug hien tai:{" "}
-            <strong>{organization?.slug ?? "chua co slug"}</strong>
+            Mẫu route: <code>/{`{slug}`}/order</code>. Slug hiện tại:{" "}
+            <strong>{organization?.slug ?? "chưa có slug"}</strong>
           </p>
         </CardContent>
       </Card>

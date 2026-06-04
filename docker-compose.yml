@@ -31,6 +31,14 @@ services:
       start_period: 5s
     restart: unless-stopped
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: trevo-mailpit
+    ports:
+      - "${MAILPIT_SMTP_PORT:-11025}:1025"
+      - "${MAILPIT_UI_PORT:-18025}:8025"
+    restart: unless-stopped
+
   migrate:
     build:
       context: ./backend
@@ -54,12 +62,19 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     environment:
       DATABASE_URL: postgresql://trevo:${DB_PASSWORD:-postgres}@postgres:5432/trevo_db
       PORT: 4000
       APP_BASE_URL: http://localhost:${BACKEND_PORT:-14000}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-trevo-local-docker-better-auth-secret-change-me}
+      FRONTEND_BASE_URL: http://localhost:${FRONTEND_PORT:-17617}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      EMAIL_FROM: ${EMAIL_FROM:-Trevo <no-reply@trevo.local>}
       CORS_ORIGINS: http://localhost:6517,http://127.0.0.1:6517,http://localhost:${FRONTEND_PORT:-17617},http://127.0.0.1:${FRONTEND_PORT:-17617},http://localhost:5173,http://127.0.0.1:5173
       TRUSTED_ORIGINS: http://localhost:6517,http://127.0.0.1:6517,http://localhost:${FRONTEND_PORT:-17617},http://127.0.0.1:${FRONTEND_PORT:-17617},http://localhost:5173,http://127.0.0.1:5173
       PUBLIC_PAYMENT_SECRET: ${PUBLIC_PAYMENT_SECRET:-trevo-local-docker-public-payment-secret-change-me}

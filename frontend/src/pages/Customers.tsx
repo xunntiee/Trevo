@@ -780,11 +780,11 @@ export default function CustomersPage() {
                   id="customer-loyalty-tier"
                   value={loyaltyTier}
                   readOnly
-                  placeholder="Tu dong cap nhat"
+                  placeholder="Tự động cập nhật"
                   className="bg-muted/40"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Tu dong cap nhat tu tong gia tri cac don hang da thanh toan.
+                  Tự động cập nhật từ tổng giá trị các đơn hàng đã thanh toán.
                 </p>
               </div>
               <div className="space-y-2">

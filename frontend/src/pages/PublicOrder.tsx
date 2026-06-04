@@ -175,7 +175,7 @@ export default function PublicOrderPage() {
     },
     onSuccess: (paymentInit) => {
       if (!paymentInit.paymentUrl) {
-        toast.error("Khong tao duoc lien ket thanh toan VNPAY.");
+        toast.error("Không tạo được liên kết thanh toán VNPAY.");
         return;
       }
 
@@ -416,7 +416,7 @@ export default function PublicOrderPage() {
                     <span className="font-medium">{formatCurrency(calculateOrderTotal({ subtotal }).taxTotal)}</span>
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-3">
-                    <span className="text-sm text-muted-foreground">Tá»•ng cá»™ng</span>
+                    <span className="text-sm text-muted-foreground">Tổng cộng</span>
                     <span className="text-lg font-semibold">{formatCurrency(total)}</span>
                   </div>
                 </div>

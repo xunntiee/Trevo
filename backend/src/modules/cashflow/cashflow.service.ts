@@ -28,7 +28,7 @@ const INCOME_CATEGORY_LABELS: Record<string, string> = {
 };
 
 const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
-  refund: "Hoan tien",
+  refund: "Hoàn tiền",
   stock_in: "Nhập kho",
   other: "Khác",
 };

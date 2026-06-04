@@ -459,10 +459,10 @@ export default function SystemOrganizationPage() {
 
       const normalizedEmail = inviteEmail.trim().toLowerCase();
       if (!normalizedEmail) {
-        throw new Error("Nhap email thanh vien.");
+        throw new Error("Nhập email thành viên.");
       }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-        throw new Error("Email khong hop le.");
+        throw new Error("Email không hợp lệ.");
       }
 
       const { data, error } = await organizationMembershipApi.createInvitation({
@@ -478,7 +478,7 @@ export default function SystemOrganizationPage() {
       return data;
     },
     onSuccess: () => {
-      toast.success("Da tao loi moi thanh vien");
+      toast.success("Đã tạo lời mời thành viên");
       setInviteEmail("");
       setInviteRole("member");
       setInviteError(null);
@@ -499,7 +499,7 @@ export default function SystemOrganizationPage() {
       }
     },
     onSuccess: () => {
-      toast.success("Da huy loi moi");
+      toast.success("Đã hủy lời mời");
     },
     onError: (error) => {
       toast.error(error instanceof Error ? error.message : "Failed to cancel invitation");
@@ -522,7 +522,7 @@ export default function SystemOrganizationPage() {
       }
     },
     onSuccess: async () => {
-      toast.success("Da xoa thanh vien khoi workspace");
+      toast.success("Đã xóa thành viên khỏi workspace");
       setRemoveMemberTarget(null);
       await queryClient.invalidateQueries({ queryKey: ["workspace-members", context?.organizationId] });
     },
@@ -843,11 +843,11 @@ export default function SystemOrganizationPage() {
             <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               <div>
-                <p className="font-medium">Luu y phan quyen</p>
+                <p className="font-medium">Lưu ý phân quyền</p>
                 <p className="mt-0.5 text-xs">
                   {canManageMemberLifecycle
-                    ? "Owner co the moi, huy loi moi va xoa thanh vien ngay tren giao dien nay. Luong tu roi workspace van di qua trang Account de tranh xoa nham session dang dung."
-                    : "Ban co the xem va cap nhat ho so noi bo theo quyen hien tai, nhung chi owner moi duoc moi, huy loi moi va xoa thanh vien khoi workspace."}
+                    ? "Owner có thể mời, hủy lời mời và xóa thành viên ngay trên giao diện này. Luồng tự rời workspace vẫn đi qua trang Tài khoản để tránh xóa nhầm session đang dùng."
+                    : "Bạn có thể xem và cập nhật hồ sơ nội bộ theo quyền hiện tại, nhưng chỉ owner mới được mời, hủy lời mời và xóa thành viên khỏi workspace."}
                 </p>
               </div>
             </div>
@@ -960,10 +960,10 @@ export default function SystemOrganizationPage() {
                                   onClick={() => cancelInvitationMutation.mutate(invitation.id)}
                                 >
                                   <Trash2 className="mr-2 size-4" />
-                                  Thu hoi
+                                  Thu hồi
                                 </Button>
                               ) : (
-                                <span className="text-xs text-muted-foreground">Da khoa</span>
+                                <span className="text-xs text-muted-foreground">Đã khóa</span>
                               )}
                             </TableCell>
                           ) : null}
@@ -1404,10 +1404,10 @@ export default function SystemOrganizationPage() {
         title="Xoa thanh vien khoi workspace?"
         description={
           removeMemberTarget
-            ? `Thanh vien "${removeMemberTarget.name}" se mat quyen truy cap vao workspace hien tai.`
+            ? `Thành viên "${removeMemberTarget.name}" sẽ mất quyền truy cập vào workspace hiện tại.`
             : ""
         }
-        confirmLabel="Xac nhan xoa"
+        confirmLabel="Xác nhận xóa"
         isPending={removeMemberMutation.isPending}
         onConfirm={() => {
           if (!removeMemberTarget) {

@@ -80,18 +80,18 @@ export function TeamSwitcher({
       });
 
       if (error) {
-        toast.error(error.message || "Khong the tao to chuc");
+        toast.error(error.message || "Không thể tạo tổ chức");
         return;
       }
 
       if (data) {
         await authClient.organization.setActive({ organizationId: data.id });
-        toast.success("Da tao to chuc moi");
+        toast.success("Đã tạo tổ chức mới");
         setCreateOpen(false);
         window.location.href = "/";
       }
     } catch {
-      toast.error("Da xay ra loi");
+      toast.error("Đã xảy ra lỗi");
     } finally {
       setCreating(false);
     }
@@ -128,7 +128,7 @@ export function TeamSwitcher({
               sideOffset={4}
             >
               <DropdownMenuLabel className="text-xs text-muted-foreground">
-                To chuc
+                Tổ chức
               </DropdownMenuLabel>
               {teams.map((team, index) => (
                 <DropdownMenuItem
@@ -152,7 +152,7 @@ export function TeamSwitcher({
                 <div className="flex size-6 items-center justify-center rounded-md border bg-background">
                   <Plus className="size-4" />
                 </div>
-                <span className="font-medium text-muted-foreground">Them to chuc</span>
+                <span className="font-medium text-muted-foreground">Thêm tổ chức</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -162,24 +162,24 @@ export function TeamSwitcher({
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Tao to chuc moi</DialogTitle>
+            <DialogTitle>Tạo tổ chức mới</DialogTitle>
             <DialogDescription>
-              Thiet lap khong gian lam viec moi cho to chuc cua ban.
+              Thiết lập không gian làm việc mới cho tổ chức của bạn.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreate} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="new-org-name">Ten to chuc</Label>
+              <Label htmlFor="new-org-name">Tên tổ chức</Label>
               <Input
                 id="new-org-name"
-                placeholder="VD: Cong ty ABC"
+                placeholder="VD: Công ty ABC"
                 value={orgName}
                 onChange={(event) => setOrgName(event.target.value)}
                 required
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="new-org-slug">Duong dan URL</Label>
+              <Label htmlFor="new-org-slug">Đường dẫn URL</Label>
               <Input
                 id="new-org-slug"
                 placeholder="cong-ty-abc"
@@ -189,10 +189,10 @@ export function TeamSwitcher({
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-                Huy
+                Hủy
               </Button>
               <Button type="submit" disabled={creating || !orgName.trim()}>
-                {creating ? "Dang tao..." : "Tao to chuc"}
+                {creating ? "Đang tạo..." : "Tạo tổ chức"}
               </Button>
             </DialogFooter>
           </form>

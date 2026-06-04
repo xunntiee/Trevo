@@ -56,7 +56,7 @@ function buildPublicPaymentInitResponse(input: {
   paymentUrl: string;
 }): PublicPaymentInitResponse {
   if (!input.paymentUrl) {
-    throw new HttpError(500, "Khong tao duoc URL thanh toan VNPAY.");
+    throw new HttpError(500, "Không tạo được URL thanh toán VNPAY.");
   }
 
   return {

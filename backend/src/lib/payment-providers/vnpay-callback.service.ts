@@ -156,13 +156,13 @@ export async function handleVnpayReturnService(
       return buildVnpayFrontendRedirectUrl({
         context: redirectContext,
         paymentStatus: "failed",
-        message: "Chu ky VNPAY khong hop le.",
+        message: "Chữ ký VNPAY không hợp lệ.",
       });
     }
 
     fallbackUrl.searchParams.set("paymentStatus", "failed");
     fallbackUrl.searchParams.set("paymentProvider", VNPAY_PAYMENT_PROVIDER);
-    fallbackUrl.searchParams.set("paymentMessage", "Chu ky VNPAY khong hop le.");
+    fallbackUrl.searchParams.set("paymentMessage", "Chữ ký VNPAY không hợp lệ.");
     return fallbackUrl.toString();
   }
 
@@ -176,7 +176,7 @@ export async function handleVnpayReturnService(
   if (!context) {
     fallbackUrl.searchParams.set("paymentStatus", "failed");
     fallbackUrl.searchParams.set("paymentProvider", VNPAY_PAYMENT_PROVIDER);
-    fallbackUrl.searchParams.set("paymentMessage", "Khong tim thay giao dich thanh toan.");
+    fallbackUrl.searchParams.set("paymentMessage", "Không tìm thấy giao dịch thanh toán.");
     return fallbackUrl.toString();
   }
 
@@ -189,7 +189,7 @@ export async function handleVnpayReturnService(
       paymentStatus: "failed",
       responseCode: verified.params.vnp_ResponseCode,
       transactionStatus: verified.params.vnp_TransactionStatus,
-      message: "So tien VNPAY khong khop voi don hang.",
+      message: "Số tiền VNPAY không khớp với đơn hàng.",
     });
   }
 
@@ -220,8 +220,8 @@ export async function handleVnpayReturnService(
     transactionStatus: verified.params.vnp_TransactionStatus,
     message:
       status === "paid"
-        ? "Thanh toan VNPAY thanh cong."
-        : "Thanh toan VNPAY khong thanh cong.",
+        ? "Thanh toán VNPAY thành công."
+        : "Thanh toán VNPAY không thành công.",
   });
 }
 

@@ -77,6 +77,8 @@ const envSchema = z.object({
     .transform((v) => v === "true")
     .optional(),
   EMAIL_FROM: z.string().default("Trevo <no-reply@trevo.local>"),
+  // Optional override for the local Mailpit web UI URL (used in startup log only).
+  MAILPIT_UI_URL: z.string().url().optional(),
 
   // File upload
   UPLOAD_DIR: z.string().default("uploads"),

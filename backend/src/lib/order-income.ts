@@ -107,7 +107,7 @@ export async function createOrderRefundExpenseIfMissingTx(
   await client.insert(expenses).values({
     id: randomUUID(),
     organizationId: input.organizationId,
-    name: `Hoan tien: ${order.orderNumber}`,
+    name: `Hoàn tiền: ${order.orderNumber}`,
     categoryId: "refund",
     referenceId: order.id,
     amount: order.total,

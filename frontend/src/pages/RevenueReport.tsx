@@ -355,27 +355,27 @@ export default function RevenueReportPage() {
               delta={formatPercentDelta(current.revenue, previous.revenue)}
             />
             <MetricBox
-              label="Da thanh toan"
+              label="Đã thanh toán"
               value={formatCurrency(current.paidRevenue)}
               delta={formatPercentDelta(current.paidRevenue, previous.paidRevenue)}
             />
             <MetricBox
-              label="Tong don hang"
+              label="Tổng đơn hàng"
               value={formatInteger(current.orderCount)}
               delta={formatCountDelta(current.orderCount, previous.orderCount)}
             />
             <MetricBox
-              label="San pham da ban"
+              label="Sản phẩm đã bán"
               value={formatInteger(current.unitsSold)}
               delta={formatCountDelta(current.unitsSold, previous.unitsSold)}
             />
             <MetricBox
-              label="Khach hang moi"
+              label="Khách hàng mới"
               value={formatInteger(current.newCustomers)}
               delta={formatCountDelta(current.newCustomers, previous.newCustomers)}
             />
             <MetricBox
-              label="Don dang xu ly"
+              label="Đơn đang xử lý"
               value={formatInteger(current.processingOrders)}
               delta=""
             />
@@ -385,22 +385,22 @@ export default function RevenueReportPage() {
         {/* == Section 2: Cashflow summary == */}
         <section className="mb-8">
           <h3 className="mb-4 text-base font-bold uppercase tracking-wide border-b border-gray-300 pb-2">
-            2. Dong tien
+            2. Dòng tiền
           </h3>
 
           <div className="grid grid-cols-3 gap-4">
             <MetricBox
-              label="Tien vao"
+              label="Tiền vào"
               value={formatCurrency(cashCurrent.income)}
               delta={formatPercentDelta(cashCurrent.income, cashPrevious.income)}
             />
             <MetricBox
-              label="Tien ra"
+              label="Tiền ra"
               value={formatCurrency(cashCurrent.expense)}
               delta={formatPercentDelta(cashCurrent.expense, cashPrevious.expense)}
             />
             <MetricBox
-              label="Dong tien thuan"
+              label="Dòng tiền thuần"
               value={formatCurrency(cashCurrent.net)}
               delta={formatPercentDelta(cashCurrent.net, cashPrevious.net)}
             />
@@ -408,12 +408,12 @@ export default function RevenueReportPage() {
 
           <div className="mt-3 grid grid-cols-2 gap-4">
             <MetricBox
-              label="Cho thanh toan"
+              label="Chờ thanh toán"
               value={formatInteger(current.pendingPaymentCount)}
               delta={formatCountDelta(current.pendingPaymentCount, previous.pendingPaymentCount)}
             />
             <MetricBox
-              label="Hoan / huy"
+              label="Hoàn / hủy"
               value={formatCurrency(current.refundAmount)}
               delta={formatPercentDelta(current.refundAmount, previous.refundAmount)}
             />
@@ -430,13 +430,13 @@ export default function RevenueReportPage() {
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b-2 border-gray-900 text-left">
-                  <th className="py-2 pr-3 font-semibold">Ngay</th>
+                  <th className="py-2 pr-3 font-semibold">Ngày</th>
                   <th className="py-2 pr-3 text-right font-semibold">Doanh thu</th>
-                  <th className="py-2 pr-3 text-right font-semibold">Loi nhuan</th>
-                  <th className="py-2 pr-3 text-right font-semibold">Don hang</th>
-                  <th className="py-2 pr-3 text-right font-semibold">Khach moi</th>
-                  <th className="py-2 pr-3 text-right font-semibold">Tien vao</th>
-                  <th className="py-2 text-right font-semibold">Tien ra</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Lợi nhuận</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Đơn hàng</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Khách mới</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Tiền vào</th>
+                  <th className="py-2 text-right font-semibold">Tiền ra</th>
                 </tr>
               </thead>
               <tbody>
@@ -454,7 +454,7 @@ export default function RevenueReportPage() {
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-gray-900 font-bold">
-                  <td className="py-2 pr-3">Tong</td>
+                  <td className="py-2 pr-3">Tổng</td>
                   <td className="py-2 pr-3 text-right">
                     {formatCurrency(dailyRows.reduce((s, r) => s + r.revenue, 0))}
                   </td>
@@ -482,19 +482,19 @@ export default function RevenueReportPage() {
         {/* == Section 4: Customer ranking == */}
         <section className="mb-8">
           <h3 className="mb-4 text-base font-bold uppercase tracking-wide border-b border-gray-300 pb-2">
-            4. Khach hang chi tieu cao nhat
+            4. Khách hàng chi tiêu cao nhất
           </h3>
 
           {topCustomers.length === 0 ? (
-            <p className="text-sm text-gray-500 italic">Chua co du lieu khach hang trong ky nay.</p>
+            <p className="text-sm text-gray-500 italic">Chưa có dữ liệu khách hàng trong kỳ này.</p>
           ) : (
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b-2 border-gray-900 text-left">
                   <th className="py-2 pr-3 font-semibold">#</th>
-                  <th className="py-2 pr-3 font-semibold">Khach hang</th>
+                  <th className="py-2 pr-3 font-semibold">Khách hàng</th>
                   <th className="py-2 pr-3 text-right font-semibold">Doanh thu</th>
-                  <th className="py-2 text-right font-semibold">So don</th>
+                  <th className="py-2 text-right font-semibold">Số đơn</th>
                 </tr>
               </thead>
               <tbody>
@@ -514,18 +514,18 @@ export default function RevenueReportPage() {
         {/* == Section 5: Product ranking == */}
         <section className="mb-8">
           <h3 className="mb-4 text-base font-bold uppercase tracking-wide border-b border-gray-300 pb-2">
-            5. San pham ban chay nhat
+            5. Sản phẩm bán chạy nhất
           </h3>
 
           {topProducts.length === 0 ? (
-            <p className="text-sm text-gray-500 italic">Chua co du lieu san pham trong ky nay.</p>
+            <p className="text-sm text-gray-500 italic">Chưa có dữ liệu sản phẩm trong kỳ này.</p>
           ) : (
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b-2 border-gray-900 text-left">
                   <th className="py-2 pr-3 font-semibold">#</th>
-                  <th className="py-2 pr-3 font-semibold">San pham</th>
-                  <th className="py-2 pr-3 text-right font-semibold">So luong ban</th>
+                  <th className="py-2 pr-3 font-semibold">Sản phẩm</th>
+                  <th className="py-2 pr-3 text-right font-semibold">Số lượng bán</th>
                   <th className="py-2 text-right font-semibold">Doanh thu</th>
                 </tr>
               </thead>
@@ -546,27 +546,27 @@ export default function RevenueReportPage() {
         {/* == Section 6: Customer analysis == */}
         <section className="mb-8">
           <h3 className="mb-4 text-base font-bold uppercase tracking-wide border-b border-gray-300 pb-2">
-            6. Phan tich khach hang
+            6. Phân tích khách hàng
           </h3>
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <MetricBox
-              label="Khach hoat dong"
+              label="Khách hoạt động"
               value={formatInteger(current.activeCustomers)}
               delta={formatCountDelta(current.activeCustomers, previous.activeCustomers)}
             />
             <MetricBox
-              label="Khach quay lai"
+              label="Khách quay lại"
               value={formatInteger(current.repeatCustomers)}
               delta={formatCountDelta(current.repeatCustomers, previous.repeatCustomers)}
             />
             <MetricBox
-              label="Chi tieu TB"
+              label="Chi tiêu TB"
               value={formatCurrency(current.averageCustomerSpend)}
               delta={formatPercentDelta(current.averageCustomerSpend, previous.averageCustomerSpend)}
             />
             <MetricBox
-              label="Khach hang moi"
+              label="Khách hàng mới"
               value={formatInteger(current.newCustomers)}
               delta={formatCountDelta(current.newCustomers, previous.newCustomers)}
             />

@@ -26,7 +26,7 @@ export function getVnpayConfig(flow: VnpayFlow): VnpayConfig {
   if (!env.VNPAY_TMN_CODE || !env.VNPAY_HASH_SECRET) {
     throw new HttpError(
       400,
-      "VNPAY chua duoc cau hinh. Vui long thiet lap VNPAY_TMN_CODE va VNPAY_HASH_SECRET."
+      "VNPAY chưa được cấu hình. Vui lòng thiết lập VNPAY_TMN_CODE và VNPAY_HASH_SECRET."
     );
   }
 
