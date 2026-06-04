@@ -438,6 +438,7 @@ export type PublicStoreProducts = {
     minOrderQty: number;
     maxOrderQty: number | null;
     orderQtyStep: number;
+    availableStock: number;
     categoryId: string | null;
     categoryName: string | null;
   }>;

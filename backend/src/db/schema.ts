@@ -772,6 +772,87 @@ export const apiKeys = pgTable(
   ]
 );
 
+// Soft stock reservation cho public/gateway orders đang chờ thanh toán.
+// Order create → INSERT reservation (không trừ stock thật).
+// Payment paid → mark consumed_at + actual stock-out.
+// Timeout/cancel → mark released_at (không cần stock-in ngược).
+// Available stock = currentStock - SUM(active reservations) trong các view/POS.
+export const stockReservations = pgTable(
+  "stock_reservations",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    quantity: integer("quantity").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("stock_reservations_organization_id_idx").on(table.organizationId),
+    index("stock_reservations_product_id_idx").on(table.productId),
+    index("stock_reservations_order_id_idx").on(table.orderId),
+    index("stock_reservations_active_idx").on(
+      table.productId,
+      table.consumedAt,
+      table.releasedAt,
+      table.expiresAt
+    ),
+  ]
+);
+
+// Outbox pattern cho payment callback: VNPay confirm chỉ update payment +
+// orders + INSERT 1 row event ở đây. Worker async đọc event → execute side
+// effects (income, loyalty) với retry độc lập. Đảm bảo payment status không
+// bao giờ lệch với reality (trừ tiền khách rồi nhưng order pending).
+export const paymentEvents = pgTable(
+  "payment_events",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    paymentTransactionId: text("payment_transaction_id").references(
+      () => paymentTransactions.id,
+      { onDelete: "set null" }
+    ),
+    eventType: text("event_type").notNull(), // 'payment.paid' | 'payment.failed'
+    payload: jsonb("payload"),
+    status: text("status").notNull().default("pending"), // pending | processed | failed
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("payment_events_organization_id_idx").on(table.organizationId),
+    index("payment_events_order_id_idx").on(table.orderId),
+    index("payment_events_status_idx").on(table.status),
+    index("payment_events_created_at_idx").on(table.createdAt),
+  ]
+);
+
 // Denormalized daily rollup of orders/cashflow/customer metrics per org.
 // The dashboard reads from this table instead of running ~26 aggregate queries
 // against orders/order_items/customers/incomes/expenses on every page load.

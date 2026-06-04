@@ -113,6 +113,20 @@
       "when": 1780500003000,
       "tag": "0015_invitation_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1780500004000,
+      "tag": "0016_payment_events_outbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1780500005000,
+      "tag": "0017_stock_reservations",
+      "breakpoints": true
     }
   ]
 }

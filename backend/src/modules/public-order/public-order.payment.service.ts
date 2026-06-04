@@ -4,8 +4,18 @@ import { db } from "../../db";
 import { orders, organization, paymentTransactions } from "../../db/schema";
 import { env } from "../../config/env";
 import { HttpError } from "../../lib/http-error";
-import { createOrderIncomeIfMissingTx } from "../../lib/order-income";
 import { safeRefreshOrderDailyMetrics } from "../../lib/order-daily-metrics";
+import {
+  recordPaymentEventTx,
+  type PaymentEventType,
+} from "../../lib/payment-events";
+import {
+  consumeReservationsTx,
+  listReservationsForOrder,
+  releaseReservationsTx,
+} from "../../lib/stock-reservation";
+import { createStockTransactionsTx } from "../stock/stock.shared";
+import { enqueueProcessPaymentEventJob } from "../../jobs/client";
 import { buildPaymentToken, verifyPaymentToken } from "../../lib/payment-token";
 import { type PublicPaymentProvider } from "../../lib/organization-metadata";
 import {
@@ -263,6 +273,7 @@ export async function confirmPublicPaymentByTokenService(
 
   const targetPaymentStatus = status === "paid" ? "paid" : "failed";
   const now = new Date();
+  let pendingEventId: string | null = null;
 
   const updated = await db.transaction(async (tx) => {
     const lockedOrder = await lockPublicOrderTx(tx, {
@@ -420,6 +431,13 @@ export async function confirmPublicPaymentByTokenService(
       });
 
     if (status === "failed" && lockedOrder.paymentStatus !== "paid") {
+      // Reservation chưa từng trừ stock thật → chỉ release, không cần stock-in ngược.
+      // Vẫn gọi restore... cho compat với đơn cũ (trước migration reservation)
+      // — sẽ no-op nếu không có stock-out tx.
+      await releaseReservationsTx(tx, {
+        organizationId: payload.organizationId,
+        orderId: payload.orderId,
+      });
       await restorePublicOrderStockIfNeededTx(tx, {
         organizationId: payload.organizationId,
         orderId: payload.orderId,
@@ -430,14 +448,66 @@ export async function confirmPublicPaymentByTokenService(
     }
 
     if (targetPaymentStatus === "paid") {
-      await createOrderIncomeIfMissingTx(tx, {
+      // Consume reservations → tạo stock-out thật. Idempotent: chỉ consume row
+      // chưa consumed; nếu đã consumed do retry callback, không double-count.
+      const reservations = await listReservationsForOrder(tx, {
         organizationId: payload.organizationId,
         orderId: payload.orderId,
       });
+      const toConsume = reservations.filter(
+        (r) => r.consumedAt === null && r.releasedAt === null
+      );
+
+      if (toConsume.length > 0) {
+        await consumeReservationsTx(tx, {
+          organizationId: payload.organizationId,
+          orderId: payload.orderId,
+        });
+
+        await createStockTransactionsTx(
+          tx,
+          toConsume.map((r) => ({
+            organizationId: payload.organizationId,
+            productId: r.productId,
+            type: "out" as const,
+            quantity: r.quantity,
+            referenceType: "order",
+            referenceId: payload.orderId,
+            notes: `Xuất kho cho public order ${lockedOrder.orderNumber} (sau khi thanh toán)`,
+            createdAt: now,
+          }))
+        );
+      }
     }
+
+    // Outbox: income (và refund nếu sau này có) chạy ở worker với retry, không
+    // làm vỡ payment status nếu side effect fail.
+    const eventType: PaymentEventType =
+      targetPaymentStatus === "paid" ? "payment.paid" : "payment.failed";
+    pendingEventId = await recordPaymentEventTx(tx, {
+      eventType,
+      payload: {
+        organizationId: payload.organizationId,
+        orderId: payload.orderId,
+        orderNumber: lockedOrder.orderNumber,
+        customerId: null, // public order không có customer registered
+        paymentTransactionId: existingPaymentTx.id,
+        provider: payload.provider,
+        providerTransactionId,
+        amount: lockedOrder.total,
+      },
+    });
 
     return updatedOrder;
   });
+
+  if (pendingEventId) {
+    try {
+      await enqueueProcessPaymentEventJob(pendingEventId);
+    } catch {
+      // Swallow; event đã commit, worker pickup khi queue back online.
+    }
+  }
 
   if (!updated) {
     throw new HttpError(404, "Public order not found for payment callback");

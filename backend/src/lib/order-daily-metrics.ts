@@ -1,8 +1,11 @@
 import { sql } from "drizzle-orm";
+import { enqueueRefreshDailyMetricsJob } from "../jobs/client";
+import { areBackgroundWorkersStarted } from "../jobs/worker";
 import { env } from "../config/env";
 import { db } from "../db";
 import { orderDailyMetrics } from "../db/schema";
 import { logger } from "./logger";
+import { dailyMetricsRefreshCounter } from "./metrics";
 
 type DbClient = Pick<typeof db, "execute" | "select" | "insert">;
 
@@ -130,22 +133,59 @@ export async function refreshOrderDailyMetricsTx(
   `);
 }
 
-// Best-effort wrapper used from controllers and services that mutate orders.
-// Refresh failures should not break the underlying order/cashflow operation,
-// but they should remain visible in logs.
+/**
+ * Best-effort wrapper called from order/payment services after mutations.
+ *
+ * Behaviour:
+ *   1. Prefer enqueue qua BullMQ → return ngay, refresh chạy ở worker.
+ *      Job có jobId dedup `refresh:<org>:<date>` để 50 đơn cùng ngày chỉ
+ *      trigger 1 refresh (waiting/active jobs trùng id bị BullMQ skip).
+ *   2. Fallback: nếu queue chưa chạy (dev không có Redis) → chạy sync inline.
+ *
+ * Failures KHÔNG throw để không vỡ order mutation. Prometheus counter +
+ * structured log để observability.
+ */
 export async function safeRefreshOrderDailyMetrics(input: {
   organizationId: string;
   date: Date | string;
 }) {
+  const dateLiteral =
+    typeof input.date === "string"
+      ? input.date
+      : input.date.toISOString().slice(0, 10);
+
+  // Path 1: enqueue background job (preferred ở production)
+  if (areBackgroundWorkersStarted()) {
+    try {
+      const enqueued = await enqueueRefreshDailyMetricsJob({
+        organizationId: input.organizationId,
+        date: dateLiteral,
+      });
+      if (enqueued) {
+        dailyMetricsRefreshCounter.inc({ status: "enqueued" });
+        return;
+      }
+    } catch (error) {
+      logger.warn("order-daily-metrics enqueue failed, fallback to sync", {
+        organizationId: input.organizationId,
+        date: dateLiteral,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  // Path 2: fallback sync (dev không có Redis hoặc queue init lỗi)
   try {
-    await refreshOrderDailyMetricsTx(db, input);
-  } catch (error) {
-    logger.warn("order-daily-metrics refresh failed", {
+    await refreshOrderDailyMetricsTx(db, {
       organizationId: input.organizationId,
-      date:
-        typeof input.date === "string"
-          ? input.date
-          : input.date.toISOString(),
+      date: dateLiteral,
+    });
+    dailyMetricsRefreshCounter.inc({ status: "sync_success" });
+  } catch (error) {
+    dailyMetricsRefreshCounter.inc({ status: "sync_failure" });
+    logger.warn("order-daily-metrics sync refresh failed", {
+      organizationId: input.organizationId,
+      date: dateLiteral,
       message: error instanceof Error ? error.message : String(error),
     });
   }

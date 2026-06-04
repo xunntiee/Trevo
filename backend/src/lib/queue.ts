@@ -5,6 +5,7 @@ export const EMAIL_QUEUE_NAME = "email";
 export const PUBLIC_ORDER_QUEUE_NAME = "public-order";
 export const CASHFLOW_QUEUE_NAME = "cashflow";
 export const METRICS_QUEUE_NAME = "metrics";
+export const PAYMENT_EVENTS_QUEUE_NAME = "payment-events";
 
 const DEFAULT_JOB_OPTIONS: JobsOptions = {
   removeOnComplete: 100,
@@ -19,6 +20,8 @@ const DEFAULT_JOB_OPTIONS: JobsOptions = {
 let emailQueue: Queue | null = null;
 let publicOrderQueue: Queue | null = null;
 let cashflowQueue: Queue | null = null;
+let metricsQueue: Queue | null = null;
+let paymentEventsQueue: Queue | null = null;
 
 export function isQueueEnabled() {
   return Boolean(env.REDIS_URL);
@@ -71,13 +74,33 @@ export function getCashflowQueue() {
   return cashflowQueue;
 }
 
+export function getMetricsQueue() {
+  if (!metricsQueue) {
+    metricsQueue = createQueue(METRICS_QUEUE_NAME);
+  }
+  return metricsQueue;
+}
+
+export function getPaymentEventsQueue() {
+  if (!paymentEventsQueue) {
+    paymentEventsQueue = createQueue(PAYMENT_EVENTS_QUEUE_NAME);
+  }
+  return paymentEventsQueue;
+}
+
 export async function closeQueueResources() {
-  const queues = [emailQueue, publicOrderQueue, cashflowQueue].filter(
-    (queue): queue is Queue => queue !== null,
-  );
+  const queues = [
+    emailQueue,
+    publicOrderQueue,
+    cashflowQueue,
+    metricsQueue,
+    paymentEventsQueue,
+  ].filter((queue): queue is Queue => queue !== null);
 
   await Promise.allSettled(queues.map((queue) => queue.close()));
   emailQueue = null;
   publicOrderQueue = null;
   cashflowQueue = null;
+  metricsQueue = null;
+  paymentEventsQueue = null;
 }

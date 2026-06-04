@@ -4,6 +4,8 @@ import { logger } from "../lib/logger";
 import {
   CASHFLOW_QUEUE_NAME,
   EMAIL_QUEUE_NAME,
+  METRICS_QUEUE_NAME,
+  PAYMENT_EVENTS_QUEUE_NAME,
   PUBLIC_ORDER_QUEUE_NAME,
   closeQueueResources,
   createQueueConnection,
@@ -12,11 +14,17 @@ import {
 } from "../lib/queue";
 import { deliverEmailNow, type SendEmailInput } from "../lib/email";
 import {
+  refreshOrderDailyMetricsTx,
+} from "../lib/order-daily-metrics";
+import { dailyMetricsRefreshCounter } from "../lib/metrics";
+import { processPaymentEvent } from "../lib/payment-events";
+import { db } from "../db";
+import {
   syncOrdersToIncomesService,
   syncStockInToExpensesService,
 } from "../modules/cashflow/cashflow.service";
 import { runPublicOrderCleanupJob } from "../modules/public-order/public-order.cleanup";
-import { queueJobNames } from "./client";
+import { queueJobNames, type RefreshDailyMetricsJobPayload } from "./client";
 
 const PUBLIC_ORDER_CLEANUP_JOB_NAME = "cleanup-stale-public-orders";
 const PUBLIC_ORDER_CLEANUP_JOB_ID = "cleanup-stale-public-orders";
@@ -76,7 +84,42 @@ export async function startBackgroundWorkers() {
     { connection: createQueueConnection() },
   );
 
-  workers = [emailWorker, publicOrderWorker, cashflowWorker];
+  const metricsWorker = new Worker(
+    METRICS_QUEUE_NAME,
+    async (job) => {
+      if (job.name !== queueJobNames.metricsRefreshDaily) return;
+      const payload = job.data as RefreshDailyMetricsJobPayload;
+      try {
+        await refreshOrderDailyMetricsTx(db, {
+          organizationId: payload.organizationId,
+          date: payload.date,
+        });
+        dailyMetricsRefreshCounter.inc({ status: "success" });
+      } catch (error) {
+        dailyMetricsRefreshCounter.inc({ status: "failure" });
+        throw error; // để BullMQ retry theo policy
+      }
+    },
+    { connection: createQueueConnection() },
+  );
+
+  const paymentEventsWorker = new Worker(
+    PAYMENT_EVENTS_QUEUE_NAME,
+    async (job) => {
+      if (job.name !== queueJobNames.paymentEventProcess) return;
+      const { eventId } = job.data as { eventId: string };
+      await processPaymentEvent(eventId);
+    },
+    { connection: createQueueConnection() },
+  );
+
+  workers = [
+    emailWorker,
+    publicOrderWorker,
+    cashflowWorker,
+    metricsWorker,
+    paymentEventsWorker,
+  ];
   for (const worker of workers) {
     attachWorkerLogging(worker);
   }
@@ -96,7 +139,13 @@ export async function startBackgroundWorkers() {
 
   started = true;
   logger.info("BullMQ background workers started", {
-    queues: [EMAIL_QUEUE_NAME, PUBLIC_ORDER_QUEUE_NAME, CASHFLOW_QUEUE_NAME],
+    queues: [
+      EMAIL_QUEUE_NAME,
+      PUBLIC_ORDER_QUEUE_NAME,
+      CASHFLOW_QUEUE_NAME,
+      METRICS_QUEUE_NAME,
+      PAYMENT_EVENTS_QUEUE_NAME,
+    ],
   });
 }
 

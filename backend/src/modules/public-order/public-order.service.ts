@@ -4,6 +4,11 @@ import { db } from "../../db";
 import { categories, orderItems, orders, products } from "../../db/schema";
 import { HttpError } from "../../lib/http-error";
 import { safeRefreshOrderDailyMetrics } from "../../lib/order-daily-metrics";
+import {
+  createReservationsTx,
+  getAvailableStock,
+  releaseReservationsTx,
+} from "../../lib/stock-reservation";
 import { calculateOrderTotals } from "../../lib/tax";
 import {
   getQuantityRuleError,
@@ -83,6 +88,14 @@ export async function listPublicProductsService(orgSlug: string) {
     }),
   ]);
 
+  // Subtract active reservations để khách thấy "available" thật, không phải
+  // currentStock (đang bị treo bởi đơn đang chờ thanh toán của khách khác).
+  const availableMap = await getAvailableStock(
+    db,
+    org.id,
+    productRows.map((item) => item.id)
+  );
+
   const categoryNameById = new Map(categoryRows.map((item) => [item.id, item.name]));
   const mappedProducts = productRows.map((item) => ({
     id: item.id,
@@ -97,6 +110,7 @@ export async function listPublicProductsService(orgSlug: string) {
     minOrderQty: item.minOrderQty,
     maxOrderQty: item.maxOrderQty,
     orderQtyStep: item.orderQtyStep,
+    availableStock: availableMap.get(item.id) ?? 0,
     categoryId: item.categoryId,
     categoryName: item.categoryId ? (categoryNameById.get(item.categoryId) ?? null) : null,
   }));
@@ -248,17 +262,18 @@ export async function createPublicOrderService(input: CreatePublicOrderInput) {
       }))
     );
 
-    await createStockTransactionsTx(
-      tx,
-      buildPublicOrderStockTransactions(computedItems, {
-        organizationId: org.id,
-        orderId,
-        orderNumber,
-        type: "out",
-        notes: `Create public order ${orderNumber}`,
-        createdAt: now,
-      })
-    );
+    // Reservation thay vì stock-out: order chỉ "giữ chỗ" cho đến khi VNPay
+    // confirm. Khách walk-in vẫn thấy stock thật (POS query subtract reservation).
+    const expiresAt = new Date(now.getTime() + PUBLIC_ORDER_TIMEOUT_MS);
+    await createReservationsTx(tx, {
+      organizationId: org.id,
+      orderId,
+      items: computedItems.map((item) => ({
+        productId: item.productId,
+        quantity: item.quantity,
+      })),
+      expiresAt,
+    });
   });
 
   await safeRefreshOrderDailyMetrics({ organizationId: org.id, date: now });
@@ -389,6 +404,14 @@ export async function expireStalePublicOrdersService(input?: { now?: Date }) {
           );
         }
 
+        // Release reservations: chưa từng stock-out → chỉ mark released_at.
+        await releaseReservationsTx(tx, {
+          organizationId: lockedOrder.organizationId,
+          orderId: lockedOrder.id,
+        });
+
+        // Compat với đơn cũ tạo trước migration reservation (vẫn có stock-out):
+        // restore stock nếu cần. No-op nếu đơn mới (chỉ có reservation, không stock-tx).
         await restorePublicOrderStockIfNeededTx(tx, {
           organizationId: lockedOrder.organizationId,
           orderId: lockedOrder.id,

@@ -5,14 +5,17 @@ import { db } from "../../db";
 import { orders, paymentTransactions } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { HttpError } from "../../lib/http-error";
-import { createOrderIncomeIfMissingTx } from "../../lib/order-income";
 import { safeRefreshOrderDailyMetrics } from "../../lib/order-daily-metrics";
+import {
+  recordPaymentEventTx,
+  type PaymentEventType,
+} from "../../lib/payment-events";
+import { enqueueProcessPaymentEventJob } from "../../jobs/client";
 import { buildPaymentToken, verifyPaymentToken } from "../../lib/payment-token";
 import {
   buildVnpayRedirectUrl,
   generateProviderTransactionId,
 } from "../../lib/payment-providers/vnpay.gateway";
-import { syncCustomerLoyaltyTx } from "../customer/customer-loyalty";
 
 type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 type PaymentCallbackStatus = "paid" | "failed";
@@ -388,6 +391,7 @@ export async function confirmInternalOrderPaymentByTokenService(
 
   const targetPaymentStatus = status === "paid" ? "paid" : "failed";
   const now = new Date();
+  let pendingEventId: string | null = null;
 
   const updated = await db.transaction(async (tx) => {
     const lockedOrder = await lockInternalOrderTx(tx, {
@@ -528,26 +532,38 @@ export async function confirmInternalOrderPaymentByTokenService(
         updatedAt: orders.updatedAt,
       });
 
-    if (targetPaymentStatus === "paid") {
-      await createOrderIncomeIfMissingTx(tx, {
+    // Outbox: insert event row trong cùng tx với payment + order update.
+    // Side effects (income, loyalty) sẽ chạy ở worker với retry độc lập, không
+    // làm rollback payment status nếu fail.
+    const eventType: PaymentEventType =
+      targetPaymentStatus === "paid" ? "payment.paid" : "payment.failed";
+    const eventId = await recordPaymentEventTx(tx, {
+      eventType,
+      payload: {
         organizationId: payload.organizationId,
         orderId: payload.orderId,
-      });
-
-      if (lockedOrder.customerId) {
-        await syncCustomerLoyaltyTx(tx, {
-          organizationId: payload.organizationId,
-          customerId: lockedOrder.customerId,
-          now,
-          referenceId: payload.orderId,
-          referenceLabel: lockedOrder.orderNumber,
-          referenceType: "order",
-        });
-      }
-    }
+        orderNumber: lockedOrder.orderNumber,
+        customerId: lockedOrder.customerId ?? null,
+        paymentTransactionId: existingPaymentTx.id,
+        provider: INTERNAL_PAYMENT_PROVIDER,
+        providerTransactionId: payload.providerTransactionId,
+        amount: lockedOrder.total,
+      },
+    });
+    pendingEventId = eventId;
 
     return updatedOrder;
   });
+
+  // Sau commit: enqueue worker process event. Nếu enqueue fail (Redis down),
+  // event vẫn nằm trong DB → sweeper script có thể re-enqueue sau.
+  if (pendingEventId) {
+    try {
+      await enqueueProcessPaymentEventJob(pendingEventId);
+    } catch {
+      // Swallow: event đã lưu DB, worker sẽ pick up khi queue khôi phục.
+    }
+  }
 
   if (!updated) {
     throw new HttpError(404, "Order not found for payment callback");
