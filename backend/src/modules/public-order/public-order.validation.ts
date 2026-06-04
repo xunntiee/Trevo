@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vnPhoneSchema } from "../../lib/validators";
 
 export const publicPaymentProviderSchema = z.enum(["vnpay"]);
 
@@ -13,7 +14,7 @@ export const publicOrderParamsSchema = z.object({
 
 export const createPublicOrderBodySchema = z.object({
   customerName: z.string().trim().min(2),
-  customerPhone: z.string().trim().min(5),
+  customerPhone: vnPhoneSchema,
   customerAddress: z.string().trim().min(5),
   notes: z.string().trim().nullable().optional(),
   items: z

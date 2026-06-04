@@ -22,6 +22,7 @@ import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { invalidateStockCatalogCaches } from "../../lib/catalog-cache";
 import { HttpError } from "../../lib/http-error";
+import { unaccentIlike } from "../../lib/sql-helpers";
 import { ensureSupplierBelongsOrg } from "../supplier/supplier.service";
 import { createStockTransactionsTx } from "../stock/stock.shared";
 
@@ -173,9 +174,9 @@ export async function listPurchaseOrdersService(input: ListPurchaseOrdersInput) 
   if (search?.trim()) {
     const likeQuery = `%${search.trim()}%`;
     const searchCondition = or(
-      ilike(purchaseOrders.purchaseNumber, likeQuery),
-      ilike(suppliers.name, likeQuery),
-      ilike(purchaseOrders.notes, likeQuery)
+      unaccentIlike(purchaseOrders.purchaseNumber, likeQuery),
+      unaccentIlike(suppliers.name, likeQuery),
+      unaccentIlike(purchaseOrders.notes, likeQuery)
     );
     if (searchCondition) {
       conditions.push(searchCondition);

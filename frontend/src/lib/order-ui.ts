@@ -38,14 +38,55 @@ export function calculateOrderTotal(input: {
   };
 }
 
-export function formatDateTime(value: string) {
+const VN_TIMEZONE = "Asia/Ho_Chi_Minh";
+
+/**
+ * Format đầy đủ ngày giờ theo locale Việt Nam — luôn dd/MM/yyyy HH:mm.
+ * Dùng cho mọi nơi hiển thị thời gian đầy đủ (table, detail page, audit log).
+ */
+export function formatDateTime(value: string | Date) {
   return new Intl.DateTimeFormat("vi-VN", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(new Date(value));
+    timeZone: VN_TIMEZONE,
+  }).format(value instanceof Date ? value : new Date(value));
+}
+
+/**
+ * Format chỉ ngày — dd/MM/yyyy. Dùng cho dashboard chart label, ngày trên
+ * invoice, ngày phát sinh PO/expense...
+ */
+export function formatDateOnly(value: string | Date) {
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: VN_TIMEZONE,
+  }).format(value instanceof Date ? value : new Date(value));
+}
+
+/**
+ * Convert Date → "yyyy-MM-dd" cho HTML <input type="date">.
+ * (HTML input chỉ chấp nhận ISO format này, không phụ thuộc locale.)
+ */
+export function formatDateInputValue(value: string | Date | null | undefined) {
+  if (!value) return "";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  // Lấy phần date theo VN tz để không bị lệch ngày khi user nhập 23:00.
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: VN_TIMEZONE,
+  }).formatToParts(date);
+  const y = parts.find((p) => p.type === "year")?.value ?? "";
+  const m = parts.find((p) => p.type === "month")?.value ?? "";
+  const d = parts.find((p) => p.type === "day")?.value ?? "";
+  return `${y}-${m}-${d}`;
 }
 
 export function statusBadgeClass(status: string) {

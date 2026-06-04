@@ -13,7 +13,7 @@ export const loyaltyTierThresholds = [
   { minimumPoints: 0, tier: "Member" },
 ] as const;
 
-type LoyaltyDbClient = Pick<typeof db, "insert" | "select" | "update">;
+type LoyaltyDbClient = Pick<typeof db, "insert" | "select" | "update" | "query">;
 
 type LoyaltyReferenceType = "adjustment" | "order" | "redeem";
 type LoyaltyEntryType = "earn" | "expire" | "redeem" | "revoke";
@@ -180,29 +180,46 @@ export async function redeemCustomerLoyaltyTx(
 ) {
   const now = input.now ?? new Date();
   const safePoints = Math.max(1, Math.floor(input.points));
-  const [existingCustomer] = await client
-    .select({
-      loyaltyPoints: customers.loyaltyPoints,
+
+  // Atomic conditional deduct: trừ điểm CHỈ khi đủ điểm. Chống race condition
+  // khi 2 request redeem cùng lúc (vd ấn nút "Đổi" 2 lần): cả 2 đọc 50 điểm,
+  // cả 2 thấy đủ 30 → cả 2 trừ → âm điểm. Với conditional UPDATE + RETURNING,
+  // chỉ 1 request thấy affected row, request thứ 2 affected=0 → throw 400.
+  const [updatedCustomer] = await client
+    .update(customers)
+    .set({
+      loyaltyPoints: sql`${customers.loyaltyPoints} - ${safePoints}`,
+      updatedAt: now,
     })
-    .from(customers)
     .where(
       and(
         eq(customers.id, input.customerId),
-        eq(customers.organizationId, input.organizationId)
+        eq(customers.organizationId, input.organizationId),
+        sql`${customers.loyaltyPoints} >= ${safePoints}`
       )
-    );
+    )
+    .returning({
+      loyaltyPoints: customers.loyaltyPoints,
+    });
 
-  if (!existingCustomer) {
-    throw new HttpError(404, "Customer not found");
-  }
-
-  const currentPoints = Number(existingCustomer.loyaltyPoints ?? 0);
-  if (currentPoints < safePoints) {
+  if (!updatedCustomer) {
+    // Phân biệt 404 vs 400: query customer xem tồn tại không.
+    const customer = await client.query.customers.findFirst({
+      where: and(
+        eq(customers.id, input.customerId),
+        eq(customers.organizationId, input.organizationId)
+      ),
+      columns: { id: true },
+    });
+    if (!customer) {
+      throw new HttpError(404, "Customer not found");
+    }
     throw new HttpError(400, "Khách hàng không đủ điểm loyalty để đổi.");
   }
 
-  const balanceAfter = currentPoints - safePoints;
+  const balanceAfter = Number(updatedCustomer.loyaltyPoints ?? 0);
   const loyaltyTier = resolveLoyaltyTier(balanceAfter);
+
   const [loyaltyEntry] = await client
     .insert(loyaltyLedger)
     .values({
@@ -230,13 +247,10 @@ export async function redeemCustomerLoyaltyTx(
       createdAt: loyaltyLedger.createdAt,
     });
 
+  // Sync tier sau khi đã trừ điểm.
   await client
     .update(customers)
-    .set({
-      loyaltyPoints: balanceAfter,
-      loyaltyTier,
-      updatedAt: now,
-    })
+    .set({ loyaltyTier, updatedAt: now })
     .where(
       and(
         eq(customers.id, input.customerId),

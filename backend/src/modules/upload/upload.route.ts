@@ -2,11 +2,17 @@ import { Router, type Request } from "express";
 import multer from "multer";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
+import { imageSize } from "image-size";
 import { env } from "../../config/env";
 import { HttpError } from "../../lib/http-error";
 import { asyncHandler } from "../../lib/async-handler";
 import { logger } from "../../lib/logger";
+
+// Giới hạn dimension chống image bomb: ảnh 50000x50000 file nén nhỏ vẫn vỡ
+// khi browser/CSS render. 4096px max đủ cho mọi use case retail (product image,
+// avatar, banner).
+const MAX_IMAGE_DIMENSION = 4096;
 
 const uploadRouter = Router();
 
@@ -60,6 +66,32 @@ uploadRouter.post(
   asyncHandler(async (req, res) => {
     if (!req.file) {
       throw new HttpError(400, "Thiếu file ảnh", "FILE_REQUIRED");
+    }
+
+    // Check dimension sau khi multer đã ghi disk. Reject + unlink nếu vượt giới
+    // hạn — chặn image bomb (file nhỏ nhưng dimension khổng lồ làm vỡ UI).
+    const filePath = path.join(uploadRoot, req.file.filename);
+    try {
+      const buffer = readFileSync(filePath);
+      const dimensions = imageSize(buffer);
+      if (
+        !dimensions.width ||
+        !dimensions.height ||
+        dimensions.width > MAX_IMAGE_DIMENSION ||
+        dimensions.height > MAX_IMAGE_DIMENSION
+      ) {
+        unlinkSync(filePath);
+        throw new HttpError(
+          400,
+          `Ảnh vượt quá kích thước cho phép (tối đa ${MAX_IMAGE_DIMENSION}×${MAX_IMAGE_DIMENSION} px). Hãy resize trước khi upload.`,
+          "IMAGE_TOO_LARGE"
+        );
+      }
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      // image-size throws nếu file không phải ảnh hợp lệ — xoá file và 400.
+      try { unlinkSync(filePath); } catch { /* ignore */ }
+      throw new HttpError(400, "File không phải ảnh hợp lệ.", "INVALID_IMAGE");
     }
 
     const url = buildPublicUrl(req, req.file.filename);

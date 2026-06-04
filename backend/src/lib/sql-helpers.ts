@@ -33,3 +33,19 @@ export function businessDate(column: SQL | unknown): SQL<string> {
 export function dayEquals(column: SQL | unknown, dateLiteral: string): SQL {
   return sql`date(${column} AT TIME ZONE ${env.BUSINESS_TIMEZONE}) = ${dateLiteral}::date`;
 }
+
+/**
+ * ILIKE không dấu — strip diacritic ở cả column và query rồi so sánh.
+ * Cho phép user gõ "nguyen van" tìm được "Nguyễn Văn", "tra o long" tìm "trà ô long".
+ *
+ * Postgres `unaccent` extension được cài qua migration 0018. Yêu cầu CREATE
+ * EXTENSION unaccent đã chạy.
+ *
+ * `pattern` phải đã có wildcards (vd `%foo%`). Function này KHÔNG tự thêm %.
+ *
+ * @example
+ *   db.select().from(customers).where(unaccentIlike(customers.name, `%${query}%`))
+ */
+export function unaccentIlike(column: SQL | unknown, pattern: string): SQL {
+  return sql`unaccent(coalesce(${column}, '')) ILIKE unaccent(${pattern})`;
+}

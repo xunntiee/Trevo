@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalVnPhoneSchema } from "../../lib/validators";
 
 const optionalText = z
   .string()
@@ -28,7 +29,7 @@ export const createCustomerBodySchema = z.object({
   customerCode: optionalText,
   customerType: customerTypeSchema.optional(),
   status: customerStatusSchema.optional(),
-  phone: optionalText,
+  phone: optionalVnPhoneSchema,
   email: optionalText,
   address: optionalText,
   notes: optionalText,
@@ -49,7 +50,7 @@ export const updateCustomerBodySchema = z
     customerCode: optionalText,
     customerType: customerTypeSchema.optional(),
     status: customerStatusSchema.optional(),
-    phone: optionalText,
+    phone: optionalVnPhoneSchema,
     email: optionalText,
     address: optionalText,
     notes: optionalText,

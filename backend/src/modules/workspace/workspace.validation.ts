@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalVnPhoneSchema } from "../../lib/validators";
 import {
   permissionResources,
   type PermissionResource,
@@ -67,7 +68,7 @@ export const memberProfileBodySchema = z.object({
   memberCode: optionalText,
   employeeCode: optionalText,
   jobTitle: optionalText,
-  phone: optionalText,
+  phone: optionalVnPhoneSchema,
   address: optionalText,
   status: optionalText,
   departmentId: optionalText,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalVnPhoneSchema } from "../../lib/validators";
 
 const paymentStatusSchema = z.enum(["pending", "paid", "failed", "refunded"]);
 const shippingStatusSchema = z.enum([
@@ -53,7 +54,7 @@ export const createExternalOrderBodySchema = z.object({
   shippingFee: z.number().int().min(0).optional(),
   notes: optionalText,
   recipientName: optionalText,
-  recipientPhone: optionalText,
+  recipientPhone: optionalVnPhoneSchema,
   recipientAddress: optionalText,
   expectedDeliveryAt: z.string().datetime().optional(),
   items: z
@@ -97,7 +98,7 @@ export const createExternalCustomerBodySchema = z.object({
   name: z.string().trim().min(1),
   customerCode: optionalText,
   customerType: z.enum(["retail", "wholesale", "distributor", "company"]).optional(),
-  phone: optionalText,
+  phone: optionalVnPhoneSchema,
   email: optionalText,
   address: optionalText,
   notes: optionalText,

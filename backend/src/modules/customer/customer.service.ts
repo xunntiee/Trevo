@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db";
 import { customers, loyaltyLedger, orders } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { HttpError } from "../../lib/http-error";
+import { unaccentIlike } from "../../lib/sql-helpers";
 import { redeemCustomerLoyaltyTx } from "./customer-loyalty";
 
 type ListCustomersInput = {
@@ -87,13 +88,14 @@ export async function listCustomersService(input: ListCustomersInput) {
   }
   if (safeSearch) {
     const likeQuery = `%${safeSearch}%`;
+    // Unaccent ILIKE — "nguyen van" match "Nguyễn Văn".
     const searchCondition = or(
-      ilike(customers.name, likeQuery),
-      ilike(customers.customerCode, likeQuery),
-      ilike(customers.companyName, likeQuery),
-      ilike(customers.phone, likeQuery),
-      ilike(customers.email, likeQuery),
-      ilike(customers.address, likeQuery)
+      unaccentIlike(customers.name, likeQuery),
+      unaccentIlike(customers.customerCode, likeQuery),
+      unaccentIlike(customers.companyName, likeQuery),
+      unaccentIlike(customers.phone, likeQuery),
+      unaccentIlike(customers.email, likeQuery),
+      unaccentIlike(customers.address, likeQuery)
     );
     if (searchCondition) {
       filters.push(searchCondition);
@@ -103,7 +105,9 @@ export async function listCustomersService(input: ListCustomersInput) {
 
   const data = await db.query.customers.findMany({
     where: listCondition,
-    orderBy: [desc(customers.createdAt)],
+    // Stable pagination: tiebreaker `id` chống case 2 customer cùng millisecond
+    // → kết quả page 1, 2 có thể overlap/skip nếu chỉ sort createdAt.
+    orderBy: [desc(customers.createdAt), asc(customers.id)],
     limit: safeLimit,
     offset,
   });

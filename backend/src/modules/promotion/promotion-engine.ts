@@ -41,6 +41,15 @@ export function resolvePromotionDiscount(
   subtotal: number,
   at: Date = new Date()
 ): PromotionResolution {
+  // Safety net: caller pass `at` từ quá khứ quá xa (>1 giờ) — gần như chắc chắn
+  // là bug (vd truyền `order.createdAt` thay vì `new Date()`). Reject để tránh
+  // bypass expired window. Production callers KHÔNG nên truyền `at` — chỉ test
+  // mới dùng để tua giờ.
+  const now = new Date();
+  if (at.getTime() < now.getTime() - 60 * 60 * 1000) {
+    return { ok: false, discountAmount: 0, reason: "invalid_discount" };
+  }
+
   if (!promotion.isActive) {
     return { ok: false, discountAmount: 0, reason: "inactive" };
   }

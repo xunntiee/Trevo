@@ -33,6 +33,15 @@ export const shippingStatusTransitions: Record<ShippingStatus, ShippingStatus[]>
   returned: [],
 };
 
+// Payment status transitions. `refunded` là terminal — không thể chuyển sang
+// trạng thái khác (kể cả refunded lần 2). Chặn double-refund tạo double expense.
+export const paymentStatusTransitions: Record<PaymentStatus, PaymentStatus[]> = {
+  pending: ["paid", "failed"],
+  paid: ["refunded"],
+  failed: ["pending", "paid"], // retry payment
+  refunded: [], // terminal
+};
+
 export function canTransition<T extends string>(
   from: T,
   to: T,

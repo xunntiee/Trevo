@@ -33,6 +33,7 @@ import {
   type WorkspaceMember,
 } from "@/lib/api-client";
 import { organizationInfoFormSchema } from "@/lib/form-schemas";
+import { formatDateOnly } from "@/lib/order-ui";
 import { mergeOrganizationMetadata, parseOrganizationMetadata } from "@/lib/system-metadata";
 import { ConfirmActionDialog } from "@/features/system/components/ConfirmActionDialog";
 import { DepartmentFormDialog } from "@/features/system/components/DepartmentFormDialog";
@@ -146,7 +147,7 @@ function formatDateLabel(value: string | Date | null | undefined) {
     return "-";
   }
 
-  return parsed.toLocaleDateString();
+  return formatDateOnly(parsed);
 }
 
 function formatWorkspaceRoleLabel(role: string) {

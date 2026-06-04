@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { optionalVnPhoneSchema } from "../../lib/validators";
+import { normalizePromotionCode } from "../promotion/promotion-engine";
 
 const orderStatusSchema = z.enum([
   "draft",
@@ -51,12 +53,12 @@ export const createOrderBodySchema = z.object({
   paymentMethod: z.string().trim().optional(),
   paymentStatus: paymentStatusSchema.optional(),
   shippingStatus: shippingStatusSchema.optional(),
-  promotionCode: z.string().trim().min(2).optional(),
+  promotionCode: z.string().trim().min(2).transform(normalizePromotionCode).optional(),
   discountAmount: z.number().int().min(0).optional(),
   shippingFee: z.number().int().min(0).optional(),
   notes: optionalText,
   recipientName: optionalText,
-  recipientPhone: optionalText,
+  recipientPhone: optionalVnPhoneSchema,
   recipientAddress: optionalText,
   expectedDeliveryAt: z.string().datetime().optional(),
   items: z.array(orderItemSchema).min(1).max(100),

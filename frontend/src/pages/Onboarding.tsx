@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatDateOnly } from "@/lib/order-ui";
 import { toast } from "sonner";
 
 type UserInvitation = {
@@ -43,7 +44,8 @@ function formatDateLabel(value: string | Date | null | undefined) {
     return "-";
   }
 
-  return parsed.toLocaleDateString();
+  // Dùng formatter VN consistent thay vì toLocaleDateString() phụ thuộc browser.
+  return formatDateOnly(parsed);
 }
 
 export default function OnboardingPage() {

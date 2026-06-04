@@ -361,7 +361,16 @@ export default function OrderDetailPage() {
               <CardTitle className="text-base">Khách hàng và giao hàng</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 md:grid-cols-2">
-              <InfoBlock label="Tên khách hàng" value={order.customer?.name || getCustomerLabel(order)} />
+              <InfoBlock
+                label="Tên khách hàng"
+                value={
+                  order.customer?.name
+                    ? order.customer.deletedAt
+                      ? `${order.customer.name} (đã xóa)`
+                      : order.customer.name
+                    : getCustomerLabel(order)
+                }
+              />
               <InfoBlock label="Số điện thoại" value={order.customer?.phone || deliveryInfo?.recipientPhone || "-"} />
               <InfoBlock label="Email khách hàng" value={order.customer?.email || "-"} />
               <InfoBlock label="Địa chỉ khách hàng" value={order.customer?.address || deliveryInfo?.recipientAddress || "-"} />

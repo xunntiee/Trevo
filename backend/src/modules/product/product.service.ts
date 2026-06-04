@@ -5,6 +5,7 @@ import { categories, products } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
+import { unaccentIlike } from "../../lib/sql-helpers";
 import { ensureSupplierBelongsOrg } from "../supplier/supplier.service";
 
 type ListProductsInput = {
@@ -178,10 +179,10 @@ export async function listProductsService(input: ListProductsInput) {
   if (search) {
     const likeQuery = `%${search}%`;
     const searchCondition = or(
-      ilike(products.name, likeQuery),
-      ilike(products.sku, likeQuery),
-      ilike(products.barcode, likeQuery),
-      ilike(products.brand, likeQuery)
+      unaccentIlike(products.name, likeQuery),
+      unaccentIlike(products.sku, likeQuery),
+      unaccentIlike(products.barcode, likeQuery),
+      unaccentIlike(products.brand, likeQuery)
     );
     if (searchCondition) {
       conditions.push(searchCondition);

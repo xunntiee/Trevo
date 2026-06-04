@@ -252,12 +252,30 @@ export async function initOrderGatewayPaymentService(
         eq(paymentTransactions.status, "pending")
       ),
       orderBy: [desc(paymentTransactions.initiatedAt)],
-      columns: {
-        id: true,
-      },
     });
 
-    if (pendingPaymentTx) {
+    // Dedup window 5s: chống double-click button khi user nhấn rapid 2 lần.
+    // Trả lại payment URL của tx vừa init thay vì replace. Tránh tạo 2 tx liên
+    // tiếp với 1 callback giả mạo vào tx đã bị fail.
+    if (pendingPaymentTx && pendingPaymentTx.paymentToken) {
+      const ageMs = now.getTime() - new Date(pendingPaymentTx.initiatedAt).getTime();
+      if (ageMs < 5_000) {
+        const existingPayload = pendingPaymentTx.requestPayload as
+          | { paymentUrl?: string }
+          | null;
+        if (existingPayload?.paymentUrl) {
+          return buildGatewayPaymentInitResponse({
+            orderId: lockedOrder.id,
+            orderNumber: lockedOrder.orderNumber,
+            total: lockedOrder.total,
+            paymentStatus: "pending",
+            paymentToken: pendingPaymentTx.paymentToken,
+            providerTransactionId: pendingPaymentTx.providerTransactionId,
+            paymentUrl: existingPayload.paymentUrl,
+          });
+        }
+      }
+
       await failPendingInternalPaymentTransactionsTx(tx, {
         organizationId: input.organizationId,
         orderId: input.orderId,

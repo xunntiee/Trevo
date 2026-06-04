@@ -4,6 +4,7 @@ import { db } from "../../db";
 import { products, stockTransactions, suppliers } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
 import { HttpError } from "../../lib/http-error";
+import { unaccentIlike } from "../../lib/sql-helpers";
 
 type ListSuppliersInput = {
   organizationId: string;
@@ -112,11 +113,11 @@ export async function listSuppliersService(input: ListSuppliersInput) {
   if (normalizedSearch) {
     const likeQuery = `%${normalizedSearch}%`;
     const searchCondition = or(
-      ilike(suppliers.name, likeQuery),
-      ilike(suppliers.code, likeQuery),
-      ilike(suppliers.contactPerson, likeQuery),
-      ilike(suppliers.phone, likeQuery),
-      ilike(suppliers.email, likeQuery)
+      unaccentIlike(suppliers.name, likeQuery),
+      unaccentIlike(suppliers.code, likeQuery),
+      unaccentIlike(suppliers.contactPerson, likeQuery),
+      unaccentIlike(suppliers.phone, likeQuery),
+      unaccentIlike(suppliers.email, likeQuery)
     );
 
     if (searchCondition) {

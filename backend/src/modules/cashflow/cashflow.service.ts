@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, ilike, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { db } from "../../db";
 import { expenses, incomes, orders, products, stockTransactions } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
@@ -248,7 +248,7 @@ export async function listIncomesService(input: ListCashflowInput) {
   const [data, countRows] = await Promise.all([
     db.query.incomes.findMany({
       where: and(...conditions),
-      orderBy: [desc(incomes.createdAt)],
+      orderBy: [desc(incomes.createdAt), asc(incomes.id)],
       limit: safeLimit,
       offset,
     }),
@@ -298,7 +298,7 @@ export async function listExpensesService(input: ListCashflowInput) {
   const [data, countRows] = await Promise.all([
     db.query.expenses.findMany({
       where: and(...conditions),
-      orderBy: [desc(expenses.createdAt)],
+      orderBy: [desc(expenses.createdAt), asc(expenses.id)],
       limit: safeLimit,
       offset,
     }),

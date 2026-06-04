@@ -567,6 +567,7 @@ export type OrderDetail = OrderRecord & {
     email: string | null;
     address: string | null;
     notes: string | null;
+    deletedAt: string | null;
   } | null;
   assignedMember?: {
     memberId: string;

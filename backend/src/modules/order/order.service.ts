@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db";
 import {
   auditLogs,
@@ -16,6 +16,7 @@ import {
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
+import { unaccentIlike } from "../../lib/sql-helpers";
 import {
   createOrderIncomeIfMissingTx,
   createOrderRefundExpenseIfMissingTx,
@@ -37,6 +38,7 @@ import { buildInternalDeliveryInfo } from "./order.delivery";
 import {
   buildOrderStockTransactions,
   canTransition,
+  paymentStatusTransitions,
   generateOrderNumber,
   orderStatusTransitions,
   type OrderStatus,
@@ -165,9 +167,9 @@ export async function listOrdersService(input: ListOrdersInput) {
   if (safeSearch) {
     const likeQuery = `%${safeSearch}%`;
     const customerSearchCondition = or(
-      ilike(customers.name, likeQuery),
-      ilike(customers.phone, likeQuery),
-      ilike(customers.email, likeQuery)
+      unaccentIlike(customers.name, likeQuery),
+      unaccentIlike(customers.phone, likeQuery),
+      unaccentIlike(customers.email, likeQuery)
     );
     const matchedCustomers = await db.query.customers.findMany({
       where: customerSearchCondition
@@ -185,8 +187,8 @@ export async function listOrdersService(input: ListOrdersInput) {
     const customerIds = matchedCustomers.map((item) => item.id);
     if (customerIds.length > 0) {
       const searchCondition = or(
-        ilike(orders.orderNumber, likeQuery),
-        ilike(orders.notes, likeQuery),
+        unaccentIlike(orders.orderNumber, likeQuery),
+        unaccentIlike(orders.notes, likeQuery),
         inArray(orders.customerId, customerIds)
       );
       if (searchCondition) {
@@ -194,8 +196,8 @@ export async function listOrdersService(input: ListOrdersInput) {
       }
     } else {
       const searchCondition = or(
-        ilike(orders.orderNumber, likeQuery),
-        ilike(orders.notes, likeQuery)
+        unaccentIlike(orders.orderNumber, likeQuery),
+        unaccentIlike(orders.notes, likeQuery)
       );
       if (searchCondition) {
         filters.push(searchCondition);
@@ -207,7 +209,8 @@ export async function listOrdersService(input: ListOrdersInput) {
 
   const orderRows = await db.query.orders.findMany({
     where: listCondition,
-    orderBy: [desc(orders.createdAt)],
+    // Stable pagination tiebreaker — see customer.service.ts.
+    orderBy: [desc(orders.createdAt), asc(orders.id)],
     limit: safeLimit,
     offset,
   });
@@ -606,10 +609,12 @@ export async function getOrderByIdService(
     }),
     order.customerId
       ? db.query.customers.findFirst({
+          // Cố tình KHÔNG filter deletedAt: order detail vẫn cần hiển thị tên
+          // khách dù khách đã bị soft-delete. UI sẽ render badge "đã xóa" dựa
+          // vào deletedAt field. Tránh case order trở thành "Khách lẻ" sai.
           where: and(
             eq(customers.id, order.customerId),
-            eq(customers.organizationId, organizationId),
-            isNull(customers.deletedAt)
+            eq(customers.organizationId, organizationId)
           ),
           columns: {
             id: true,
@@ -618,6 +623,7 @@ export async function getOrderByIdService(
             email: true,
             address: true,
             notes: true,
+            deletedAt: true,
           },
         })
       : Promise.resolve(null),
@@ -752,6 +758,22 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
     throw new HttpError(
       400,
       `Invalid shipping transition: ${existing.shippingStatus} -> ${shippingStatus}`
+    );
+  }
+
+  // Payment status transition guard — chặn double-refund + reset trạng thái
+  // terminal. `refunded` không thể chuyển sang refunded lần 2 hoặc trở lại paid.
+  if (
+    paymentStatus &&
+    !canTransition(
+      existing.paymentStatus as PaymentStatus,
+      paymentStatus,
+      paymentStatusTransitions
+    )
+  ) {
+    throw new HttpError(
+      400,
+      `Không thể chuyển payment status: ${existing.paymentStatus} → ${paymentStatus}`
     );
   }
 

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
 import { Button } from "@/components/ui/button";
 import { useApiContext } from "@/hooks/use-api-context";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
   createOrder,
@@ -67,6 +68,17 @@ export function OrderCreatePosFeaturePage() {
   const [lines, setLines] = useState<PosLine[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [gatewayPayment, setGatewayPayment] = useState<PosGatewayPaymentState | null>(null);
+
+  // Dirty = có sản phẩm trong giỏ HOẶC đã nhập thông tin khách giao hàng.
+  // gatewayPayment set khi đơn đã tạo + chờ thanh toán → không cảnh báo nữa.
+  const isPosFormDirty =
+    !gatewayPayment &&
+    (lines.length > 0 ||
+      recipientName.trim().length > 0 ||
+      recipientPhone.trim().length > 0 ||
+      recipientAddress.trim().length > 0 ||
+      notes.trim().length > 0);
+  useUnsavedChangesWarning(isPosFormDirty);
 
   const productsQuery = useQuery({
     queryKey: ["pos-products", context?.organizationId, search],
@@ -347,6 +359,16 @@ export function OrderCreatePosFeaturePage() {
   };
 
   const submitOrder = () => {
+    // Guard 0 items — keyboard shortcut Ctrl+Enter có thể bypass button disabled.
+    if (lines.length === 0) {
+      toast.error("Đơn hàng cần ít nhất 1 sản phẩm.");
+      return;
+    }
+
+    if (createMutation.isPending) {
+      return; // Chống double-submit khi mutation đang chạy.
+    }
+
     if (selectedPromotion && (!promotionPreview || !promotionPreview.applicable)) {
       setFieldErrors((prev) => ({
         ...prev,
