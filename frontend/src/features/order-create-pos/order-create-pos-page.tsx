@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PaymentLinkQrDialog } from "@/components/payment-link-qr-dialog";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
@@ -445,6 +446,12 @@ export function OrderCreatePosFeaturePage() {
 
   return (
     <div className="space-y-4 py-4">
+      <PageBreadcrumb
+        items={[
+          { label: "Đơn hàng", to: "/orders" },
+          { label: "Tạo mới (POS)" },
+        ]}
+      />
       <PageHeader
         eyebrow="POS"
         title="Tạo đơn hàng nội bộ"

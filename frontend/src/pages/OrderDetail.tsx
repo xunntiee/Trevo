@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Printer, RefreshCw, UserRound } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
 import { StatusPill } from "@/components/status-pill";
@@ -271,6 +272,12 @@ export default function OrderDetailPage() {
 
   return (
     <div className="space-y-4 py-4">
+      <PageBreadcrumb
+        items={[
+          { label: "Đơn hàng", to: "/orders" },
+          { label: order.orderNumber },
+        ]}
+      />
       <PageHeader
         eyebrow="Chi tiết đơn hàng"
         title={order.orderNumber}

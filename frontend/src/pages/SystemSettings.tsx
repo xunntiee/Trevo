@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle, Copy, ExternalLink, HardDrive, Webhook } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PageHeader } from "@/components/page-header";
 import {
   mergeOrganizationMetadata,
@@ -81,6 +82,12 @@ export default function SystemSettingsPage() {
 
   return (
     <div className="space-y-4 py-4">
+      <PageBreadcrumb
+        items={[
+          { label: "Cài đặt", to: "/settings/organization" },
+          { label: "Tích hợp & thanh toán" },
+        ]}
+      />
       <PageHeader
         eyebrow="Hệ thống"
         title="Tích hợp và cài đặt thanh toán"

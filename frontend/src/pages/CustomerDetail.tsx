@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
 import { StatusPill } from "@/components/status-pill";
@@ -225,6 +226,12 @@ export default function CustomerDetailPage() {
 
   return (
     <div className="space-y-4 py-4">
+      <PageBreadcrumb
+        items={[
+          { label: "Khách hàng", to: "/customers" },
+          { label: customer.name },
+        ]}
+      />
       <PageHeader
         eyebrow="Chi tiết khách hàng"
         title={customer.name}
