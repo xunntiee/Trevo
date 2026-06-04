@@ -4,6 +4,7 @@ import { env } from "../config/env";
 export const EMAIL_QUEUE_NAME = "email";
 export const PUBLIC_ORDER_QUEUE_NAME = "public-order";
 export const CASHFLOW_QUEUE_NAME = "cashflow";
+export const METRICS_QUEUE_NAME = "metrics";
 
 const DEFAULT_JOB_OPTIONS: JobsOptions = {
   removeOnComplete: 100,

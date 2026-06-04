@@ -55,6 +55,7 @@ export default function OnboardingPage() {
   const [loadingInvitations, setLoadingInvitations] = useState(true);
   const [invitationActionId, setInvitationActionId] = useState<string | null>(null);
   const [invitations, setInvitations] = useState<UserInvitation[]>([]);
+  const [showCreateOrg, setShowCreateOrg] = useState(false);
 
   const loadInvitations = async () => {
     const { data, error } = await invitationApi.listUserInvitations();
@@ -134,14 +135,23 @@ export default function OnboardingPage() {
     };
   }, []);
 
-  const handleAcceptInvitation = async (invitationId: string) => {
-    setInvitationActionId(invitationId);
+  useEffect(() => {
+    if (loadingInvitations) {
+      return;
+    }
+
+    setShowCreateOrg((current) => (invitations.length > 0 ? current : true));
+  }, [invitations.length, loadingInvitations]);
+
+  const handleAcceptInvitation = async (invitation: UserInvitation) => {
+    setInvitationActionId(invitation.id);
     try {
-      const { error } = await invitationApi.acceptInvitation({ invitationId });
+      const { error } = await invitationApi.acceptInvitation({ invitationId: invitation.id });
       if (error) {
         throw new Error(error.message || "Không thể chấp nhận lời mời");
       }
 
+      await authClient.organization.setActive({ organizationId: invitation.organizationId });
       toast.success("Đã tham gia workspace");
       window.location.href = "/";
     } catch (error) {
@@ -179,9 +189,10 @@ export default function OnboardingPage() {
         ) : invitations.length > 0 ? (
           <Card className="mb-6">
             <CardHeader>
-              <CardTitle className="text-2xl">Lời mời tham gia workspace</CardTitle>
+              <CardTitle className="text-2xl">Tham gia workspace đã được mời</CardTitle>
               <CardDescription>
-                Bạn đã được mời tham gia workspace. Có thể chấp nhận hoặc từ chối ngay tại đây.
+                Bạn đã được mời tham gia một workspace. Nếu chỉ cần vào làm việc cùng cửa hàng,
+                hãy chấp nhận lời mời phía dưới và không cần tạo tổ chức mới.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -201,7 +212,7 @@ export default function OnboardingPage() {
                     </div>
 
                     <div className="mt-3 flex gap-2">
-                      <Button disabled={isWorking} onClick={() => handleAcceptInvitation(invitation.id)}>
+                      <Button disabled={isWorking} onClick={() => handleAcceptInvitation(invitation)}>
                         {isWorking ? "Đang xử lý..." : "Chấp nhận"}
                       </Button>
                       <Button
@@ -219,59 +230,139 @@ export default function OnboardingPage() {
           </Card>
         ) : null}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-2xl">Tạo không gian làm việc</CardTitle>
-            <CardDescription>
-              Thiết lập không gian làm việc (tổ chức) mới. Bạn có thể thêm
-              thành viên sau.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleCreateOrg} className="space-y-6">
-              <div className="space-y-2">
-                <Label htmlFor="orgName">Tên không gian làm việc</Label>
-                <Input
-                  id="orgName"
-                  placeholder="VD: Công ty ABC"
-                  value={orgName}
-                  onChange={(e) => setOrgName(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="orgSlug">Đường dẫn URL</Label>
-                <Input
-                  id="orgSlug"
-                  placeholder="acme-corp"
-                  value={orgSlug}
-                  onChange={(e) => {
-                    setOrgSlug(e.target.value);
-                    setUserEditedSlug(true);
-                  }}
-                  required
-                />
-                {orgSlug && (
-                  <p className="text-xs text-muted-foreground">
-                    Trang đặt hàng: <span className="font-medium text-foreground">/{orgSlug}/order</span>
-                  </p>
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="orgLogo">URL logo (không bắt buộc)</Label>
-                <Input
-                  id="orgLogo"
-                  placeholder="https://example.com/logo.png"
-                  value={orgLogo}
-                  onChange={(e) => setOrgLogo(e.target.value)}
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Đang tạo..." : "Tạo không gian làm việc"}
+        {invitations.length > 0 ? (
+          <Card className="mb-6 border-dashed">
+            <CardHeader>
+              <CardTitle className="text-lg">Bạn cần tạo tổ chức riêng?</CardTitle>
+              <CardDescription>
+                Chỉ dùng tùy chọn này nếu bạn là chủ cửa hàng hoặc muốn mở một workspace độc lập
+                của riêng mình. Nhân viên được mời không cần tạo tổ chức mới.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => setShowCreateOrg((current) => !current)}
+              >
+                {showCreateOrg ? "Ẩn biểu mẫu tạo tổ chức riêng" : "Tôi cần tạo tổ chức riêng"}
               </Button>
-            </form>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {showCreateOrg ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-2xl">
+                {invitations.length > 0 ? "Tạo tổ chức riêng" : "Tạo không gian làm việc"}
+              </CardTitle>
+              <CardDescription>
+                {invitations.length > 0
+                  ? "Thiết lập một workspace độc lập cho cửa hàng hoặc thương hiệu riêng của bạn."
+                  : "Thiết lập không gian làm việc (tổ chức) mới. Bạn có thể thêm thành viên sau."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleCreateOrg} className="space-y-6">
+                <div className="space-y-2">
+                  <Label htmlFor="orgName">Tên không gian làm việc</Label>
+                  <Input
+                    id="orgName"
+                    placeholder="VD: Công ty ABC"
+                    value={orgName}
+                    onChange={(e) => setOrgName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="orgSlug">Đường dẫn URL</Label>
+                  <Input
+                    id="orgSlug"
+                    placeholder="acme-corp"
+                    value={orgSlug}
+                    onChange={(e) => {
+                      setOrgSlug(e.target.value);
+                      setUserEditedSlug(true);
+                    }}
+                    required
+                  />
+                  {orgSlug && (
+                    <p className="text-xs text-muted-foreground">
+                      Trang đặt hàng: <span className="font-medium text-foreground">/{orgSlug}/order</span>
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="orgLogo">URL logo (không bắt buộc)</Label>
+                  <Input
+                    id="orgLogo"
+                    placeholder="https://example.com/logo.png"
+                    value={orgLogo}
+                    onChange={(e) => setOrgLogo(e.target.value)}
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading ? "Đang tạo..." : "Tạo không gian làm việc"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        ) : invitations.length === 0 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-2xl">Tạo không gian làm việc</CardTitle>
+              <CardDescription>
+                Thiết lập không gian làm việc (tổ chức) mới. Bạn có thể thêm thành viên sau.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleCreateOrg} className="space-y-6">
+                <div className="space-y-2">
+                  <Label htmlFor="orgName">Tên không gian làm việc</Label>
+                  <Input
+                    id="orgName"
+                    placeholder="VD: Công ty ABC"
+                    value={orgName}
+                    onChange={(e) => setOrgName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="orgSlug">Đường dẫn URL</Label>
+                  <Input
+                    id="orgSlug"
+                    placeholder="acme-corp"
+                    value={orgSlug}
+                    onChange={(e) => {
+                      setOrgSlug(e.target.value);
+                      setUserEditedSlug(true);
+                    }}
+                    required
+                  />
+                  {orgSlug && (
+                    <p className="text-xs text-muted-foreground">
+                      Trang đặt hàng: <span className="font-medium text-foreground">/{orgSlug}/order</span>
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="orgLogo">URL logo (không bắt buộc)</Label>
+                  <Input
+                    id="orgLogo"
+                    placeholder="https://example.com/logo.png"
+                    value={orgLogo}
+                    onChange={(e) => setOrgLogo(e.target.value)}
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={loading}>
+                  {loading ? "Đang tạo..." : "Tạo không gian làm việc"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
     </div>
   );

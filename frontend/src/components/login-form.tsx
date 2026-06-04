@@ -1,12 +1,24 @@
-import { cn } from "@/lib/utils";
+import { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { toast } from "sonner";
-import { useLocation, useNavigate } from "react-router-dom";
+import { cn } from "@/lib/utils";
+
+type PendingInvitation = {
+  id: string;
+  status: string;
+};
+
+const invitationApi = authClient.organization as typeof authClient.organization & {
+  listUserInvitations: () => Promise<{
+    data?: PendingInvitation[];
+    error?: { message?: string };
+  }>;
+};
 
 export function LoginForm({
   className,
@@ -21,28 +33,47 @@ export function LoginForm({
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+
     try {
       const { error } = await authClient.signIn.email({
         email,
         password,
       });
+
       if (error) {
         toast.error(error.message || "Đăng nhập thất bại");
-      } else {
-        toast.success("Đăng nhập thành công!");
-        const redirectTo =
-          typeof location.state === "object" &&
-          location.state !== null &&
-          "from" in location.state &&
-          typeof location.state.from === "object" &&
-          location.state.from !== null &&
-          "pathname" in location.state.from &&
-          typeof location.state.from.pathname === "string"
-            ? location.state.from.pathname
-            : "/";
-
-        navigate(redirectTo, { replace: true });
+        return;
       }
+
+      toast.success("Đăng nhập thành công");
+
+      const { data: invitations, error: invitationError } =
+        await invitationApi.listUserInvitations();
+
+      if (invitationError) {
+        throw new Error(
+          invitationError.message || "Không thể tải lời mời workspace",
+        );
+      }
+
+      const hasPendingInvitations = (invitations ?? []).some(
+        (invitation) => invitation.status === "pending",
+      );
+
+      const redirectTo =
+        typeof location.state === "object" &&
+        location.state !== null &&
+        "from" in location.state &&
+        typeof location.state.from === "object" &&
+        location.state.from !== null &&
+        "pathname" in location.state.from &&
+        typeof location.state.from.pathname === "string"
+          ? location.state.from.pathname
+          : "/";
+
+      navigate(hasPendingInvitations ? "/onboarding" : redirectTo, {
+        replace: true,
+      });
     } catch (err) {
       console.error(err);
       toast.error(
@@ -67,6 +98,7 @@ export function LoginForm({
                   Đăng nhập vào tài khoản Trevo
                 </p>
               </div>
+
               <div className="grid gap-2">
                 <Label htmlFor="email">Email</Label>
                 <Input
@@ -78,6 +110,7 @@ export function LoginForm({
                   required
                 />
               </div>
+
               <div className="grid gap-2">
                 <div className="flex items-center">
                   <Label htmlFor="password">Mật khẩu</Label>
@@ -96,14 +129,17 @@ export function LoginForm({
                   required
                 />
               </div>
+
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? "Đang đăng nhập..." : "Đăng nhập"}
               </Button>
+
               <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
                 <span className="relative z-10 bg-background px-2 text-muted-foreground">
                   Hoặc tiếp tục với
                 </span>
               </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <Button variant="outline" className="w-full" type="button">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -126,6 +162,7 @@ export function LoginForm({
                   GitHub
                 </Button>
               </div>
+
               <div className="text-center text-sm">
                 Chưa có tài khoản?{" "}
                 <a
@@ -137,6 +174,7 @@ export function LoginForm({
               </div>
             </div>
           </form>
+
           <div className="relative hidden bg-muted md:block">
             <img
               src="https://images.unsplash.com/photo-1555099962-4199c345e5dd?q=80&w=1500&auto=format&fit=crop"
@@ -146,6 +184,7 @@ export function LoginForm({
           </div>
         </CardContent>
       </Card>
+
       <div className="text-balance text-center text-xs text-muted-foreground [&_a]:underline [&_a]:underline-offset-4 hover:[&_a]:text-primary">
         Bằng việc tiếp tục, bạn đồng ý với <a href="#">Điều khoản dịch vụ</a>{" "}
         và <a href="#">Chính sách bảo mật</a> của chúng tôi.

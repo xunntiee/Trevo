@@ -46,6 +46,18 @@ function toDateInputValue(value: string | null | undefined) {
   return value.slice(0, 10);
 }
 
+function formatWorkspaceRoleLabel(role: string) {
+  if (role === "owner") {
+    return "Chủ sở hữu";
+  }
+
+  if (role === "member") {
+    return "Thành viên";
+  }
+
+  return role;
+}
+
 type WorkspaceMemberProfileDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -88,7 +100,7 @@ export function WorkspaceMemberProfileDialog({
     setJobTitle(member?.jobTitle ?? "");
     setPhone(member?.phone ?? "");
     setAddress(member?.address ?? "");
-    setStatus(member?.status ?? "active");
+    setStatus(member?.status === "inactive" ? "inactive" : "active");
     setDepartmentId(member?.departmentId ?? "none");
     setJobRoleId(member?.jobRoleId ?? "none");
     setJoinedAt(toDateInputValue(member?.joinedAt));
@@ -141,19 +153,20 @@ export function WorkspaceMemberProfileDialog({
         <DialogHeader>
           <DialogTitle>Sửa hồ sơ thành viên</DialogTitle>
           <DialogDescription>
-            Duy trì chất lượng danh bạ để phân công, quyền sở hữu và cơ cấu tổ chức luôn chính xác.
+            Cập nhật hồ sơ nội bộ của thành viên. Quyền workspace và vai trò công việc là hai lớp
+            khác nhau.
           </DialogDescription>
         </DialogHeader>
 
         {member ? (
-          <div className="rounded-2xl border border-border/70 bg-muted/15 p-4">
+          <div className="p-4 border rounded-2xl border-border/70 bg-muted/15">
             <div className="flex flex-wrap items-center gap-3">
               <div>
                 <p className="font-medium">{member.name}</p>
                 <p className="text-sm text-muted-foreground">{member.email}</p>
               </div>
               <Badge variant={member.role === "owner" ? "default" : "secondary"}>
-                {member.role}
+                {formatWorkspaceRoleLabel(member.role)}
               </Badge>
             </div>
           </div>
@@ -173,16 +186,15 @@ export function WorkspaceMemberProfileDialog({
                 <p className="text-xs text-destructive">{fieldErrors.avatarUrl}</p>
               ) : null}
             </div>
+
             <div className="space-y-2">
-              <Label htmlFor="member-status">Trạng thái</Label>
+              <Label htmlFor="member-status">Trạng thái nhân sự</Label>
               <Select value={status} onValueChange={setStatus}>
                 <SelectTrigger id="member-status">
-                  <SelectValue placeholder="Chọn trạng thái" />
+                  <SelectValue placeholder="Chọn trạng thái nhân sự" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="active">Đang làm việc</SelectItem>
-                  <SelectItem value="probation">Thử việc</SelectItem>
-                  <SelectItem value="on-leave">Nghỉ phép</SelectItem>
                   <SelectItem value="inactive">Ngưng hoạt động</SelectItem>
                 </SelectContent>
               </Select>
@@ -199,6 +211,7 @@ export function WorkspaceMemberProfileDialog({
                 placeholder="TRV-MB-01"
               />
             </div>
+
             <div className="space-y-2">
               <Label htmlFor="member-employee-code">Mã nhân viên</Label>
               <Input
@@ -212,7 +225,7 @@ export function WorkspaceMemberProfileDialog({
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="member-job-title">Chức danh</Label>
+              <Label htmlFor="member-job-title">Chức danh hiển thị</Label>
               <Input
                 id="member-job-title"
                 value={jobTitle}
@@ -220,6 +233,7 @@ export function WorkspaceMemberProfileDialog({
                 placeholder="Trưởng cửa hàng"
               />
             </div>
+
             <div className="space-y-2">
               <Label htmlFor="member-joined-at">Ngày gia nhập</Label>
               <Input
@@ -251,14 +265,15 @@ export function WorkspaceMemberProfileDialog({
                 </SelectContent>
               </Select>
             </div>
+
             <div className="space-y-2">
-              <Label htmlFor="member-job-role">Vai trò</Label>
+              <Label htmlFor="member-job-role">Vai trò công việc</Label>
               <Select value={jobRoleId} onValueChange={setJobRoleId}>
                 <SelectTrigger id="member-job-role">
-                  <SelectValue placeholder="Chưa có vai trò" />
+                  <SelectValue placeholder="Chưa có vai trò công việc" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Chưa có vai trò</SelectItem>
+                  <SelectItem value="none">Chưa có vai trò công việc</SelectItem>
                   {sortedJobRoles.map((jobRole) => (
                     <SelectItem key={jobRole.id} value={jobRole.id}>
                       {jobRole.name}
@@ -280,6 +295,7 @@ export function WorkspaceMemberProfileDialog({
               />
               {fieldErrors.phone ? <p className="text-xs text-destructive">{fieldErrors.phone}</p> : null}
             </div>
+
             <div className="space-y-2">
               <Label htmlFor="member-address">Địa chỉ</Label>
               <Input
@@ -294,7 +310,7 @@ export function WorkspaceMemberProfileDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Huỷ
+            Hủy
           </Button>
           <Button disabled={isPending || !member} onClick={() => void handleSubmit()}>
             {isPending ? (

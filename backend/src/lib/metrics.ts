@@ -69,6 +69,17 @@ export const metricsMiddleware: RequestHandler = (req, res, next) => {
   next();
 };
 
+/**
+ * Counter cho việc refresh order_daily_metrics — fail âm thầm là rủi ro lớn
+ * (dashboard hiện stale data, không ai biết). Expose qua Prometheus để alert.
+ */
+export const dailyMetricsRefreshCounter = new client.Counter({
+  name: "trevo_daily_metrics_refresh_total",
+  help: "Total daily metrics refresh attempts",
+  labelNames: ["status"] as const,
+  registers: [register],
+});
+
 export async function getPrometheusMetrics() {
   return register.metrics();
 }

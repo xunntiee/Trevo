@@ -1,0 +1,13 @@
+{
+	email {$CADDY_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	encode gzip zstd
+	reverse_proxy frontend:7617
+}
+
+{$API_DOMAIN} {
+	encode gzip zstd
+	reverse_proxy backend:4000
+}

@@ -106,10 +106,12 @@ export const invitation = pgTable("invitation", {
   email: text("email").notNull(),
   role: text("role").notNull(),
   status: text("status").notNull(),
+  teamId: text("team_id"),
   expiresAt: timestamp("expires_at").notNull(),
   inviterId: text("inviter_id")
     .notNull()
     .references(() => user.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 export const departments = pgTable(

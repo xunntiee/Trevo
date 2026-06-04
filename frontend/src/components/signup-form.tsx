@@ -1,12 +1,24 @@
-import { cn } from "@/lib/utils";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { toast } from "sonner";
-import { useNavigate } from "react-router-dom";
+import { cn } from "@/lib/utils";
+
+type PendingInvitation = {
+  id: string;
+  status: string;
+};
+
+const invitationApi = authClient.organization as typeof authClient.organization & {
+  listUserInvitations: () => Promise<{
+    data?: PendingInvitation[];
+    error?: { message?: string };
+  }>;
+};
 
 export function SignupForm({
   className,
@@ -21,20 +33,42 @@ export function SignupForm({
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+
     try {
       const { error } = await authClient.signUp.email({
         email,
         password,
         name,
       });
+
       if (error) {
         toast.error(error.message || "Đăng ký thất bại");
-      } else {
-        toast.success("Tạo tài khoản thành công!");
-        navigate("/", { replace: true });
+        return;
       }
+
+      toast.success("Tạo tài khoản thành công");
+
+      const { data: invitations, error: invitationError } =
+        await invitationApi.listUserInvitations();
+
+      if (invitationError) {
+        throw new Error(
+          invitationError.message || "Không thể tải lời mời workspace",
+        );
+      }
+
+      const hasPendingInvitations = (invitations ?? []).some(
+        (invitation) => invitation.status === "pending",
+      );
+
+      navigate(hasPendingInvitations ? "/onboarding" : "/", { replace: true });
     } catch (err) {
       console.error(err);
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Không thể kết nối đến máy chủ đăng ký",
+      );
     } finally {
       setLoading(false);
     }
@@ -52,6 +86,7 @@ export function SignupForm({
                   Nhập thông tin để đồng bộ không gian làm việc Trevo
                 </p>
               </div>
+
               <div className="grid gap-2">
                 <Label htmlFor="name">Họ và tên</Label>
                 <Input
@@ -63,6 +98,7 @@ export function SignupForm({
                   required
                 />
               </div>
+
               <div className="grid gap-2">
                 <Label htmlFor="email">Email</Label>
                 <Input
@@ -74,6 +110,7 @@ export function SignupForm({
                   required
                 />
               </div>
+
               <div className="grid gap-2">
                 <Label htmlFor="password">Mật khẩu</Label>
                 <Input
@@ -89,14 +126,17 @@ export function SignupForm({
                   Tối thiểu 12 ký tự, gồm chữ hoa, chữ thường và số.
                 </p>
               </div>
+
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? "Đang tạo tài khoản..." : "Đăng ký"}
               </Button>
+
               <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
                 <span className="relative z-10 bg-background px-2 text-muted-foreground">
                   Hoặc tiếp tục với
                 </span>
               </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <Button variant="outline" className="w-full" type="button">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -119,6 +159,7 @@ export function SignupForm({
                   GitHub
                 </Button>
               </div>
+
               <div className="text-center text-sm">
                 Đã có tài khoản?{" "}
                 <a
@@ -130,6 +171,7 @@ export function SignupForm({
               </div>
             </div>
           </form>
+
           <div className="relative hidden bg-muted md:block">
             <img
               src="https://images.unsplash.com/photo-1555099962-4199c345e5dd?q=80&w=1500&auto=format&fit=crop"
@@ -139,10 +181,6 @@ export function SignupForm({
           </div>
         </CardContent>
       </Card>
-      <div className="text-balance text-center text-xs text-muted-foreground [&_a]:underline [&_a]:underline-offset-4 hover:[&_a]:text-primary">
-        Bằng việc tiếp tục, bạn đồng ý với <a href="#">Điều khoản dịch vụ</a>{" "}
-        và <a href="#">Chính sách bảo mật</a> của chúng tôi.
-      </div>
     </div>
   );
 }

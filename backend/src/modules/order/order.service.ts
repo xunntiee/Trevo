@@ -467,7 +467,11 @@ export async function createOrderService(input: CreateOrderInput) {
     });
 
     if (appliedPromotionCode) {
-      await tx
+      // Atomic conditional increment: chỉ tăng usedCount khi chưa chạm usage_limit.
+      // Tránh race khi 2 đơn cùng dùng code ở thời điểm gần hết lượt → cả 2
+      // đều pass engine check rồi cùng increment → vượt limit. RETURNING id để
+      // detect khi UPDATE không hit row nào (limit đã chạm trong race window).
+      const incremented = await tx
         .update(promotions)
         .set({
           usedCount: sql`${promotions.usedCount} + 1`,
@@ -477,9 +481,18 @@ export async function createOrderService(input: CreateOrderInput) {
           and(
             eq(promotions.organizationId, organizationId),
             eq(promotions.code, appliedPromotionCode),
-            isNull(promotions.deletedAt)
+            isNull(promotions.deletedAt),
+            sql`(${promotions.usageLimit} IS NULL OR ${promotions.usedCount} < ${promotions.usageLimit})`
           )
+        )
+        .returning({ id: promotions.id });
+
+      if (incremented.length === 0) {
+        throw new HttpError(
+          409,
+          "Mã khuyến mãi vừa hết lượt sử dụng. Vui lòng bỏ mã và thử lại."
         );
+      }
     }
 
     await tx.insert(orderItems).values(

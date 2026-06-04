@@ -15,6 +15,7 @@ import { authClient } from "@/lib/auth-client";
 import { PageHeader } from "@/components/page-header";
 import { useApiContext } from "@/hooks/use-api-context";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
+import { runtimeApiBaseUrl } from "@/lib/runtime-base-url";
 import {
   createWorkspaceDepartment,
   createWorkspaceJobRole,
@@ -81,19 +82,48 @@ type WorkspaceInvitation = {
 type RemoveMemberTarget = WorkspaceMember | null;
 
 const organizationMembershipApi = authClient.organization as typeof authClient.organization & {
-  createInvitation: (input: {
-    email: string;
-    role: "member" | "owner";
-    organizationId: string;
-  }) => Promise<{ data?: WorkspaceInvitation; error?: { message?: string } }>;
-  cancelInvitation: (input: {
-    invitationId: string;
-  }) => Promise<{ data?: WorkspaceInvitation; error?: { message?: string } }>;
   removeMember: (input: {
     memberIdOrEmail: string;
     organizationId: string;
   }) => Promise<{ data?: unknown; error?: { message?: string } }>;
 };
+
+async function callOrganizationAuthEndpoint<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  const response = await fetch(`${runtimeApiBaseUrl}/api/auth${path}`, {
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+    ...init,
+  });
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message =
+      (payload &&
+        typeof payload === "object" &&
+        "message" in payload &&
+        typeof payload.message === "string" &&
+        payload.message) ||
+      (payload &&
+        typeof payload === "object" &&
+        "error" in payload &&
+        payload.error &&
+        typeof payload.error === "object" &&
+        "message" in payload.error &&
+        typeof payload.error.message === "string" &&
+        payload.error.message) ||
+      `Request failed with status ${response.status}`;
+
+    throw new Error(message);
+  }
+
+  return payload as T;
+}
 
 function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
   const nextErrors: Record<string, string> = {};
@@ -117,6 +147,31 @@ function formatDateLabel(value: string | Date | null | undefined) {
   }
 
   return parsed.toLocaleDateString();
+}
+
+function formatWorkspaceRoleLabel(role: string) {
+  if (role === "owner") {
+    return "Chu so huu";
+  }
+
+  if (role === "member") {
+    return "Thanh vien";
+  }
+
+  return role;
+}
+
+function formatMemberStatusLabel(status: string | null | undefined) {
+  switch (status ?? "active") {
+    case "inactive":
+      return "Ngung hoat dong";
+    case "probation":
+      return "Thu viec";
+    case "on-leave":
+      return "Nghi phep";
+    default:
+      return "Dang lam viec";
+  }
 }
 
 function OrganizationSkeleton() {
@@ -279,7 +334,11 @@ export default function SystemOrganizationPage() {
       }),
     [activeOrganization?.invitations],
   );
-  const pendingInvitationCount = invitations.filter((item) => item.status === "pending").length;
+  const pendingInvitations = useMemo(
+    () => invitations.filter((item) => item.status === "pending"),
+    [invitations],
+  );
+  const pendingInvitationCount = pendingInvitations.length;
   const canManageMemberLifecycle = canUpdateMembers && access?.isOwner === true;
 
   const memberNameById = useMemo(
@@ -465,17 +524,14 @@ export default function SystemOrganizationPage() {
         throw new Error("Email không hợp lệ.");
       }
 
-      const { data, error } = await organizationMembershipApi.createInvitation({
-        organizationId: organization.id,
-        email: normalizedEmail,
-        role: inviteRole,
+      return callOrganizationAuthEndpoint<WorkspaceInvitation>("/organization/invite-member", {
+        method: "POST",
+        body: JSON.stringify({
+          organizationId: organization.id,
+          email: normalizedEmail,
+          role: inviteRole,
+        }),
       });
-
-      if (error) {
-        throw new Error(error.message || "Failed to invite member");
-      }
-
-      return data;
     },
     onSuccess: () => {
       toast.success("Đã tạo lời mời thành viên");
@@ -492,11 +548,10 @@ export default function SystemOrganizationPage() {
 
   const cancelInvitationMutation = useMutation({
     mutationFn: async (invitationId: string) => {
-      const { error } = await organizationMembershipApi.cancelInvitation({ invitationId });
-
-      if (error) {
-        throw new Error(error.message || "Failed to cancel invitation");
-      }
+      await callOrganizationAuthEndpoint<WorkspaceInvitation>("/organization/cancel-invitation", {
+        method: "POST",
+        body: JSON.stringify({ invitationId }),
+      });
     },
     onSuccess: () => {
       toast.success("Đã hủy lời mời");
@@ -880,7 +935,7 @@ export default function SystemOrganizationPage() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="invite-role">Vai trò</Label>
+                      <Label htmlFor="invite-role">Quyen workspace</Label>
                       <Select
                         value={inviteRole}
                         onValueChange={(value: "member" | "owner") => setInviteRole(value)}
@@ -889,8 +944,8 @@ export default function SystemOrganizationPage() {
                           <SelectValue placeholder="Chọn vai trò" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="member">member</SelectItem>
-                          <SelectItem value="owner">owner</SelectItem>
+                          <SelectItem value="member">Thanh vien</SelectItem>
+                          <SelectItem value="owner">Chu so huu</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -907,9 +962,20 @@ export default function SystemOrganizationPage() {
                   </div>
                 ) : null}
 
+                <div className="rounded-lg border border-border/70 bg-muted/30 p-3 text-sm text-muted-foreground">
+                  Người được mời chỉ cần đăng ký hoặc đăng nhập Trevo, sau đó vào màn hình
+                  onboarding để chấp nhận lời mời. Họ không cần tạo tổ chức riêng nếu chỉ tham gia
+                  workspace này.
+                </div>
+
+                <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-sm text-muted-foreground">
+                  Quyen workspace chi dung de xac dinh quyen quan tri nhu `Thanh vien` hoac
+                  `Chu so huu`. Vai tro cong viec noi bo se duoc gan sau trong ho so thanh vien.
+                </div>
+
                 {inviteError ? <p className="text-sm text-destructive">{inviteError}</p> : null}
 
-                {invitations.length === 0 ? (
+                {pendingInvitations.length === 0 ? (
                   <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
                     Chưa có lời mời nào được tạo cho workspace này.
                   </div>
@@ -918,34 +984,24 @@ export default function SystemOrganizationPage() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Email</TableHead>
-                        <TableHead>Vai trò</TableHead>
-                        <TableHead>Trạng thái</TableHead>
+                        <TableHead>Quyen workspace</TableHead>
+                        <TableHead>Trang thai</TableHead>
                         <TableHead>Tạo lúc</TableHead>
                         <TableHead>Hết hạn</TableHead>
                         {canManageMemberLifecycle ? <TableHead className="text-right">Thao tác</TableHead> : null}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {invitations.map((invitation) => (
+                      {pendingInvitations.map((invitation) => (
                         <TableRow key={invitation.id}>
                           <TableCell className="font-medium">{invitation.email}</TableCell>
                           <TableCell>
                             <Badge variant={invitation.role === "owner" ? "default" : "secondary"}>
-                              {invitation.role}
+                              {formatWorkspaceRoleLabel(invitation.role)}
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            <Badge
-                              variant={
-                                invitation.status === "pending"
-                                  ? "outline"
-                                  : invitation.status === "accepted"
-                                    ? "default"
-                                    : "secondary"
-                              }
-                            >
-                              {invitation.status}
-                            </Badge>
+                            <Badge variant="outline">{invitation.status}</Badge>
                           </TableCell>
                           <TableCell>{formatDateLabel(invitation.createdAt)}</TableCell>
                           <TableCell>{formatDateLabel(invitation.expiresAt)}</TableCell>
@@ -996,9 +1052,9 @@ export default function SystemOrganizationPage() {
                         <TableHead>Thành viên</TableHead>
                         <TableHead>Phòng ban</TableHead>
                         <TableHead>Chức danh</TableHead>
-                        <TableHead>Trạng thái</TableHead>
+                        <TableHead>Trang thai nhan su</TableHead>
                         <TableHead>Liên hệ</TableHead>
-                        <TableHead>Vai trò</TableHead>
+                        <TableHead>Quyen workspace</TableHead>
                         <TableHead>Ngày vào</TableHead>
                         <TableHead className="text-right">Khách hàng</TableHead>
                         <TableHead className="text-right">Đơn hàng</TableHead>
@@ -1020,13 +1076,15 @@ export default function SystemOrganizationPage() {
                           <TableCell>{item.departmentName ?? "-"}</TableCell>
                           <TableCell>{item.jobTitle ?? item.jobRoleName ?? "-"}</TableCell>
                           <TableCell>
-                            <Badge variant={item.status === "active" ? "default" : "secondary"}>
-                              {item.status ?? "active"}
+                            <Badge variant={(item.status ?? "active") === "active" ? "default" : "secondary"}>
+                              {formatMemberStatusLabel(item.status)}
                             </Badge>
                           </TableCell>
                           <TableCell>{item.phone ?? "-"}</TableCell>
                           <TableCell>
-                            <Badge variant={item.role === "owner" ? "default" : "secondary"}>{item.role}</Badge>
+                            <Badge variant={item.role === "owner" ? "default" : "secondary"}>
+                              {formatWorkspaceRoleLabel(item.role)}
+                            </Badge>
                           </TableCell>
                           <TableCell>{formatDateLabel(item.joinedAt)}</TableCell>
                           <TableCell className="text-right">{item.assignedCustomerCount ?? 0}</TableCell>

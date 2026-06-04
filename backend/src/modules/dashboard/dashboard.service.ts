@@ -21,6 +21,7 @@ import {
   orders,
   products,
 } from "../../db/schema";
+import { businessDate } from "../../lib/sql-helpers";
 import {
   resolveEffectiveAccessProfile,
   type EffectiveAccessProfile,
@@ -583,19 +584,19 @@ export async function getDashboardChartService(input: DashboardInput) {
     // revenue & orders per day from successful orders
     db
       .select({
-        date: sql<string>`DATE(${orders.createdAt})`,
+        date: businessDate(orders.createdAt),
         revenue: sql<number>`COALESCE(SUM(${orders.total}), 0)`,
         orders: count(),
       })
       .from(orders)
       .where(and(orgCond, ...successConds, ...ownConds, ...dateConds))
-      .groupBy(sql`DATE(${orders.createdAt})`),
+      .groupBy(businessDate(orders.createdAt)),
 
     // new customers per day — only if user has customer:view
     access.customerScope
       ? db
           .select({
-            date: sql<string>`DATE(${customers.createdAt})`,
+            date: businessDate(customers.createdAt),
             newCustomers: count(),
           })
           .from(customers)
@@ -606,14 +607,14 @@ export async function getDashboardChartService(input: DashboardInput) {
               ...dateConditions(customers.createdAt, from, to)
             )
           )
-          .groupBy(sql`DATE(${customers.createdAt})`)
+          .groupBy(businessDate(customers.createdAt))
       : Promise.resolve([]),
 
     // cashIn from incomes — only if user has cashflow:view
     access.cashflowScope
       ? db
           .select({
-            date: sql<string>`DATE(${incomes.createdAt})`,
+            date: businessDate(incomes.createdAt),
             cashIn: sql<number>`COALESCE(SUM(${incomes.amount}), 0)`,
           })
           .from(incomes)
@@ -623,14 +624,14 @@ export async function getDashboardChartService(input: DashboardInput) {
               ...dateConditions(incomes.createdAt, from, to)
             )
           )
-          .groupBy(sql`DATE(${incomes.createdAt})`)
+          .groupBy(businessDate(incomes.createdAt))
       : Promise.resolve([]),
 
     // cashOut from expenses — only if user has cashflow:view
     access.cashflowScope
       ? db
           .select({
-            date: sql<string>`DATE(${expenses.createdAt})`,
+            date: businessDate(expenses.createdAt),
             cashOut: sql<number>`COALESCE(SUM(${expenses.amount}), 0)`,
           })
           .from(expenses)
@@ -640,14 +641,14 @@ export async function getDashboardChartService(input: DashboardInput) {
               ...dateConditions(expenses.createdAt, from, to)
             )
           )
-          .groupBy(sql`DATE(${expenses.createdAt})`)
+          .groupBy(businessDate(expenses.createdAt))
       : Promise.resolve([]),
 
     // distinct buyers per day — requires customer:view (customer analytics)
     access.customerScope
       ? db
           .select({
-            date: sql<string>`DATE(${orders.createdAt})`,
+            date: businessDate(orders.createdAt),
             buyers: countDistinct(orders.customerId),
           })
           .from(orders)
@@ -660,20 +661,20 @@ export async function getDashboardChartService(input: DashboardInput) {
               ...dateConds
             )
           )
-          .groupBy(sql`DATE(${orders.createdAt})`)
+          .groupBy(businessDate(orders.createdAt))
       : Promise.resolve([]),
 
     // cost per day: SUM(oi.quantity * p.costPrice) grouped by order date
     db
       .select({
-        date: sql<string>`DATE(${orders.createdAt})`,
+        date: businessDate(orders.createdAt),
         cost: sql<number>`COALESCE(SUM(${orderItems.quantity} * ${products.costPrice}), 0)`,
       })
       .from(orderItems)
       .innerJoin(orders, eq(orders.id, orderItems.orderId))
       .innerJoin(products, eq(products.id, orderItems.productId))
       .where(and(orgCond, ...successConds, ...ownConds, ...dateConds))
-      .groupBy(sql`DATE(${orders.createdAt})`),
+      .groupBy(businessDate(orders.createdAt)),
   ]);
 
   // Build lookup maps keyed by date string (YYYY-MM-DD)

@@ -128,6 +128,35 @@ Docker URLs:
 - Prometheus metrics: `http://localhost:14000/metrics`
 - Mail inbox (Mailpit): `http://localhost:18025`
 
+## Production Deployment
+
+Trevo includes a basic production deployment path for a single VPS with Docker
+Compose, Caddy, real SMTP, and two subdomains:
+
+- `app.example.com`
+- `api.example.com`
+
+Files:
+
+- [`.env.production.example`](/d:/Trevo/.env.production.example)
+- [`backend/.env.production.example`](/d:/Trevo/backend/.env.production.example)
+- [`docker-compose.prod.yml`](/d:/Trevo/docker-compose.prod.yml)
+- [`deploy/Caddyfile`](/d:/Trevo/deploy/Caddyfile)
+- [`docs/deploy-production.md`](/d:/Trevo/docs/deploy-production.md)
+
+Bring up the production stack:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+```
+
+Important:
+
+- replace every placeholder secret before deploy
+- use a real SMTP provider
+- do not use Mailpit in production
+- point `APP_BASE_URL` and `FRONTEND_BASE_URL` to real HTTPS domains
+
 ## Seed Demo Data
 
 ```bash
@@ -173,6 +202,8 @@ Used by Docker Compose:
 - `PUBLIC_PAYMENT_SECRET`
 - `REDIS_URL`
 
+For a real deployment, start from [`.env.production.example`](/d:/Trevo/.env.production.example).
+
 ### Backend `backend/.env`
 
 Important variables:
@@ -206,6 +237,7 @@ Important variables:
 - `UPLOAD_PUBLIC_BASE_URL`
 
 See [backend/.env.example](/d:/Trevo/backend/.env.example) for the full template.
+For a real deployment, start from [backend/.env.production.example](/d:/Trevo/backend/.env.production.example).
 
 ### Forgot Password In Local Dev
 
@@ -235,6 +267,23 @@ http://localhost:18025
 ```
 
 4. Submit `Forgot password` in Trevo, then open the reset email from Mailpit.
+
+### Real SMTP Outside Local Dev
+
+For staging/production, replace Mailpit with a real SMTP provider in
+[backend/.env.production.example](/d:/Trevo/backend/.env.production.example),
+for example:
+
+```env
+SMTP_HOST=smtp.brevo.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=your-smtp-username
+SMTP_PASS=your-smtp-password
+EMAIL_FROM=Trevo <no-reply@example.com>
+FRONTEND_BASE_URL=https://app.example.com
+APP_BASE_URL=https://api.example.com
+```
 
 ### Frontend
 

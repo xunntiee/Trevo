@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { env } from "../config/env";
 import { db } from "../db";
 import { orderDailyMetrics } from "../db/schema";
 import { logger } from "./logger";
@@ -30,7 +31,7 @@ export async function refreshOrderDailyMetricsTx(
         SELECT *
         FROM orders
         WHERE organization_id = ${input.organizationId}
-          AND date(created_at) = ${dateLiteral}::date
+          AND date(created_at AT TIME ZONE ${env.BUSINESS_TIMEZONE}) = ${dateLiteral}::date
       ),
       successful_orders AS (
         SELECT *
@@ -84,19 +85,19 @@ export async function refreshOrderDailyMetricsTx(
         SELECT COUNT(*)::int AS new_customers
         FROM customers
         WHERE organization_id = ${input.organizationId}
-          AND date(created_at) = ${dateLiteral}::date
+          AND date(created_at AT TIME ZONE ${env.BUSINESS_TIMEZONE}) = ${dateLiteral}::date
       ),
       income_stats AS (
         SELECT COALESCE(SUM(amount), 0)::bigint AS cash_in
         FROM incomes
         WHERE organization_id = ${input.organizationId}
-          AND date(created_at) = ${dateLiteral}::date
+          AND date(created_at AT TIME ZONE ${env.BUSINESS_TIMEZONE}) = ${dateLiteral}::date
       ),
       expense_stats AS (
         SELECT COALESCE(SUM(amount), 0)::bigint AS cash_out
         FROM expenses
         WHERE organization_id = ${input.organizationId}
-          AND date(created_at) = ${dateLiteral}::date
+          AND date(created_at AT TIME ZONE ${env.BUSINESS_TIMEZONE}) = ${dateLiteral}::date
       )
     INSERT INTO order_daily_metrics (
       organization_id, metric_date,

@@ -12,8 +12,9 @@ drift, read in this order:
 3. [`codebase.md`](./codebase.md)
 4. [`code-standard.md`](./code-standard.md)
 5. [`demo-setup.md`](./demo-setup.md)
-6. [`roadmap.md`](./roadmap.md)
-7. [`load-testing.md`](./load-testing.md)
+6. [`deploy-production.md`](./deploy-production.md)
+7. [`roadmap.md`](./roadmap.md)
+8. [`load-testing.md`](./load-testing.md)
 
 ## Active Planning Docs
 

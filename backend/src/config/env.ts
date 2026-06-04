@@ -87,6 +87,11 @@ const envSchema = z.object({
 
   // Frontend URL for building links in emails
   FRONTEND_BASE_URL: z.string().url().default("http://127.0.0.1:6517"),
+
+  // Timezone dùng cho mọi day-bucket aggregation (dashboard, daily metrics).
+  // Postgres server thường ở UTC; user VN ở UTC+7. Nếu không set TZ explicit,
+  // đơn lúc 6:59 sáng VN sẽ bị tính sang ngày trước trong UTC → báo cáo lệch.
+  BUSINESS_TIMEZONE: z.string().default("Asia/Ho_Chi_Minh"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

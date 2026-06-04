@@ -1,0 +1,109 @@
+# Production Deploy Guide
+
+This guide is the minimum production deployment path for Trevo on a single VPS
+with Docker Compose and two subdomains:
+
+- `app.example.com` for the frontend
+- `api.example.com` for the backend
+
+## 1. Prepare the server
+
+- Ubuntu 22.04 or 24.04
+- Docker Engine
+- Docker Compose
+- ports `80` and `443` open
+
+## 2. Prepare DNS
+
+Point both subdomains to the same public server IP:
+
+- `app.example.com`
+- `api.example.com`
+
+## 3. Prepare production env files
+
+Copy the example files:
+
+```bash
+cp .env.production.example .env.production
+cp backend/.env.production.example backend/.env.production
+```
+
+At minimum, replace:
+
+- `APP_DOMAIN`
+- `API_DOMAIN`
+- `DB_PASSWORD`
+- `BETTER_AUTH_SECRET`
+- `PUBLIC_PAYMENT_SECRET`
+- `SMTP_HOST`
+- `SMTP_PORT`
+- `SMTP_SECURE`
+- `SMTP_USER`
+- `SMTP_PASS`
+- `EMAIL_FROM`
+- `VNPAY_TMN_CODE`
+- `VNPAY_HASH_SECRET`
+
+Important:
+
+- do not keep `localhost`
+- do not keep `ngrok`
+- do not use Mailpit in production
+- use a real SMTP provider
+
+## 4. Bring up the production stack
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+```
+
+The production stack includes:
+
+- `postgres`
+- `redis`
+- `migrate`
+- `backend`
+- `frontend`
+- `caddy`
+
+`Caddy` terminates HTTPS and proxies:
+
+- `https://app.example.com` -> `frontend:7617`
+- `https://api.example.com` -> `backend:4000`
+
+## 5. Verify after deploy
+
+Check:
+
+- `https://api.example.com/health/live`
+- `https://api.example.com/health/ready`
+- `https://api.example.com/docs`
+- `https://app.example.com`
+
+Then test:
+
+1. login
+2. forgot password with real SMTP
+3. public order
+4. VNPay callback
+5. POS order
+
+## 6. Backups
+
+Before public launch, set up:
+
+- PostgreSQL dump backups
+- upload volume backups
+
+Trevo production volumes in the compose file:
+
+- `trevo-prod-db-data`
+- `trevo-prod-uploads`
+
+## 7. Notes
+
+- The current BullMQ workers still run in the backend process. This is good
+  enough for a first deployment, but a dedicated worker container is the next
+  hardening step.
+- Keep `backend/.env.production` out of git.

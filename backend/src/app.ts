@@ -144,6 +144,11 @@ const authLimiter = rateLimit({
 });
 
 app.use("/api/auth", authLimiter, passwordPolicyMiddleware);
+app.all("/api/auth/organization/create-invitation", (req, res) => {
+  // Backward-compatible alias for older Better Auth organization clients.
+  req.url = "/organization/invite-member";
+  return authHandler(req, res);
+});
 app.all("/api/auth/*", (req, res) => authHandler(req, res));
 
 // --- Application routes ---
