@@ -249,7 +249,7 @@ export default function RevenueReportPage() {
   const topCustomers: DashboardTopCustomer[] = topCustomersQ.data ?? [];
   const topProducts: DashboardTopProduct[] = topProductsQ.data ?? [];
 
-  const orgName = orgMeta.legalName || workspaceOrg?.name || "Doanh nghiep";
+  const orgName = orgMeta.legalName || workspaceOrg?.name || "Doanh nghiệp";
   const printedAt = new Intl.DateTimeFormat("vi-VN", {
     dateStyle: "long",
     timeStyle: "short",
@@ -296,7 +296,7 @@ export default function RevenueReportPage() {
             className="gap-2 bg-gray-900 text-white hover:bg-gray-800"
           >
             <Printer className="size-4" />
-            In / Luu PDF
+            In / Lưu PDF
           </Button>
         </div>
       </div>
@@ -329,15 +329,15 @@ export default function RevenueReportPage() {
 
           <div className="mt-6 text-center">
             <h2 className="text-xl font-bold uppercase tracking-wide">
-              Bao cao doanh thu
+              Báo cáo doanh thu
             </h2>
             <p className="mt-1 text-sm text-gray-600">
-              Ky: {PERIOD_LABELS[period]} &mdash;{" "}
-              {formatDateLabel(windowRange.displayStart)} den{" "}
+              Kỳ: {PERIOD_LABELS[period]} &mdash;{" "}
+              {formatDateLabel(windowRange.displayStart)} đến{" "}
               {formatDateLabel(windowRange.displayEnd)}
             </p>
             <p className="mt-1 text-xs text-gray-500">
-              Xuat luc: {printedAt}
+              Xuất lúc: {printedAt}
             </p>
           </div>
         </header>
@@ -345,12 +345,12 @@ export default function RevenueReportPage() {
         {/* == Section 1: Summary metrics == */}
         <section className="mb-8">
           <h3 className="mb-4 text-base font-bold uppercase tracking-wide border-b border-gray-300 pb-2">
-            1. Tong hop kinh doanh
+            1. Tổng hợp kinh doanh
           </h3>
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <MetricBox
-              label="Tong doanh thu"
+              label="Tổng doanh thu"
               value={formatCurrency(current.revenue)}
               delta={formatPercentDelta(current.revenue, previous.revenue)}
             />
@@ -424,7 +424,7 @@ export default function RevenueReportPage() {
         {dailyRows.length > 0 && (
           <section className="mb-8">
             <h3 className="mb-4 text-base font-bold uppercase tracking-wide border-b border-gray-300 pb-2">
-              3. Chi tiet theo ngay{dailyRows.length < chartRows.length ? ` (${dailyRows.length} ngay gan nhat)` : ""}
+              3. Chi tiết theo ngày{dailyRows.length < chartRows.length ? ` (${dailyRows.length} ngày gần nhất)` : ""}
             </h3>
 
             <table className="w-full border-collapse text-sm">
@@ -577,17 +577,17 @@ export default function RevenueReportPage() {
         <footer className="mt-12 border-t-2 border-gray-900 pt-6">
           <div className="grid grid-cols-2 gap-8">
             <div className="text-center">
-              <p className="text-sm font-semibold">Nguoi lap bao cao</p>
+              <p className="text-sm font-semibold">Người lập báo cáo</p>
               <p className="mt-16 text-sm">..................................</p>
             </div>
             <div className="text-center">
-              <p className="text-sm font-semibold">Giam doc / Chu cua hang</p>
+              <p className="text-sm font-semibold">Giám đốc / Chủ cửa hàng</p>
               <p className="mt-16 text-sm">..................................</p>
             </div>
           </div>
 
           <p className="mt-8 text-center text-xs text-gray-400">
-            Bao cao duoc tao tu dong boi Trevo &mdash; He thong quan ly ban hang
+            Báo cáo được tạo tự động bởi Trevo &mdash; Hệ thống quản lý bán hàng
           </p>
         </footer>
       </div>
@@ -645,7 +645,7 @@ function MetricBox({
       <p className="mt-1 text-lg font-bold text-gray-900">{value}</p>
       {delta && (
         <p className={`mt-0.5 text-xs ${delta.startsWith("+") ? "text-emerald-600" : delta.startsWith("-") ? "text-red-600" : "text-gray-500"}`}>
-          {delta} so voi ky truoc
+          {delta} so với kỳ trước
         </p>
       )}
     </div>

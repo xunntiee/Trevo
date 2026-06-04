@@ -855,9 +855,9 @@ export default function SystemOrganizationPage() {
             <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
-                  <CardTitle className="text-base">Invite va loi moi dang cho</CardTitle>
+                  <CardTitle className="text-base">Lời mời đang chờ</CardTitle>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Theo doi cac loi moi tham gia workspace va thu hoi loi moi chua duoc chap nhan.
+                    Theo dõi các lời mời tham gia workspace và thu hồi lời mời chưa được chấp nhận.
                   </p>
                 </div>
                 <Badge variant="outline">{pendingInvitationCount} pending</Badge>
@@ -866,7 +866,7 @@ export default function SystemOrganizationPage() {
                 {canManageMemberLifecycle ? (
                   <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_auto]">
                     <div className="space-y-2">
-                      <Label htmlFor="invite-email">Email thanh vien</Label>
+                      <Label htmlFor="invite-email">Email thành viên</Label>
                       <Input
                         id="invite-email"
                         value={inviteEmail}
@@ -880,13 +880,13 @@ export default function SystemOrganizationPage() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="invite-role">Vai tro</Label>
+                      <Label htmlFor="invite-role">Vai trò</Label>
                       <Select
                         value={inviteRole}
                         onValueChange={(value: "member" | "owner") => setInviteRole(value)}
                       >
                         <SelectTrigger id="invite-role">
-                          <SelectValue placeholder="Chon vai tro" />
+                          <SelectValue placeholder="Chọn vai trò" />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="member">member</SelectItem>
@@ -901,7 +901,7 @@ export default function SystemOrganizationPage() {
                         onClick={() => inviteMemberMutation.mutate()}
                       >
                         <Plus className="mr-2 size-4" />
-                        {inviteMemberMutation.isPending ? "Dang gui..." : "Moi thanh vien"}
+                        {inviteMemberMutation.isPending ? "Đang gửi..." : "Mời thành viên"}
                       </Button>
                     </div>
                   </div>
@@ -911,18 +911,18 @@ export default function SystemOrganizationPage() {
 
                 {invitations.length === 0 ? (
                   <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-                    Chua co loi moi nao duoc tao cho workspace nay.
+                    Chưa có lời mời nào được tạo cho workspace này.
                   </div>
                 ) : (
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Email</TableHead>
-                        <TableHead>Vai tro</TableHead>
-                        <TableHead>Trang thai</TableHead>
-                        <TableHead>Tao luc</TableHead>
-                        <TableHead>Het han</TableHead>
-                        {canManageMemberLifecycle ? <TableHead className="text-right">Thao tac</TableHead> : null}
+                        <TableHead>Vai trò</TableHead>
+                        <TableHead>Trạng thái</TableHead>
+                        <TableHead>Tạo lúc</TableHead>
+                        <TableHead>Hết hạn</TableHead>
+                        {canManageMemberLifecycle ? <TableHead className="text-right">Thao tác</TableHead> : null}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -978,9 +978,9 @@ export default function SystemOrganizationPage() {
             <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
-                  <CardTitle className="text-base">Danh sach thanh vien</CardTitle>
+                  <CardTitle className="text-base">Danh sách thành viên</CardTitle>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Quan ly ho so noi bo, phong ban, vai tro va trang thai tham gia.
+                    Quản lý hồ sơ nội bộ, phòng ban, vai trò và trạng thái tham gia.
                   </p>
                 </div>
               </CardHeader>
@@ -1057,7 +1057,7 @@ export default function SystemOrganizationPage() {
                                     onClick={() => setRemoveMemberTarget(item)}
                                   >
                                     <Trash2 className="mr-2 size-4" />
-                                    Xoa
+                                    Xóa
                                   </Button>
                                 ) : null}
                               </div>
@@ -1401,7 +1401,7 @@ export default function SystemOrganizationPage() {
             setRemoveMemberTarget(null);
           }
         }}
-        title="Xoa thanh vien khoi workspace?"
+        title="Xóa thành viên khỏi workspace?"
         description={
           removeMemberTarget
             ? `Thành viên "${removeMemberTarget.name}" sẽ mất quyền truy cập vào workspace hiện tại.`

@@ -48,7 +48,7 @@ function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: s
 }
 
 function getPaymentButtonLabel() {
-  return "Thanh toan qua VNPAY";
+  return "Thanh toán qua VNPAY";
 }
 export default function PublicOrderPage() {
   const { orgSlug, orderId } = useParams();
@@ -498,7 +498,7 @@ export default function PublicOrderPage() {
                         disabled={initPaymentMutation.isPending}
                       >
                         {initPaymentMutation.isPending
-                          ? "Dang khoi tao..."
+                          ? "Đang khởi tạo..."
                           : getPaymentButtonLabel()}
                       </Button>
                     ) : null}

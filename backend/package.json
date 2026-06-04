@@ -12,7 +12,6 @@
     "db:studio": "drizzle-kit studio",
     "demo:seed": "npm run build && node dist/scripts/seed-demo.js",
     "demo:reset": "npm run build && node dist/scripts/reset-demo.js",
-    "demo:nexis": "npm run build && node dist/scripts/seed-nexis-demo.js",
     "test": "npm run test:unit && npm run test:integration",
     "test:unit": "jest --config jest.config.cjs --runInBand",
     "test:unit:watch": "jest --config jest.config.cjs --watch",

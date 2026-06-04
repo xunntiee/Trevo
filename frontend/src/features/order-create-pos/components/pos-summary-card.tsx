@@ -41,22 +41,22 @@ export function PosSummaryCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Tong ket</CardTitle>
+        <CardTitle className="text-base">Tổng kết</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
-        <SummaryRow label="Tam tinh" value={formatCurrency(subtotal)} />
+        <SummaryRow label="Tạm tính" value={formatCurrency(subtotal)} />
         <SummaryRow
-          label="Giam gia thu cong"
+          label="Giảm giá thủ công"
           value={`- ${formatCurrency(effectiveManualDiscount)}`}
         />
         <SummaryRow
-          label={selectedPromotion ? `Ma ${selectedPromotion.code}` : "Khuyen mai"}
+          label={selectedPromotion ? `Mã ${selectedPromotion.code}` : "Khuyến mãi"}
           value={`- ${formatCurrency(effectivePromotionDiscount)}`}
         />
         <SummaryRow label="VAT (10%)" value={formatCurrency(taxTotal)} />
-        <SummaryRow label="Phi giao hang" value={formatCurrency(shippingFee)} />
+        <SummaryRow label="Phí giao hàng" value={formatCurrency(shippingFee)} />
         <div className="my-2 border-t" />
-        <SummaryRow label="Tong cong" value={formatCurrency(total)} strong />
+        <SummaryRow label="Tổng cộng" value={formatCurrency(total)} strong />
       </CardContent>
     </Card>
   );

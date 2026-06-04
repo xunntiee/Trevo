@@ -139,12 +139,6 @@ Demo accounts:
 - Owner: `owner.demo@trevo.local` / `TrevoDemo123!`
 - Member: `staff.demo@trevo.local` / `TrevoDemo123!`
 
-Additional dataset for thesis/demo:
-
-```bash
-npm run demo:nexis
-```
-
 Reset demo data:
 
 ```bash
@@ -157,7 +151,6 @@ npm run demo:reset
 npm run dev
 npm run db:migrate
 npm run demo:seed
-npm run demo:nexis
 npm run docker:up
 npm run docker:migrate
 npm run docker:down

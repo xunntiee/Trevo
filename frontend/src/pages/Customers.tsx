@@ -799,7 +799,7 @@ export default function CustomersPage() {
                   className="bg-muted/40"
                 />
                 <p className="text-xs text-muted-foreground">
-                  1 diem cho moi 10.000 VND doanh thu hop le cua khach hang.
+                  1 điểm cho mỗi 10.000 VND doanh thu hợp lệ của khách hàng.
                 </p>
               </div>
               <div className="space-y-2 md:col-span-2">

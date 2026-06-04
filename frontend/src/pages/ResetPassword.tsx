@@ -73,6 +73,13 @@ export default function ResetPasswordPage() {
         toast.error(error.message || "Đặt lại mật khẩu thất bại. Liên kết có thể đã hết hạn.");
         return;
       }
+
+      try {
+        await authClient.signOut();
+      } catch {
+        // Session may already be revoked on the server; ignore sign-out errors here.
+      }
+
       toast.success("Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.");
       navigate("/login", { replace: true });
     } catch (err) {

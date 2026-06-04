@@ -156,24 +156,24 @@ export default function SystemSettingsPage() {
 
       <Card className="border-amber-200 bg-amber-50/30 shadow-sm shadow-black/[0.02] dark:border-amber-800/50 dark:bg-amber-950/10">
         <CardHeader className="space-y-3">
-          <CardTitle className="text-base">Cau hinh VNPAY</CardTitle>
+          <CardTitle className="text-base">Cấu hình VNPAY</CardTitle>
           <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <div>
-              <p className="font-medium">Bank transfer da duoc loai bo</p>
+              <p className="font-medium">Bank transfer đã được loại bỏ</p>
               <p className="mt-0.5 text-xs">
-                Public order va thanh toan cong khai gio chi con VNPAY sandbox. De thanh toan live,
-                can cau hinh VNPAY_TMN_CODE, VNPAY_HASH_SECRET va public URL cho backend.
+                Public order và thanh toán công khai giờ chỉ còn VNPAY sandbox. Để thanh toán live,
+                cần cấu hình VNPAY_TMN_CODE, VNPAY_HASH_SECRET và public URL cho backend.
               </p>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label>Phuong thuc thanh toan cong khai</Label>
+            <Label>Phương thức thanh toán công khai</Label>
             <Input value="VNPAY sandbox" readOnly />
             <p className="text-xs text-muted-foreground">
-              Trevo se redirect khach sang VNPAY va doi trang thai don hang qua return/IPN.
+              Trevo sẽ redirect khách sang VNPAY và đổi trạng thái đơn hàng qua return/IPN.
             </p>
           </div>
 
@@ -183,7 +183,7 @@ export default function SystemSettingsPage() {
               VNPAY return URL
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              Browser cua khach se quay ve URL nay sau khi thanh toan xong tren VNPAY sandbox.
+              Browser của khách sẽ quay về URL này sau khi thanh toán xong trên VNPAY sandbox.
             </p>
             <div className="mt-3 flex gap-2">
               <Input value={paymentReturnUrl} readOnly />
@@ -199,7 +199,7 @@ export default function SystemSettingsPage() {
               VNPAY IPN URL
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              VNPAY se goi server-to-server vao URL nay de Trevo cap nhat paymentStatus chinh xac.
+              VNPAY sẽ gọi server-to-server vào URL này để Trevo cập nhật paymentStatus chính xác.
             </p>
             <div className="mt-3 flex gap-2">
               <Input value={paymentIpnUrl} readOnly />

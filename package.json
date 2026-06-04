@@ -10,7 +10,6 @@
     "db:migrate": "npm run db:migrate --prefix backend",
     "demo:seed": "npm run demo:seed --prefix backend",
     "demo:reset": "npm run demo:reset --prefix backend",
-    "demo:nexis": "npm run demo:nexis --prefix backend",
     "docker:up": "docker compose up -d",
     "docker:migrate": "docker compose run --rm migrate",
     "docker:down": "docker compose down",
