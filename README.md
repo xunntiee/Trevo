@@ -12,7 +12,7 @@ Hệ thống quản lý bán hàng đa-tổ-chức (multi-organization) cho cử
 - External API key cho integration B2B
 - Dashboard analytics với daily metrics aggregate
 - Hoá đơn in (print-friendly), email reset password
-- Health checks, Prometheus metrics, Docker compose
+- Health checks (DB + Redis readiness), Prometheus metrics, Docker compose
 
 ## Stack
 
@@ -21,6 +21,7 @@ Hệ thống quản lý bán hàng đa-tổ-chức (multi-organization) cho cử
 - **Queue**: BullMQ trên Redis (email, public-order cleanup, cashflow sync, metrics refresh, payment events)
 - **Cache**: Redis (catalog + dashboard)
 - **Observability**: Winston structured logs, Prometheus metrics, request IDs, Swagger UI
+- **Error tracking**: optional Sentry integration via environment variables
 - **Auth**: Better Auth với organization plugin (multi-tenant) + hooks (last-owner guard)
 - **Encoding**: Money = `bigint` (whole VND), structured fields = `jsonb`, business timezone `Asia/Ho_Chi_Minh`
 - **Testing**: Jest (backend unit), Vitest (frontend unit), integration smoke flows
@@ -167,6 +168,7 @@ Important:
 
 - replace every placeholder secret before deploy
 - use a real SMTP provider
+- optionally configure `SENTRY_DSN` for production error tracking
 - do not use Mailpit in production
 - point `APP_BASE_URL` and `FRONTEND_BASE_URL` to real HTTPS domains
 
@@ -232,6 +234,10 @@ Important variables:
 - `PUBLIC_ORDER_CLEANUP_INTERVAL_SECONDS`
 - `EXTERNAL_API_RATE_LIMIT`
 - `REDIS_URL`
+- `SENTRY_DSN`
+- `SENTRY_ENVIRONMENT`
+- `SENTRY_RELEASE`
+- `SENTRY_TRACES_SAMPLE_RATE`
 - `CACHE_PUBLIC_PRODUCTS_TTL_SECONDS`
 - `CACHE_EXTERNAL_PRODUCTS_TTL_SECONDS`
 - `CACHE_EXTERNAL_CATEGORIES_TTL_SECONDS`
@@ -251,6 +257,20 @@ Important variables:
 
 See [backend/.env.example](/d:/Trevo/backend/.env.example) for the full template.
 For a real deployment, start from [backend/.env.production.example](/d:/Trevo/backend/.env.production.example).
+
+### CI
+
+Trevo already includes a GitHub Actions workflow at
+[`.github/workflows/ci.yml`](/d:/Trevo/.github/workflows/ci.yml) that runs:
+
+- backend build
+- frontend build
+- frontend unit tests
+- database migrations
+- backend integration tests
+- five-flow smoke tests
+- Redis cache smoke test
+- Docker stack smoke verification
 
 ### Forgot Password In Local Dev
 

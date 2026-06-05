@@ -5,7 +5,7 @@ import { logger } from "./logger";
 let client: RedisClientType | null = null;
 let connectPromise: Promise<RedisClientType | null> | null = null;
 
-function isCacheEnabled() {
+export function isCacheEnabled() {
   return Boolean(env.REDIS_URL);
 }
 
@@ -160,6 +160,43 @@ async function delByPrefix(prefix: string) {
       message: error instanceof Error ? error.message : String(error),
     });
     return 0;
+  }
+}
+
+export async function pingCacheConnection() {
+  if (!isCacheEnabled()) {
+    return {
+      configured: false,
+      reachable: true,
+      message: "redis_not_configured",
+    } as const;
+  }
+
+  const activeClient = await getClient();
+  if (!activeClient) {
+    return {
+      configured: true,
+      reachable: false,
+      message: "redis_unavailable",
+    } as const;
+  }
+
+  try {
+    const response = await activeClient.ping();
+    return {
+      configured: true,
+      reachable: response === "PONG",
+      message: response === "PONG" ? "redis_ok" : "redis_unavailable",
+    } as const;
+  } catch (error) {
+    logger.warn("Redis cache ping failed", {
+      message: error instanceof Error ? error.message : String(error),
+    });
+    return {
+      configured: true,
+      reachable: false,
+      message: "redis_unavailable",
+    } as const;
   }
 }
 

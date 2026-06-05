@@ -24,6 +24,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +54,9 @@ jobs:
       - name: Build frontend
         run: npm run build --prefix frontend
 
+      - name: Run frontend unit tests
+        run: npm run test:unit --prefix frontend
+
       - name: Run database migrations
         run: npm run db:migrate
         env:
@@ -65,6 +77,12 @@ jobs:
           PUBLIC_PAYMENT_SECRET: ci-test-payment-secret-not-for-production
           PORT: 4001
           APP_BASE_URL: http://localhost:4001
+
+      - name: Run Redis cache smoke test
+        run: npm run test:cache --prefix backend
+        env:
+          DATABASE_URL: postgresql://trevo:ci_test_password@localhost:5433/trevo_db
+          REDIS_URL: redis://localhost:6379
 
   docker-smoke:
     runs-on: ubuntu-latest

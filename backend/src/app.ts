@@ -9,6 +9,7 @@ import { env } from "./config/env";
 import { db } from "./db";
 import { authHandler } from "./controllers/auth.controller";
 import { openApiDocument } from "./docs/openapi";
+import { isCacheEnabled, pingCacheConnection } from "./lib/cache";
 import { getPrometheusMetrics, metricsMiddleware, prometheusContentType } from "./lib/metrics";
 import { externalApiAuthMiddleware } from "./middlewares/external-api-auth.middleware";
 import { externalRateLimitMiddleware } from "./middlewares/external-rate-limit.middleware";
@@ -22,6 +23,40 @@ import publicOrderRouter from "./modules/public-order/public-order.route";
 import v1Router from "./routes/v1.router";
 
 export const app = express();
+
+async function getDependencyHealth() {
+  const components = {
+    database: {
+      configured: true,
+      status: "down" as "up" | "down",
+    },
+    redis: {
+      configured: isCacheEnabled(),
+      status: "up" as "up" | "down",
+      reason: isCacheEnabled() ? undefined : "redis_not_configured",
+    },
+  };
+
+  try {
+    await db.execute(sql`SELECT 1`);
+    components.database.status = "up";
+  } catch {
+    components.database.status = "down";
+  }
+
+  if (components.redis.configured) {
+    const redisState = await pingCacheConnection();
+    components.redis.status = redisState.reachable ? "up" : "down";
+    components.redis.reason = redisState.message;
+  }
+
+  return {
+    ready:
+      components.database.status === "up"
+      && (!components.redis.configured || components.redis.status === "up"),
+    components,
+  };
+}
 
 // --- Security headers ---
 app.use(
@@ -75,30 +110,40 @@ app.get("/health/live", (_req, res) => {
 
 // Kubernetes/Docker readiness — verifies DB connectivity.
 app.get("/health/ready", async (_req, res) => {
-  try {
-    await db.execute(sql`SELECT 1`);
-    res.json({ status: "ready" });
-  } catch {
-    res.status(503).json({ status: "not_ready", reason: "database_unavailable" });
+  const { ready, components } = await getDependencyHealth();
+  if (ready) {
+    res.json({ status: "ready", components });
+    return;
   }
+
+  const reason = components.database.status !== "up"
+    ? "database_unavailable"
+    : "redis_unavailable";
+  res.status(503).json({ status: "not_ready", reason, components });
 });
 
 // Combined health for monitoring dashboards.
 app.get("/health", async (_req, res) => {
-  try {
-    await db.execute(sql`SELECT 1`);
+  const { ready, components } = await getDependencyHealth();
+  if (ready) {
     res.json({
       status: "healthy",
       uptime: process.uptime(),
       time: new Date().toISOString(),
       service: "trevo-backend",
+      components,
     });
-  } catch (error) {
-    res.status(503).json({
-      status: "unhealthy",
-      reason: error instanceof Error ? error.message : "unknown",
-    });
+    return;
   }
+
+  const reason = components.database.status !== "up"
+    ? "database_unavailable"
+    : "redis_unavailable";
+  res.status(503).json({
+    status: "unhealthy",
+    reason,
+    components,
+  });
 });
 
 // Prometheus scrape target for backend observability.

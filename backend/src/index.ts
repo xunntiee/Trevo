@@ -1,12 +1,20 @@
 import { env } from "./config/env";
 import { app } from "./app";
 import { closeCacheConnection } from "./lib/cache";
+import {
+  captureUnhandledError,
+  flushErrorTracking,
+  initializeErrorTracking,
+} from "./lib/error-tracking";
+import { closeExternalRateLimitStore } from "./lib/external-rate-limit-store";
 import { logger } from "./lib/logger";
 import { isQueueEnabled } from "./lib/queue";
 import { startBackgroundWorkers, stopBackgroundWorkers } from "./jobs/worker";
 import { startPublicOrderCleanupJob } from "./modules/public-order/public-order.cleanup";
 
 const port = env.PORT;
+
+initializeErrorTracking();
 
 const server = app.listen(port, () => {
   logger.info("Server started", {
@@ -37,6 +45,8 @@ function shutdown(signal: string) {
     }
     await stopBackgroundWorkers();
     await closeCacheConnection();
+    await closeExternalRateLimitStore();
+    await flushErrorTracking();
     process.exit(0);
   });
 
@@ -49,3 +59,16 @@ function shutdown(signal: string) {
 
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("unhandledRejection", (reason) => {
+  logger.error("Unhandled promise rejection", {
+    message: reason instanceof Error ? reason.message : String(reason),
+  });
+  captureUnhandledError(reason);
+});
+process.on("uncaughtException", (error) => {
+  logger.error("Uncaught exception", {
+    message: error.message,
+    ...(process.env.NODE_ENV !== "production" ? { stack: error.stack } : {}),
+  });
+  captureUnhandledError(error);
+});

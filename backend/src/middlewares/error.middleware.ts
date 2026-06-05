@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from "express";
+import { captureUnhandledError } from "../lib/error-tracking";
 import { HttpError } from "../lib/http-error";
 import { logger } from "../lib/logger";
 
@@ -37,6 +38,7 @@ export const errorMiddleware: ErrorRequestHandler = (err, req, res, _next) => {
       ? { stack: err.stack }
       : {}),
   });
+  captureUnhandledError(err, req);
 
   res.status(500).json({
     success: false,

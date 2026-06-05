@@ -24,6 +24,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@sentry/node": "^10.56.0",
     "@types/swagger-ui-express": "^4.1.8",
     "better-auth": "^1.5.2",
     "bullmq": "^5.78.0",

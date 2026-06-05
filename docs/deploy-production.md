@@ -27,6 +27,7 @@ Copy the example files:
 ```bash
 cp .env.production.example .env.production
 cp backend/.env.production.example backend/.env.production
+chmod +x deploy/backup-production.sh deploy/restore-production.sh
 ```
 
 At minimum, replace:
@@ -36,6 +37,7 @@ At minimum, replace:
 - `DB_PASSWORD`
 - `BETTER_AUTH_SECRET`
 - `PUBLIC_PAYMENT_SECRET`
+- `SENTRY_DSN` if you want production error tracking
 - `SMTP_HOST`
 - `SMTP_PORT`
 - `SMTP_SECURE`
@@ -91,10 +93,18 @@ Then test:
 
 ## 6. Backups
 
-Before public launch, set up:
+Trevo now includes production backup helpers:
 
-- PostgreSQL dump backups
-- upload volume backups
+```bash
+./deploy/backup-production.sh
+./deploy/restore-production.sh ./backups/<timestamp>/trevo_db.dump ./backups/<timestamp>/uploads
+```
+
+Recommended:
+
+- run `backup-production.sh` from cron at least daily
+- sync the `backups/` directory to S3/B2 or another off-server storage
+- keep at least 30 days of dumps plus upload snapshots
 
 Trevo production volumes in the compose file:
 
@@ -107,3 +117,4 @@ Trevo production volumes in the compose file:
   enough for a first deployment, but a dedicated worker container is the next
   hardening step.
 - Keep `backend/.env.production` out of git.
+- `/health/ready` now checks both PostgreSQL and Redis when `REDIS_URL` is configured.

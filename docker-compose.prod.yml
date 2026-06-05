@@ -57,6 +57,10 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-replace_with_long_random_better_auth_secret}
       FRONTEND_BASE_URL: https://${APP_DOMAIN:-app.example.com}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
       SMTP_HOST: ${SMTP_HOST:-smtp.brevo.com}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}

@@ -59,6 +59,10 @@ export const openApiDocument = {
           uptime: { type: "number" },
           time: { type: "string", format: "date-time" },
           service: { type: "string" },
+          components: {
+            type: "object",
+            nullable: true,
+          },
         },
       },
       Category: {
@@ -187,7 +191,7 @@ export const openApiDocument = {
         tags: ["Health"],
         summary: "Readiness probe",
         responses: {
-          "200": { description: "Backend can reach PostgreSQL" },
+          "200": { description: "Backend can reach PostgreSQL and Redis when Redis is configured" },
           "503": { description: "Backend is not ready" },
         },
       },
