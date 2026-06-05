@@ -3,8 +3,23 @@ function resolveDefaultApiBaseUrl() {
     return "http://localhost:4400";
   }
 
-  return `${window.location.protocol}//${window.location.hostname}:4400`;
+  const { protocol, hostname } = window.location;
+
+  if (hostname === "localhost" || hostname === "127.0.0.1") {
+    return `${protocol}//${hostname}:4400`;
+  }
+
+  if (hostname.startsWith("app.")) {
+    return `${protocol}//api.${hostname.slice(4)}`;
+  }
+
+  if (hostname.startsWith("www.")) {
+    return `${protocol}//api.${hostname.slice(4)}`;
+  }
+
+  return `${protocol}//api.${hostname}`;
 }
 
-export const runtimeApiBaseUrl =
-  import.meta.env.VITE_API_BASE_URL ?? resolveDefaultApiBaseUrl();
+const configuredApiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
+
+export const runtimeApiBaseUrl = configuredApiBaseUrl || resolveDefaultApiBaseUrl();

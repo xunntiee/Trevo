@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle, Copy, ExternalLink, HardDrive, Webhook } from "lucide-react";
 import { showError, showSuccess } from "@/lib/toast-helpers";
 import { authClient } from "@/lib/auth-client";
+import { runtimeApiBaseUrl } from "@/lib/runtime-base-url";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PageHeader } from "@/components/page-header";
 import {
@@ -63,7 +64,7 @@ export default function SystemSettingsPage() {
   const metadata = parseOrganizationMetadata(organization?.metadata);
   const frontendBaseUrl = window.location.origin.replace(/\/$/, "");
   const publicOrderUrl = organization?.slug ? `${frontendBaseUrl}/${organization.slug}/order` : "";
-  const publicApiBaseUrl = `${import.meta.env.VITE_API_BASE_URL ?? window.location.origin.replace(/\/$/, "")}/api/public`;
+  const publicApiBaseUrl = `${runtimeApiBaseUrl.replace(/\/$/, "")}/api/public`;
   const paymentReturnUrl = `${publicApiBaseUrl}/payments/vnpay-return`;
   const paymentIpnUrl = `${publicApiBaseUrl}/payments/vnpay-ipn`;
 

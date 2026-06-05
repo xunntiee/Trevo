@@ -244,10 +244,14 @@ export function formatShortDate(date: Date) {
 
 function formatPercentDelta(current: number, previous: number) {
   if (previous <= 0) {
-    return "- 0.0% so với kỳ trước";
+    return current > 0 ? "+100.0% so với kỳ trước" : "0.0% so với kỳ trước";
   }
 
   const delta = ((current - previous) / previous) * 100;
+  if (Math.abs(delta) < 0.05) {
+    return "0.0% so với kỳ trước";
+  }
+
   const prefix = delta > 0 ? "+" : "";
   return `${prefix}${delta.toFixed(1)}% so với kỳ trước`;
 }
@@ -255,7 +259,7 @@ function formatPercentDelta(current: number, previous: number) {
 function formatCountDelta(current: number, previous: number) {
   const delta = current - previous;
   if (delta === 0) {
-    return "- 0 so với kỳ trước";
+    return "0 so với kỳ trước";
   }
 
   const prefix = delta > 0 ? "+" : "";

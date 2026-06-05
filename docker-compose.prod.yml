@@ -28,6 +28,7 @@ services:
     restart: unless-stopped
 
   migrate:
+    image: ${MIGRATE_IMAGE:-trevo-backend-migrate:local}
     build:
       context: ./backend
       target: builder
@@ -40,6 +41,7 @@ services:
     restart: "no"
 
   backend:
+    image: ${BACKEND_IMAGE:-trevo-backend:local}
     build:
       context: ./backend
     container_name: trevo-backend-prod
@@ -93,6 +95,7 @@ services:
     restart: unless-stopped
 
   frontend:
+    image: ${FRONTEND_IMAGE:-trevo-frontend:local}
     build:
       context: ./frontend
       args:

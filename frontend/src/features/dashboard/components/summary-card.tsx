@@ -12,8 +12,12 @@ type SummaryCardProps = {
 };
 
 export function SummaryCard({ title, value, delta, icon: Icon, onClick }: SummaryCardProps) {
-  const isPositive = delta.trim().startsWith("+");
-  const isNegative = delta.trim().startsWith("-") && !delta.trim().startsWith("- 0") && !delta.trim().startsWith("- Theo dõi");
+  const compareMatch = delta.match(/^([+-]?\d[\d.,]*%?)\s+(.*)$/u);
+  const compareValue = compareMatch?.[1] ?? null;
+  const compareText = compareMatch?.[2] ?? delta;
+  const isZero = compareValue ? /^-?0(?:[.,]0+)?%?$/u.test(compareValue) : false;
+  const isPositive = Boolean(compareValue && compareValue.startsWith("+") && !isZero);
+  const isNegative = Boolean(compareValue && compareValue.startsWith("-") && !isZero);
 
   return (
     <Card
@@ -52,19 +56,17 @@ export function SummaryCard({ title, value, delta, icon: Icon, onClick }: Summar
           {isPositive ? (
             <span className="inline-flex items-center gap-0.5 rounded-lg bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
               <ArrowUpRight className="size-3.5" />
-              {delta.split(" ")[0]}
+              {compareValue}
             </span>
           ) : isNegative ? (
             <span className="inline-flex items-center gap-0.5 rounded-lg bg-rose-500/10 px-2 py-0.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
               <ArrowDownRight className="size-3.5" />
-              {delta.split(" ")[0]}
+              {compareValue}
             </span>
           ) : null}
           
           <span className="text-xs text-muted-foreground">
-            {isPositive || isNegative
-              ? delta.substring(delta.indexOf("so với"))
-              : delta}
+            {isPositive || isNegative ? compareText : delta}
           </span>
         </div>
       </CardContent>
