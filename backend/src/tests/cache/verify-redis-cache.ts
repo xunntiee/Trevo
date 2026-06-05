@@ -12,6 +12,7 @@ import {
   buildPublicProductsCacheKey,
 } from "../../lib/catalog-cache";
 import { closeCacheConnection } from "../../lib/cache";
+import { closeExternalRateLimitStore } from "../../lib/external-rate-limit-store";
 
 type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
 
@@ -258,6 +259,7 @@ async function main() {
   } finally {
     server.close();
     await redis.quit();
+    await closeExternalRateLimitStore();
     await closeCacheConnection();
     try {
       await closeDb();

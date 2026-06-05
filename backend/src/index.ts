@@ -8,6 +8,10 @@ import {
 } from "./lib/error-tracking";
 import { closeExternalRateLimitStore } from "./lib/external-rate-limit-store";
 import { logger } from "./lib/logger";
+import {
+  startPaymentEventDeadLetterMonitor,
+  stopPaymentEventDeadLetterMonitor,
+} from "./lib/payment-events-monitor";
 import { isQueueEnabled } from "./lib/queue";
 import { startBackgroundWorkers, stopBackgroundWorkers } from "./jobs/worker";
 import { startPublicOrderCleanupJob } from "./modules/public-order/public-order.cleanup";
@@ -35,6 +39,8 @@ if (isQueueEnabled()) {
   startPublicOrderCleanupJob();
 }
 
+startPaymentEventDeadLetterMonitor();
+
 // Graceful shutdown for Docker/Kubernetes
 function shutdown(signal: string) {
   logger.info("Shutdown signal received", { signal });
@@ -44,6 +50,7 @@ function shutdown(signal: string) {
       process.exit(1);
     }
     await stopBackgroundWorkers();
+    stopPaymentEventDeadLetterMonitor();
     await closeCacheConnection();
     await closeExternalRateLimitStore();
     await flushErrorTracking();

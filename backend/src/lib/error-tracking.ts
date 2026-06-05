@@ -63,6 +63,23 @@ export function captureUnhandledError(error: unknown, request?: Request) {
   });
 }
 
+export function captureOperationalAlert(
+  message: string,
+  context?: Record<string, unknown>,
+  level: "info" | "warning" | "error" | "fatal" = "error",
+) {
+  if (!initialized) {
+    return;
+  }
+
+  Sentry.withScope((scope) => {
+    if (context) {
+      scope.setContext("operational_alert", context);
+    }
+    Sentry.captureMessage(message, level);
+  });
+}
+
 export async function flushErrorTracking(timeoutMs = 2_000) {
   if (!initialized) {
     return;

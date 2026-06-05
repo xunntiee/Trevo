@@ -6,6 +6,9 @@ import { app } from "../app";
 import { env } from "../config/env";
 import { closeDb, db } from "../db";
 import { closeCacheConnection } from "../lib/cache";
+import { closeExternalRateLimitStore } from "../lib/external-rate-limit-store";
+import { processPaymentEvent } from "../lib/payment-events";
+import { startBackgroundWorkers, stopBackgroundWorkers } from "../jobs/worker";
 import { expireStalePublicOrdersService } from "../modules/public-order/public-order.service";
 import {
   apiKeys,
@@ -15,6 +18,7 @@ import {
   loyaltyLedger,
   member,
   orders,
+  paymentEvents,
   organization,
   paymentTransactions,
   promotions,
@@ -32,6 +36,7 @@ type AuthenticatedMember = AuthenticatedUser & {
 };
 
 async function main() {
+  await startBackgroundWorkers();
   const server = app.listen(0);
   const address = server.address() as AddressInfo;
   const baseUrl = `http://127.0.0.1:${address.port}`;
@@ -879,8 +884,7 @@ async function main() {
         type: true,
       },
     });
-    assert.equal(publicOrderStockRows.filter((row) => row.type === "out").length, 1);
-    assert.equal(publicOrderStockRows.filter((row) => row.type === "in").length, 1);
+    assert.equal(publicOrderStockRows.length, 0);
 
     const paidPublicOrder = await request(baseUrl, "POST", `/api/public/${orgSlug}/orders`, {
       body: {
@@ -940,6 +944,15 @@ async function main() {
       { headers: ownerHeaders }
     );
     assert.equal(qtyAfterPaidCallbackReplay.quantities[productId], 26);
+
+    await waitFor(async () => {
+      await processPendingPaymentEventsForOrder(paidPublicOrder.id);
+      const paidOrderIncomes = await db.query.incomes.findMany({
+        where: and(eq(incomes.referenceId, paidPublicOrder.id), eq(incomes.categoryId, "orders")),
+        columns: { id: true },
+      });
+      return paidOrderIncomes.length === 1;
+    });
 
     const paidOrderIncomes = await db.query.incomes.findMany({
       where: and(eq(incomes.referenceId, paidPublicOrder.id), eq(incomes.categoryId, "orders")),
@@ -1230,6 +1243,8 @@ async function main() {
     console.log("Integration tests passed");
   } finally {
     server.close();
+    await stopBackgroundWorkers();
+    await closeExternalRateLimitStore();
     await closeCacheConnection();
     await closeDb();
   }
@@ -1457,6 +1472,37 @@ function toCookieHeader(headers: Headers) {
 
 async function wait(ms: number) {
   await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitFor(
+  predicate: () => Promise<boolean>,
+  timeoutMs = 5_000,
+  intervalMs = 100
+) {
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt < timeoutMs) {
+    if (await predicate()) {
+      return;
+    }
+    await wait(intervalMs);
+  }
+
+  throw new Error("Timed out waiting for async condition");
+}
+
+async function processPendingPaymentEventsForOrder(orderId: string) {
+  const pendingEvents = await db.query.paymentEvents.findMany({
+    where: and(
+      eq(paymentEvents.orderId, orderId),
+      eq(paymentEvents.status, "pending")
+    ),
+    columns: { id: true },
+  });
+
+  for (const event of pendingEvents) {
+    await processPaymentEvent(event.id);
+  }
 }
 
 main().catch((error) => {

@@ -83,6 +83,7 @@ export const updatePromotionBodySchema = z
     usageLimit: z.number().int().positive().nullable().optional(),
     isActive: z.boolean().optional(),
   })
+  .strict()
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one field must be provided",
   })

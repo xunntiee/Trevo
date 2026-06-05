@@ -94,13 +94,13 @@ function incrementMemoryCounter(key: string, windowMs: number) {
   };
 }
 
-async function incrementRedisCounter(key: string, windowMs: number) {
+async function incrementRedisCounter(namespace: string, key: string, windowMs: number) {
   const activeClient = await getRedisRateLimitClient();
   if (!activeClient) {
     throw new Error("Redis rate-limit client is not configured");
   }
 
-  const redisKey = `rate-limit:external:${key}`;
+  const redisKey = `rate-limit:${namespace}:${key}`;
   const count = await activeClient.incr(redisKey);
 
   if (count === 1) {
@@ -114,12 +114,24 @@ async function incrementRedisCounter(key: string, windowMs: number) {
   };
 }
 
-export async function incrementExternalRateLimitCounter(key: string, windowMs: number) {
+export async function incrementRateLimitCounter(
+  namespace: string,
+  key: string,
+  windowMs: number,
+) {
   if (!isRedisBackedRateLimitEnabled()) {
-    return incrementMemoryCounter(key, windowMs);
+    return incrementMemoryCounter(`${namespace}:${key}`, windowMs);
   }
 
-  return incrementRedisCounter(key, windowMs);
+  return incrementRedisCounter(namespace, key, windowMs);
+}
+
+export async function incrementExternalRateLimitCounter(key: string, windowMs: number) {
+  return incrementRateLimitCounter("external", key, windowMs);
+}
+
+export async function incrementAuthRateLimitCounter(key: string, windowMs: number) {
+  return incrementRateLimitCounter("auth", key, windowMs);
 }
 
 export async function closeExternalRateLimitStore() {

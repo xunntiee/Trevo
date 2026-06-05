@@ -24,6 +24,8 @@ import { app } from "../app";
 import { env } from "../config/env";
 import { closeDb, db } from "../db";
 import { closeCacheConnection } from "../lib/cache";
+import { closeExternalRateLimitStore } from "../lib/external-rate-limit-store";
+import { processPaymentEvent } from "../lib/payment-events";
 import {
   apiKeys,
   auditLogs,
@@ -33,11 +35,13 @@ import {
   loyaltyLedger,
   member,
   orders,
+  paymentEvents,
   organization,
   paymentTransactions,
   promotions,
   stockTransactions,
 } from "../db/schema";
+import { startBackgroundWorkers, stopBackgroundWorkers } from "../jobs/worker";
 import { expireStalePublicOrdersService } from "../modules/public-order/public-order.service";
 
 // ---------------------------------------------------------------------------
@@ -286,6 +290,37 @@ async function ensureSlug(orgId: string, suffix: string) {
 
 async function wait(ms: number) {
   await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitFor(
+  predicate: () => Promise<boolean>,
+  timeoutMs = 5_000,
+  intervalMs = 100,
+) {
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt < timeoutMs) {
+    if (await predicate()) {
+      return;
+    }
+    await wait(intervalMs);
+  }
+
+  throw new Error("Timed out waiting for async condition");
+}
+
+async function processPendingPaymentEventsForOrder(orderId: string) {
+  const pendingEvents = await db.query.paymentEvents.findMany({
+    where: and(
+      eq(paymentEvents.orderId, orderId),
+      eq(paymentEvents.status, "pending"),
+    ),
+    columns: { id: true },
+  });
+
+  for (const event of pendingEvents) {
+    await processPaymentEvent(event.id);
+  }
 }
 
 // ====================================================================
@@ -1178,6 +1213,18 @@ async function flow4_PublicOrderAndPayment() {
   });
 
   await check("Income tự động tạo cho đơn paid", async () => {
+    await waitFor(async () => {
+      await processPendingPaymentEventsForOrder(paidOrder.id);
+      const rows = await db.query.incomes.findMany({
+        where: and(
+          eq(incomes.referenceId, paidOrder.id),
+          eq(incomes.categoryId, "orders"),
+        ),
+        columns: { id: true },
+      });
+      return rows.length === 1;
+    });
+
     const rows = await db.query.incomes.findMany({
       where: and(
         eq(incomes.referenceId, paidOrder.id),
@@ -1417,6 +1464,7 @@ async function flow5_CashflowAndDashboard() {
 // ====================================================================
 
 async function main() {
+  await startBackgroundWorkers();
   const server = app.listen(0);
   const address = server.address() as AddressInfo;
   baseUrl = `http://127.0.0.1:${address.port}`;
@@ -1457,6 +1505,8 @@ async function main() {
     }
   } finally {
     server.close();
+    await stopBackgroundWorkers();
+    await closeExternalRateLimitStore();
     await closeCacheConnection();
     await closeDb();
   }

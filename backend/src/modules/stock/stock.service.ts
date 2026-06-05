@@ -4,10 +4,10 @@ import { products, stockTransactions } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
+import { getAvailableStock } from "../../lib/stock-reservation";
 import { ensureSupplierBelongsOrg } from "../supplier/supplier.service";
 import {
   createStockTransactionTx,
-  getCurrentStockByProductIds,
 } from "./stock.shared";
 
 type StockTransactionType = "in" | "out" | "adjustment";
@@ -50,17 +50,25 @@ export async function getStockQuantitiesService(
   const quantities: Record<string, number> = {};
 
   if (!productIds || productIds.length === 0) {
+    const availableMap = await getAvailableStock(
+      db,
+      organizationId,
+      activeProducts.map((product) => product.id)
+    );
+
     for (const product of activeProducts) {
-      quantities[product.id] = product.currentStock;
+      quantities[product.id] = availableMap.get(product.id) ?? product.currentStock;
     }
 
     return { quantities };
   }
 
   const allowedIds = new Set(activeProducts.map((product) => product.id));
-  const stockByProductId = await getCurrentStockByProductIds(
+  const requestedProductIds = productIds.filter((productId) => allowedIds.has(productId));
+  const stockByProductId = await getAvailableStock(
+    db,
     organizationId,
-    productIds.filter((productId) => allowedIds.has(productId))
+    requestedProductIds
   );
 
   for (const productId of productIds) {

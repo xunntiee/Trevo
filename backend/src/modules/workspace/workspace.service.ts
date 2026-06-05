@@ -33,8 +33,15 @@ type CreateDepartmentInput = {
   managerMemberId?: string | null;
 };
 
-type UpdateDepartmentInput = CreateDepartmentInput & {
+type UpdateDepartmentInput = {
+  organizationId: string;
+  userId?: string;
   id: string;
+  name?: string;
+  code?: string | null;
+  description?: string | null;
+  parentDepartmentId?: string | null;
+  managerMemberId?: string | null;
   isActive?: boolean;
 };
 
@@ -46,8 +53,13 @@ type CreateJobRoleInput = {
   permissions?: unknown | null;
 };
 
-type UpdateJobRoleInput = CreateJobRoleInput & {
+type UpdateJobRoleInput = {
+  organizationId: string;
+  userId?: string;
   id: string;
+  name?: string;
+  description?: string | null;
+  permissions?: unknown | null;
   isActive?: boolean;
 };
 
@@ -289,11 +301,17 @@ export async function updateDepartmentService(input: UpdateDepartmentInput) {
   const [updated] = await db
     .update(departments)
     .set({
-      name,
-      code: code ?? null,
-      description: description ?? null,
-      parentDepartmentId: parentDepartmentId ?? null,
-      managerMemberId: managerMemberId ?? null,
+      name: name ?? existing.name,
+      code: code === undefined ? existing.code : (code ?? null),
+      description: description === undefined ? existing.description : (description ?? null),
+      parentDepartmentId:
+        parentDepartmentId === undefined
+          ? existing.parentDepartmentId
+          : (parentDepartmentId ?? null),
+      managerMemberId:
+        managerMemberId === undefined
+          ? existing.managerMemberId
+          : (managerMemberId ?? null),
       isActive: isActive ?? existing.isActive,
       updatedAt: new Date(),
     })
@@ -381,8 +399,8 @@ export async function updateJobRoleService(input: UpdateJobRoleInput) {
   const [updated] = await db
     .update(jobRoles)
     .set({
-      name,
-      description: description ?? null,
+      name: name ?? existing.name,
+      description: description === undefined ? existing.description : (description ?? null),
       permissions:
         permissions === undefined
           ? existing.permissions

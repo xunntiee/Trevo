@@ -117,6 +117,7 @@ export const updateProductBodySchema = z
     isFeatured: z.boolean().optional(),
     isActive: z.boolean().optional(),
   })
+  .strict()
   .superRefine((value, ctx) => {
     if (
       value.maxOrderQty !== null &&

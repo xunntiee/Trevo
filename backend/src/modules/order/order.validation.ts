@@ -79,6 +79,7 @@ export const updateOrderStatusBodySchema = z
     shippingStatus: shippingStatusSchema.optional(),
     notes: optionalText,
   })
+  .strict()
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one field must be provided",
   });

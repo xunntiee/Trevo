@@ -220,6 +220,10 @@ async function computePeriodMetrics(
   const dateConds = dateConditions(orders.createdAt, from, to);
   const successConds = successfulOrderConds();
   const ownConds = orderOwnConds(access);
+  const orderDayExpr = businessDate(orders.createdAt);
+  const customerDayExpr = businessDate(customers.createdAt);
+  const incomeDayExpr = businessDate(incomes.createdAt);
+  const expenseDayExpr = businessDate(expenses.createdAt);
 
   const [
     revenueRow,
@@ -571,6 +575,14 @@ export async function getDashboardChartService(input: DashboardInput) {
   const dateConds = dateConditions(orders.createdAt, from, to);
   const successConds = successfulOrderConds();
   const ownConds = orderOwnConds(access);
+  const orderDayExpr = businessDate(orders.createdAt);
+  const customerDayExpr = businessDate(customers.createdAt);
+  const incomeDayExpr = businessDate(incomes.createdAt);
+  const expenseDayExpr = businessDate(expenses.createdAt);
+  // Keep positional GROUP BY here. Drizzle was previously re-rendering the
+  // businessDate(...) expression differently between SELECT and GROUP BY for
+  // some queries, which caused runtime failures on /dashboard/chart.
+  const groupBySelectedDateColumn = sql.raw("1");
 
   // Parallel: revenue/orders per day, new customers per day, cashflow in/out per day, cost data
   const [
@@ -584,19 +596,19 @@ export async function getDashboardChartService(input: DashboardInput) {
     // revenue & orders per day from successful orders
     db
       .select({
-        date: businessDate(orders.createdAt),
+        date: orderDayExpr,
         revenue: sql<number>`COALESCE(SUM(${orders.total}), 0)`,
         orders: count(),
       })
       .from(orders)
       .where(and(orgCond, ...successConds, ...ownConds, ...dateConds))
-      .groupBy(businessDate(orders.createdAt)),
+      .groupBy(groupBySelectedDateColumn),
 
     // new customers per day — only if user has customer:view
     access.customerScope
       ? db
           .select({
-            date: businessDate(customers.createdAt),
+            date: customerDayExpr,
             newCustomers: count(),
           })
           .from(customers)
@@ -607,14 +619,14 @@ export async function getDashboardChartService(input: DashboardInput) {
               ...dateConditions(customers.createdAt, from, to)
             )
           )
-          .groupBy(businessDate(customers.createdAt))
+          .groupBy(groupBySelectedDateColumn)
       : Promise.resolve([]),
 
     // cashIn from incomes — only if user has cashflow:view
     access.cashflowScope
       ? db
           .select({
-            date: businessDate(incomes.createdAt),
+            date: incomeDayExpr,
             cashIn: sql<number>`COALESCE(SUM(${incomes.amount}), 0)`,
           })
           .from(incomes)
@@ -624,14 +636,14 @@ export async function getDashboardChartService(input: DashboardInput) {
               ...dateConditions(incomes.createdAt, from, to)
             )
           )
-          .groupBy(businessDate(incomes.createdAt))
+          .groupBy(groupBySelectedDateColumn)
       : Promise.resolve([]),
 
     // cashOut from expenses — only if user has cashflow:view
     access.cashflowScope
       ? db
           .select({
-            date: businessDate(expenses.createdAt),
+            date: expenseDayExpr,
             cashOut: sql<number>`COALESCE(SUM(${expenses.amount}), 0)`,
           })
           .from(expenses)
@@ -641,14 +653,14 @@ export async function getDashboardChartService(input: DashboardInput) {
               ...dateConditions(expenses.createdAt, from, to)
             )
           )
-          .groupBy(businessDate(expenses.createdAt))
+          .groupBy(groupBySelectedDateColumn)
       : Promise.resolve([]),
 
     // distinct buyers per day — requires customer:view (customer analytics)
     access.customerScope
       ? db
           .select({
-            date: businessDate(orders.createdAt),
+            date: orderDayExpr,
             buyers: countDistinct(orders.customerId),
           })
           .from(orders)
@@ -661,20 +673,20 @@ export async function getDashboardChartService(input: DashboardInput) {
               ...dateConds
             )
           )
-          .groupBy(businessDate(orders.createdAt))
+          .groupBy(groupBySelectedDateColumn)
       : Promise.resolve([]),
 
     // cost per day: SUM(oi.quantity * p.costPrice) grouped by order date
     db
       .select({
-        date: businessDate(orders.createdAt),
+        date: orderDayExpr,
         cost: sql<number>`COALESCE(SUM(${orderItems.quantity} * ${products.costPrice}), 0)`,
       })
       .from(orderItems)
       .innerJoin(orders, eq(orders.id, orderItems.orderId))
       .innerJoin(products, eq(products.id, orderItems.productId))
       .where(and(orgCond, ...successConds, ...ownConds, ...dateConds))
-      .groupBy(businessDate(orders.createdAt)),
+      .groupBy(groupBySelectedDateColumn),
   ]);
 
   // Build lookup maps keyed by date string (YYYY-MM-DD)

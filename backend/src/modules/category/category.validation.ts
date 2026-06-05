@@ -23,7 +23,7 @@ export const updateCategoryBodySchema = z
     description: optionalText,
     parentCategoryId: optionalText,
   })
+  .strict()
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one field must be provided",
   });
-

@@ -28,12 +28,48 @@ import { queueJobNames, type RefreshDailyMetricsJobPayload } from "./client";
 
 const PUBLIC_ORDER_CLEANUP_JOB_NAME = "cleanup-stale-public-orders";
 const PUBLIC_ORDER_CLEANUP_JOB_ID = "cleanup-stale-public-orders";
+const WORKER_HEARTBEAT_INTERVAL_MS = 10_000;
+const WORKER_HEARTBEAT_STALE_MS = 30_000;
 
 let started = false;
 let workers: Worker[] = [];
+let workerHeartbeatTimer: NodeJS.Timeout | null = null;
+let workerLastHeartbeatAt: number | null = null;
 
 export function areBackgroundWorkersStarted() {
   return started;
+}
+
+function recordWorkerHeartbeat() {
+  workerLastHeartbeatAt = Date.now();
+}
+
+export function getBackgroundWorkerHealth() {
+  if (!isQueueEnabled()) {
+    return {
+      healthy: true,
+      reason: "worker_not_configured",
+      lastHeartbeatAt: null,
+    };
+  }
+
+  if (!started || workerLastHeartbeatAt === null) {
+    return {
+      healthy: false,
+      reason: "worker_not_started",
+      lastHeartbeatAt: null,
+    };
+  }
+
+  const heartbeatAgeMs = Date.now() - workerLastHeartbeatAt;
+  return {
+    healthy: heartbeatAgeMs < WORKER_HEARTBEAT_STALE_MS,
+    reason:
+      heartbeatAgeMs < WORKER_HEARTBEAT_STALE_MS
+        ? undefined
+        : "worker_heartbeat_stale",
+    lastHeartbeatAt: new Date(workerLastHeartbeatAt).toISOString(),
+  };
 }
 
 function attachWorkerLogging(worker: Worker) {
@@ -52,9 +88,12 @@ export async function startBackgroundWorkers() {
     return;
   }
 
+  recordWorkerHeartbeat();
+
   const emailWorker = new Worker(
     EMAIL_QUEUE_NAME,
     async (job) => {
+      recordWorkerHeartbeat();
       await deliverEmailNow(job.data as SendEmailInput);
     },
     { connection: createQueueConnection() },
@@ -63,6 +102,7 @@ export async function startBackgroundWorkers() {
   const publicOrderWorker = new Worker(
     PUBLIC_ORDER_QUEUE_NAME,
     async (job) => {
+      recordWorkerHeartbeat();
       if (job.name === PUBLIC_ORDER_CLEANUP_JOB_NAME) {
         await runPublicOrderCleanupJob();
       }
@@ -73,6 +113,7 @@ export async function startBackgroundWorkers() {
   const cashflowWorker = new Worker(
     CASHFLOW_QUEUE_NAME,
     async (job) => {
+      recordWorkerHeartbeat();
       const payload = job.data as { organizationId: string; userId?: string };
       if (job.name === queueJobNames.cashflowSyncOrders) {
         await syncOrdersToIncomesService(payload.organizationId, payload.userId);
@@ -87,6 +128,7 @@ export async function startBackgroundWorkers() {
   const metricsWorker = new Worker(
     METRICS_QUEUE_NAME,
     async (job) => {
+      recordWorkerHeartbeat();
       if (job.name !== queueJobNames.metricsRefreshDaily) return;
       const payload = job.data as RefreshDailyMetricsJobPayload;
       try {
@@ -106,6 +148,7 @@ export async function startBackgroundWorkers() {
   const paymentEventsWorker = new Worker(
     PAYMENT_EVENTS_QUEUE_NAME,
     async (job) => {
+      recordWorkerHeartbeat();
       if (job.name !== queueJobNames.paymentEventProcess) return;
       const { eventId } = job.data as { eventId: string };
       await processPaymentEvent(eventId);
@@ -138,6 +181,10 @@ export async function startBackgroundWorkers() {
   }
 
   started = true;
+  workerHeartbeatTimer = setInterval(() => {
+    recordWorkerHeartbeat();
+  }, WORKER_HEARTBEAT_INTERVAL_MS);
+  workerHeartbeatTimer.unref();
   logger.info("BullMQ background workers started", {
     queues: [
       EMAIL_QUEUE_NAME,
@@ -154,8 +201,14 @@ export async function stopBackgroundWorkers() {
     return;
   }
 
+  if (workerHeartbeatTimer) {
+    clearInterval(workerHeartbeatTimer);
+    workerHeartbeatTimer = null;
+  }
+
   await Promise.allSettled(workers.map((worker) => worker.close()));
   workers = [];
   started = false;
+  workerLastHeartbeatAt = null;
   await closeQueueResources();
 }

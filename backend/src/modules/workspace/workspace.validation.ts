@@ -28,14 +28,19 @@ export const createDepartmentBodySchema = z.object({
   managerMemberId: optionalText,
 });
 
-export const updateDepartmentBodySchema = z.object({
-  name: z.string().trim().min(2),
-  code: optionalText,
-  description: optionalText,
-  parentDepartmentId: optionalText,
-  managerMemberId: optionalText,
-  isActive: z.boolean().optional(),
-});
+export const updateDepartmentBodySchema = z
+  .object({
+    name: z.string().trim().min(2).optional(),
+    code: optionalText,
+    description: optionalText,
+    parentDepartmentId: optionalText,
+    managerMemberId: optionalText,
+    isActive: z.boolean().optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one field must be provided",
+  });
 
 const permissionActionSchema = z.object({
   view: z.boolean().optional(),
@@ -56,22 +61,32 @@ export const createJobRoleBodySchema = z.object({
   permissions: permissionMatrixSchema.optional(),
 });
 
-export const updateJobRoleBodySchema = z.object({
-  name: z.string().trim().min(2),
-  description: optionalText,
-  permissions: permissionMatrixSchema.optional(),
-  isActive: z.boolean().optional(),
-});
+export const updateJobRoleBodySchema = z
+  .object({
+    name: z.string().trim().min(2).optional(),
+    description: optionalText,
+    permissions: permissionMatrixSchema.optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one field must be provided",
+  });
 
-export const memberProfileBodySchema = z.object({
-  avatarUrl: optionalText,
-  memberCode: optionalText,
-  employeeCode: optionalText,
-  jobTitle: optionalText,
-  phone: optionalVnPhoneSchema,
-  address: optionalText,
-  status: optionalText,
-  departmentId: optionalText,
-  jobRoleId: optionalText,
-  joinedAt: z.string().trim().datetime().nullable().optional(),
-});
+export const memberProfileBodySchema = z
+  .object({
+    avatarUrl: optionalText,
+    memberCode: optionalText,
+    employeeCode: optionalText,
+    jobTitle: optionalText,
+    phone: optionalVnPhoneSchema,
+    address: optionalText,
+    status: optionalText,
+    departmentId: optionalText,
+    jobRoleId: optionalText,
+    joinedAt: z.string().trim().datetime().nullable().optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one field must be provided",
+  });

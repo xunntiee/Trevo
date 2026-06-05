@@ -83,12 +83,17 @@ export const getExternalOrderParamsSchema = z.object({
   id: z.string().trim().min(1),
 });
 
-export const updateExternalOrderStatusBodySchema = z.object({
-  status: z.enum(["pending", "confirmed", "completed", "cancelled"]).optional(),
-  paymentStatus: paymentStatusSchema.optional(),
-  shippingStatus: shippingStatusSchema.optional(),
-  notes: optionalText,
-});
+export const updateExternalOrderStatusBodySchema = z
+  .object({
+    status: z.enum(["pending", "confirmed", "completed", "cancelled"]).optional(),
+    paymentStatus: paymentStatusSchema.optional(),
+    shippingStatus: shippingStatusSchema.optional(),
+    notes: optionalText,
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one field must be provided",
+  });
 
 // ---------------------------------------------------------------------------
 // Customers
