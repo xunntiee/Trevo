@@ -24,6 +24,9 @@ const pageTitles: Record<string, string> = {
   "/categories": "Danh mục",
   "/products": "Sản phẩm",
   "/stocks": "Kho",
+  "/suppliers": "Nhà cung cấp",
+  "/promotions": "Khuyến mãi",
+  "/purchase-orders": "Phiếu nhập hàng",
   "/orders": "Đơn hàng",
   "/orders/new": "Tạo đơn hàng",
   "/orders/:orderId": "Chi tiết đơn hàng",
@@ -43,6 +46,8 @@ const dynamicPageTitles: Array<{ matcher: RegExp; title: string }> = [
   { matcher: /^\/orders\/[^/]+$/, title: "Chi tiết đơn hàng" },
   { matcher: /^\/orders\/[^/]+\/print$/, title: "In hóa đơn" },
   { matcher: /^\/customers\/[^/]+$/, title: "Chi tiết khách hàng" },
+  { matcher: /^\/suppliers\/[^/]+$/, title: "Chi tiết nhà cung cấp" },
+  { matcher: /^\/purchase-orders\/[^/]+$/, title: "Chi tiết phiếu nhập" },
 ];
 
 export default function DashboardLayout() {

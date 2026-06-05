@@ -266,10 +266,6 @@ export default function SuppliersPage() {
     setIsDialogOpen(true);
   }
 
-  function openDetail(supplier: Supplier) {
-    navigate(`/suppliers/${supplier.id}`);
-  }
-
   const currentSupplierSnapshot = JSON.stringify({
     code,
     name,
@@ -487,7 +483,7 @@ export default function SuppliersPage() {
                             variant="ghost"
                             size="icon"
                             title="Chi tiết nhà cung cấp"
-                            onClick={() => openDetail(supplier)}
+                            onClick={() => navigate(`/suppliers/${supplier.id}`)}
                           >
                             <Eye className="size-4" />
                           </Button>
