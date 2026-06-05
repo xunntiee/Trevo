@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { showError, showSuccess } from "@/lib/toast-helpers";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,7 +27,6 @@ export function LoginForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
   const location = useLocation();
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -71,9 +70,7 @@ export function LoginForm({
           ? location.state.from.pathname
           : "/";
 
-      navigate(hasPendingInvitations ? "/onboarding" : redirectTo, {
-        replace: true,
-      });
+      window.location.replace(hasPendingInvitations ? "/onboarding" : redirectTo);
     } catch (err) {
       console.error(err);
       showError(

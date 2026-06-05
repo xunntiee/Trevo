@@ -1,6 +1,7 @@
 "use client";
 
 import { authClient } from "@/lib/auth-client";
+import { showError } from "@/lib/toast-helpers";
 import { Link } from "react-router-dom";
 
 import {
@@ -41,6 +42,22 @@ export function NavUser({
 
   // If the sidebar is collapsed, we only want to show the avatar in the header.
   const isCollapsed = state === "collapsed";
+
+  const handleSignOut = async () => {
+    try {
+      const { error } = await authClient.signOut();
+
+      if (error) {
+        showError(error.message || "Khong the dang xuat");
+        return;
+      }
+
+      window.location.replace("/login");
+    } catch (error) {
+      console.error(error);
+      showError("Khong the dang xuat");
+    }
+  };
 
   return (
     <SidebarMenu>
@@ -106,7 +123,7 @@ export function NavUser({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => authClient.signOut()}>
+              <DropdownMenuItem onClick={handleSignOut}>
                 <LogOut />
                 Đăng xuất
               </DropdownMenuItem>

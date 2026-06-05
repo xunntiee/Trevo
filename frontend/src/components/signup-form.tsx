@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { showError, showSuccess } from "@/lib/toast-helpers";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,8 +27,6 @@ export function SignupForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
-
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -61,7 +58,7 @@ export function SignupForm({
         (invitation) => invitation.status === "pending",
       );
 
-      navigate(hasPendingInvitations ? "/onboarding" : "/", { replace: true });
+      window.location.replace(hasPendingInvitations ? "/onboarding" : "/");
     } catch (err) {
       console.error(err);
       showError(
