@@ -16,7 +16,14 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export type NavLeafItem = {
   title: string;
@@ -44,12 +51,17 @@ function isUrlActive(pathname: string, url: string) {
 
 export function NavMain({ hubs }: NavMainProps) {
   const location = useLocation();
+  const { state } = useSidebar();
+  const isCollapsed = state === "collapsed";
 
   return (
     <SidebarGroup>
       <SidebarGroupLabel>Điều hướng</SidebarGroupLabel>
       <SidebarMenu>
         {hubs.map((hub) => {
+          const isHubActive =
+            hub.children?.some((child) => isUrlActive(location.pathname, child.url)) ?? false;
+
           if (hub.url) {
             const isActive = isUrlActive(location.pathname, hub.url);
             return (
@@ -72,8 +84,56 @@ export function NavMain({ hubs }: NavMainProps) {
             );
           }
 
-          const isHubActive =
-            hub.children?.some((child) => isUrlActive(location.pathname, child.url)) ?? false;
+          if (isCollapsed) {
+            return (
+              <SidebarMenuItem key={hub.title}>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <SidebarMenuButton
+                      isActive={isHubActive}
+                      tooltip={hub.title}
+                      className={cn(
+                        "transition-all duration-200",
+                        isHubActive && "font-semibold bg-sidebar-accent/30 text-foreground"
+                      )}
+                    >
+                      <hub.icon className={cn("transition-colors", isHubActive && "text-primary")} />
+                      <span>{hub.title}</span>
+                    </SidebarMenuButton>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    side="right"
+                    align="start"
+                    sideOffset={8}
+                    className="min-w-48 rounded-lg p-1"
+                  >
+                    <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground border-b border-border/50 mb-1">
+                      {hub.title}
+                    </div>
+                    {hub.children?.map((child) => {
+                      const isChildActive = isUrlActive(location.pathname, child.url);
+                      return (
+                        <DropdownMenuItem key={child.url} asChild>
+                          <NavLink
+                            to={child.url}
+                            className={cn(
+                              "flex items-center gap-2 w-full transition-colors rounded-md px-2 py-1.5 text-sm",
+                              isChildActive
+                                ? "bg-sidebar-accent text-foreground font-semibold"
+                                : "text-muted-foreground hover:text-foreground"
+                            )}
+                          >
+                            {child.icon && <child.icon className="size-4 shrink-0 text-muted-foreground" />}
+                            <span>{child.title}</span>
+                          </NavLink>
+                        </DropdownMenuItem>
+                      );
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </SidebarMenuItem>
+            );
+          }
 
           return (
             <Collapsible

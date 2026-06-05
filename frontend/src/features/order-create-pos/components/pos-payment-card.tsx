@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CurrencyInput } from "@/components/currency-input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +21,7 @@ type PosPaymentCardProps = {
   promotionCode: string;
   onPromotionCodeChange: (value: string) => void;
   promotions: Promotion[];
+  promotionsLoading?: boolean;
   selectedPromotion: Promotion | null;
   promotionPreview: PromotionPreview | null;
   effectiveManualDiscount: number;
@@ -40,6 +42,7 @@ export function PosPaymentCard({
   promotionCode,
   onPromotionCodeChange,
   promotions,
+  promotionsLoading,
   selectedPromotion,
   promotionPreview,
   effectiveManualDiscount,
@@ -88,19 +91,23 @@ export function PosPaymentCard({
 
         <div className="space-y-2">
           <Label>Khuyến mãi theo mã</Label>
-          <Select value={promotionCode} onValueChange={onPromotionCodeChange}>
-            <SelectTrigger>
-              <SelectValue placeholder="Chọn mã khuyến mãi" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Không áp dụng mã</SelectItem>
-              {promotions.map((promotion) => (
-                <SelectItem key={promotion.id} value={promotion.code}>
-                  {promotion.code} - {promotion.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {promotionsLoading ? (
+            <Skeleton className="h-9 w-full rounded-md" />
+          ) : (
+            <Select value={promotionCode} onValueChange={onPromotionCodeChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Chọn mã khuyến mãi" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Không áp dụng mã</SelectItem>
+                {promotions.map((promotion) => (
+                  <SelectItem key={promotion.id} value={promotion.code}>
+                    {promotion.code} - {promotion.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           {selectedPromotion ? (
             <p className="text-xs text-muted-foreground">
               {promotionPreview?.message ?? selectedPromotion.name}

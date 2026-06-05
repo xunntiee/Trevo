@@ -411,14 +411,9 @@ export function OrderCreatePosFeaturePage() {
     onSubmit: submitOrder,
   });
 
-  if (
-    isPending ||
-    accessPending ||
-    productsQuery.isLoading ||
-    customersQuery.isLoading ||
-    membersQuery.isLoading ||
-    promotionsQuery.isLoading
-  ) {
+  // Chỉ block toàn trang khi dữ liệu sản phẩm (quan trọng nhất) chưa sẵn sàng.
+  // Customers, members, promotions được render riêng với skeleton cục bộ để tăng tốc độ hiển thị ban đầu.
+  if (isPending || accessPending || productsQuery.isLoading) {
     return <PosSkeleton />;
   }
 
@@ -497,10 +492,12 @@ export function OrderCreatePosFeaturePage() {
             customerId={customerId}
             onCustomerChange={setCustomerId}
             customers={customersQuery.data?.data ?? []}
+            customersLoading={customersQuery.isLoading}
             paymentMethod={paymentMethod}
             assignedMemberId={assignedMemberId}
             onAssignedMemberChange={setAssignedMemberId}
             members={membersQuery.data ?? []}
+            membersLoading={membersQuery.isLoading}
             fieldErrors={fieldErrors}
           />
 
@@ -526,6 +523,7 @@ export function OrderCreatePosFeaturePage() {
             promotionCode={promotionCode}
             onPromotionCodeChange={handlePromotionCodeChange}
             promotions={promotionsQuery.data ?? []}
+            promotionsLoading={promotionsQuery.isLoading}
             selectedPromotion={selectedPromotion as Promotion | null}
             promotionPreview={promotionPreview}
             effectiveManualDiscount={effectiveManualDiscount}

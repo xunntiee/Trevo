@@ -53,7 +53,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const canViewSuppliers = can("product", "view");
   const canViewPromotions = can("product", "view");
   const canViewStock = can("stock", "view") && can("product", "view");
-  const canViewCashflow = can("cashflow", "view");
   const canViewSystemOrganization =
     can("organization", "view") ||
     can("organization", "update") ||
@@ -75,34 +74,35 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         ]
       : []),
     {
-      title: "Kinh doanh",
+      title: "Quản lý bán hàng",
       icon: ReceiptText,
       children: [
+        ...(canViewOrders
+          ? [{ title: "Đơn hàng", url: "/orders", icon: ReceiptText }]
+          : []),
         ...(canViewCustomers
           ? [{ title: "Khách hàng", url: "/customers", icon: ContactRound }]
           : []),
-        ...(canViewOrders
-          ? [{ title: "Đơn hàng", url: "/orders", icon: ReceiptText }]
+          ...(canViewPromotions
+          ? [{ title: "Khuyến mãi", url: "/promotions", icon: BadgePercent }]
           : []),
       ],
     },
     {
-      title: "Sản phẩm & Kho",
+      title: "Sản phẩm và Kho",
       icon: Boxes,
       children: [
         ...(canViewCatalog ? [{ title: "Sản phẩm", url: "/products", icon: Boxes }] : []),
         ...(canViewSuppliers ? [{ title: "Nhà cung cấp", url: "/suppliers", icon: Store }] : []),
         ...(canViewStock ? [{ title: "Phiếu nhập", url: "/purchase-orders", icon: Truck }] : []),
-        ...(canViewPromotions
-          ? [{ title: "Khuyến mãi", url: "/promotions", icon: BadgePercent }]
-          : []),
+        
         ...(canViewStock ? [{ title: "Kho", url: "/stocks", icon: PackageSearch }] : []),
       ],
     },
     {
-      title: "Tài chính",
+      title: "Dòng tiền",
       icon: Wallet,
-      children: canViewCashflow ? [{ title: "Dòng tiền", url: "/cashflow", icon: Wallet }] : [],
+      url: "/cashflow", 
     },
     {
       title: "Quản trị hệ thống",

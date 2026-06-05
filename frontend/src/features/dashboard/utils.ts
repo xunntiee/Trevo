@@ -27,7 +27,6 @@ export const CHART_OPTIONS: Record<DashboardFocus, ChartOption[]> = {
     { key: "revenue", label: "Doanh thu", color: "#f59e0b", formatter: formatCurrency },
     { key: "profit", label: "Lợi nhuận", color: "#2563eb", formatter: formatCurrency },
     { key: "orders", label: "Đơn hàng", color: "#9ca3af", formatter: formatInteger },
-    { key: "newCustomers", label: "Khách mới", color: "#d1d5db", formatter: formatInteger },
   ],
   cashflow: [
     { key: "cashIn", label: "Tiền vào", color: "#16a34a", formatter: formatCurrency },
@@ -180,6 +179,31 @@ export function buildWindowRange(preset: PeriodPreset) {
     activeEnd: safeNow,
     previousStart,
     previousEnd: addMilliseconds(previousStart, safeNow.getTime() - displayStart.getTime()),
+    previousDisplayEnd,
+  };
+}
+
+/**
+ * Tính khoảng thời gian từ ngày bắt đầu đến cuối ngày kết thúc tuỳ chỉnh.
+ * Kỳ so sánh = khoảng thời gian có cùng độ dài ngay trước đó.
+ */
+export function buildCustomRange(from: Date, to: Date) {
+  const displayStart = startOfDay(from);
+  const displayEnd = endOfDay(to);
+  const now = new Date();
+  const safeActiveEnd = displayEnd < now ? displayEnd : now;
+
+  // Số ms của khoảng chọn → dùng để tính kỳ trước có cùng độ dài
+  const durationMs = displayEnd.getTime() - displayStart.getTime();
+  const previousDisplayEnd = new Date(displayStart.getTime() - 1); // 1ms trước displayStart
+  const previousStart = new Date(previousDisplayEnd.getTime() - durationMs);
+
+  return {
+    displayStart,
+    displayEnd,
+    activeEnd: safeActiveEnd,
+    previousStart,
+    previousEnd: new Date(previousStart.getTime() + (safeActiveEnd.getTime() - displayStart.getTime())),
     previousDisplayEnd,
   };
 }
@@ -365,6 +389,51 @@ export function buildCustomerCards(
       delta: formatCountDelta(current.orderCount, previous.orderCount),
       icon: Truck,
       href: "/orders",
+    },
+  ];
+}
+
+export function buildFinancialAnalyticsCards(
+  current: DashboardSummaryMetrics,
+  previous: DashboardSummaryMetrics,
+  cashflowCurrent: { income: number; expense: number; net: number },
+  cashflowPrevious: { income: number; expense: number; net: number },
+): StatCardData[] {
+  return [
+    {
+      title: "Tổng doanh thu",
+      value: formatCurrency(current.revenue),
+      delta: formatPercentDelta(current.revenue, previous.revenue),
+      icon: CircleDollarSign,
+      href: "/orders",
+    },
+    {
+      title: "Tiền vào thực tế",
+      value: formatCurrency(current.paidRevenue),
+      delta: formatPercentDelta(current.paidRevenue, previous.paidRevenue),
+      icon: CircleDollarSign,
+      href: "/cashflow",
+    },
+    {
+      title: "Tổng chi tiêu",
+      value: formatCurrency(cashflowCurrent.expense),
+      delta: formatPercentDelta(cashflowCurrent.expense, cashflowPrevious.expense),
+      icon: Package2,
+      href: "/cashflow",
+    },
+    {
+      title: "Dòng tiền thuần",
+      value: formatCurrency(cashflowCurrent.net),
+      delta: formatPercentDelta(cashflowCurrent.net, cashflowPrevious.net),
+      icon: ReceiptText,
+      href: "/cashflow",
+    },
+    {
+      title: "Đang xử lý",
+      value: formatInteger(current.processingOrders),
+      delta: "- Theo dõi đơn chưa hoàn tất",
+      icon: Truck,
+      href: "/orders?status=pending",
     },
   ];
 }

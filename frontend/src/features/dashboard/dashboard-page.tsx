@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, FileText, Package2, UserRoundPlus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -13,24 +13,25 @@ import {
   getDashboardSummary,
   getDashboardTopCustomers,
   getDashboardTopProducts,
+  getDashboardStockRisk,
 } from "@/lib/api-client";
-import type { DashboardTopCustomer, DashboardTopProduct } from "@/lib/api-client";
+import type { DashboardTopCustomer, DashboardTopProduct, DashboardStockRisk } from "@/lib/api-client";
 import { formatCurrency } from "@/lib/order-ui";
 import { DashboardChartCard } from "./components/dashboard-chart-card";
+import { DashboardDateRangePicker } from "./components/dashboard-date-range-picker";
 import { DashboardRankingCard } from "./components/dashboard-ranking-card";
+import { DashboardStockRiskCard } from "./components/dashboard-stock-risk-card";
 import { DashboardSkeleton } from "./components/dashboard-skeleton";
 import { SegmentedGroup } from "./components/segmented-group";
 import { SummaryCard } from "./components/summary-card";
-import type { ChartMetric, DashboardFocus, DashboardChartPoint, PeriodPreset, StatCardData } from "./types";
+import type { ChartMetric, DashboardChartPoint, PeriodPreset } from "./types";
 import {
-  buildCashflowCards,
-  buildCustomerCards,
-  buildSalesCards,
+  buildCustomRange,
+  buildFinancialAnalyticsCards,
   buildWindowRange,
   CHART_OPTIONS,
   DASHBOARD_EMPTY_CASHFLOW,
   DASHBOARD_EMPTY_METRICS,
-  FOCUS_OPTIONS,
   formatDateLabel,
   formatInteger,
   formatShortDate,
@@ -41,20 +42,21 @@ export function DashboardFeaturePage() {
   const navigate = useNavigate();
   const { context, isPending } = useApiContext();
   const { can, isPending: accessPending } = useWorkspaceAccess();
-  const [focus, setFocus] = useState<DashboardFocus>("sales");
   const [period, setPeriod] = useState<PeriodPreset>("month");
-  const [chartMetric, setChartMetric] = useState<ChartMetric>("revenue");
-  const windowRange = useMemo(() => buildWindowRange(period), [period]);
+  const [salesMetric, setSalesMetric] = useState<ChartMetric>("revenue");
+  const [cashflowMetric, setCashflowMetric] = useState<ChartMetric>("cashNet");
+  // customRange: khoảng ngày tuỳ chỉnh — khi set sẽ ghi đè preset
+  const [customRange, setCustomRange] = useState<{ from: Date; to: Date } | null>(null);
+  const windowRange = useMemo(
+    () => customRange ? buildCustomRange(customRange.from, customRange.to) : buildWindowRange(period),
+    [period, customRange]
+  );
   const { data: activeOrganization } = authClient.useActiveOrganization();
   const canViewDashboard =
     can("order", "view") &&
     can("customer", "view") &&
     can("product", "view") &&
     can("cashflow", "view");
-
-  useEffect(() => {
-    setChartMetric(CHART_OPTIONS[focus][0].key);
-  }, [focus]);
 
   const fromIso = windowRange.displayStart.toISOString();
   const toIso = windowRange.activeEnd.toISOString();
@@ -104,6 +106,12 @@ export function DashboardFeaturePage() {
   const topProductsQuery = useQuery({
     queryKey: ["dashboard-top-products", context?.organizationId, fromIso, toIso],
     queryFn: () => getDashboardTopProducts(context!, { from: fromIso, to: toIso }),
+    enabled: Boolean(context && canViewDashboard),
+  });
+
+  const stockRiskQuery = useQuery({
+    queryKey: ["dashboard-stock-risk", context?.organizationId],
+    queryFn: () => getDashboardStockRisk(context!),
     enabled: Boolean(context && canViewDashboard),
   });
 
@@ -159,7 +167,8 @@ export function DashboardFeaturePage() {
     chartQuery.isLoading ||
     previousChartQuery.isLoading ||
     topCustomersQuery.isLoading ||
-    topProductsQuery.isLoading
+    topProductsQuery.isLoading ||
+    stockRiskQuery.isLoading
   ) {
     return <DashboardSkeleton />;
   }
@@ -169,7 +178,8 @@ export function DashboardFeaturePage() {
     chartQuery.isError ||
     previousChartQuery.isError ||
     topCustomersQuery.isError ||
-    topProductsQuery.isError;
+    topProductsQuery.isError ||
+    stockRiskQuery.isError;
 
   const current = summaryQuery.data?.current ?? DASHBOARD_EMPTY_METRICS;
   const previous = summaryQuery.data?.previous ?? DASHBOARD_EMPTY_METRICS;
@@ -178,15 +188,9 @@ export function DashboardFeaturePage() {
 
   const topSpenders: DashboardTopCustomer[] = topCustomersQuery.data ?? [];
   const topProducts: DashboardTopProduct[] = topProductsQuery.data ?? [];
+  const stockRisks: DashboardStockRisk[] = stockRiskQuery.data ?? [];
 
-  let summaryCards: StatCardData[];
-  if (focus === "sales") {
-    summaryCards = buildSalesCards(current, previous);
-  } else if (focus === "cashflow") {
-    summaryCards = buildCashflowCards(current, previous, cashflowCurrent, cashflowPrevious);
-  } else {
-    summaryCards = buildCustomerCards(current, previous);
-  }
+  const summaryCards = buildFinancialAnalyticsCards(current, previous, cashflowCurrent, cashflowPrevious);
 
   return (
     <div className="space-y-4 py-4">
@@ -200,10 +204,10 @@ export function DashboardFeaturePage() {
 
       {/* Header Section */}
       <div className="flex flex-col gap-4 border-b border-border/80 pb-4">
-        {/* Row 1: Title & Focus selectors */}
+        {/* Row 1: Title */}
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Tổng quan</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Tổng quan phân tích</h1>
             <Button variant="outline" size="sm" className="gap-2 rounded-xl" asChild>
               <Link to="/report/revenue">
                 <FileText className="size-4" />
@@ -211,12 +215,6 @@ export function DashboardFeaturePage() {
               </Link>
             </Button>
           </div>
-
-          <SegmentedGroup
-            options={FOCUS_OPTIONS}
-            value={focus}
-            onChange={(value) => setFocus(value as DashboardFocus)}
-          />
         </div>
 
         {/* Row 2: Date indicator & Period selectors */}
@@ -228,11 +226,20 @@ export function DashboardFeaturePage() {
             </span>
           </div>
 
-          <SegmentedGroup
-            options={PERIOD_OPTIONS}
-            value={period}
-            onChange={(value) => setPeriod(value as PeriodPreset)}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedGroup
+              options={PERIOD_OPTIONS}
+              value={customRange ? "" : period}
+              onChange={(value) => {
+                setCustomRange(null);
+                setPeriod(value as PeriodPreset);
+              }}
+            />
+            <DashboardDateRangePicker
+              value={customRange}
+              onChange={setCustomRange}
+            />
+          </div>
         </div>
       </div>
 
@@ -250,14 +257,27 @@ export function DashboardFeaturePage() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
-        <DashboardChartCard
-          rows={chartRows}
-          options={CHART_OPTIONS[focus]}
-          metric={chartMetric}
-          onMetricChange={setChartMetric}
-        />
+        <div className="space-y-4">
+          <DashboardChartCard
+            rows={chartRows}
+            options={CHART_OPTIONS.sales}
+            metric={salesMetric}
+            onMetricChange={setSalesMetric}
+          />
+          <DashboardChartCard
+            rows={chartRows}
+            options={CHART_OPTIONS.cashflow}
+            metric={cashflowMetric}
+            onMetricChange={setCashflowMetric}
+          />
+        </div>
 
         <div className="grid gap-4">
+          <DashboardStockRiskCard
+            rows={stockRisks}
+            onRowClick={() => navigate("/products")}
+          />
+
           <DashboardRankingCard
             title="Khách chi tiêu cao"
             description="Top 5 khách hàng theo doanh thu"
