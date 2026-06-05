@@ -61,6 +61,7 @@ export function DashboardFeaturePage() {
   const displayEndIso = windowRange.displayEnd.toISOString();
   const previousFromIso = windowRange.previousStart.toISOString();
   const previousToIso = windowRange.previousEnd.toISOString();
+  const previousDisplayEndIso = windowRange.previousDisplayEnd.toISOString();
 
   const summaryQuery = useQuery({
     queryKey: ["dashboard-summary", context?.organizationId, fromIso, toIso, previousFromIso, previousToIso],
@@ -84,6 +85,16 @@ export function DashboardFeaturePage() {
     enabled: Boolean(context && canViewDashboard),
   });
 
+  const previousChartQuery = useQuery({
+    queryKey: ["dashboard-chart-previous", context?.organizationId, previousFromIso, previousDisplayEndIso],
+    queryFn: () =>
+      getDashboardChart(context!, {
+        from: previousFromIso,
+        to: previousDisplayEndIso,
+      }),
+    enabled: Boolean(context && canViewDashboard),
+  });
+
   const topCustomersQuery = useQuery({
     queryKey: ["dashboard-top-customers", context?.organizationId, fromIso, toIso],
     queryFn: () => getDashboardTopCustomers(context!, { from: fromIso, to: toIso }),
@@ -100,11 +111,22 @@ export function DashboardFeaturePage() {
     if (!chartQuery.data) {
       return [];
     }
-    return chartQuery.data.map((row) => ({
-      ...row,
-      label: formatShortDate(new Date(`${row.date}T00:00:00`)),
-    }));
-  }, [chartQuery.data]);
+    return chartQuery.data.map((row, idx) => {
+      const prevRow = previousChartQuery.data?.[idx];
+      return {
+        ...row,
+        label: formatShortDate(new Date(`${row.date}T00:00:00`)),
+        previousRevenue: prevRow?.revenue ?? 0,
+        previousProfit: prevRow?.profit ?? 0,
+        previousOrders: prevRow?.orders ?? 0,
+        previousNewCustomers: prevRow?.newCustomers ?? 0,
+        previousCashIn: prevRow?.cashIn ?? 0,
+        previousCashOut: prevRow?.cashOut ?? 0,
+        previousCashNet: prevRow?.cashNet ?? 0,
+        previousBuyers: prevRow?.buyers ?? 0,
+      };
+    });
+  }, [chartQuery.data, previousChartQuery.data]);
 
   if (isPending || accessPending) {
     return <DashboardSkeleton />;
@@ -135,6 +157,7 @@ export function DashboardFeaturePage() {
   if (
     summaryQuery.isLoading ||
     chartQuery.isLoading ||
+    previousChartQuery.isLoading ||
     topCustomersQuery.isLoading ||
     topProductsQuery.isLoading
   ) {
@@ -144,6 +167,7 @@ export function DashboardFeaturePage() {
   const hasError =
     summaryQuery.isError ||
     chartQuery.isError ||
+    previousChartQuery.isError ||
     topCustomersQuery.isError ||
     topProductsQuery.isError;
 
@@ -174,37 +198,41 @@ export function DashboardFeaturePage() {
         />
       ) : null}
 
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Tổng quan</h1>
-          <Button variant="outline" size="sm" className="gap-2" asChild>
-            <Link to="/report/revenue">
-              <FileText className="size-4" />
-              In báo cáo
-            </Link>
-          </Button>
-        </div>
-
-        <div className="flex flex-col gap-3 xl:items-end">
-          <div className="flex flex-wrap items-center gap-2">
-            <SegmentedGroup
-              options={FOCUS_OPTIONS}
-              value={focus}
-              onChange={(value) => setFocus(value as DashboardFocus)}
-            />
-            <SegmentedGroup
-              options={PERIOD_OPTIONS}
-              value={period}
-              onChange={(value) => setPeriod(value as PeriodPreset)}
-            />
+      {/* Header Section */}
+      <div className="flex flex-col gap-4 border-b border-border/80 pb-4">
+        {/* Row 1: Title & Focus selectors */}
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Tổng quan</h1>
+            <Button variant="outline" size="sm" className="gap-2 rounded-xl" asChild>
+              <Link to="/report/revenue">
+                <FileText className="size-4" />
+                In báo cáo
+              </Link>
+            </Button>
           </div>
 
-          <div className="flex h-10 min-w-[280px] items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm text-foreground xl:min-w-[300px]">
+          <SegmentedGroup
+            options={FOCUS_OPTIONS}
+            value={focus}
+            onChange={(value) => setFocus(value as DashboardFocus)}
+          />
+        </div>
+
+        {/* Row 2: Date indicator & Period selectors */}
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex h-10 items-center gap-2 rounded-xl border border-border bg-muted/40 px-3.5 text-sm font-medium text-foreground">
             <CalendarDays className="size-4 text-muted-foreground" />
             <span>
               {formatDateLabel(windowRange.displayStart)} - {formatDateLabel(windowRange.displayEnd)}
             </span>
           </div>
+
+          <SegmentedGroup
+            options={PERIOD_OPTIONS}
+            value={period}
+            onChange={(value) => setPeriod(value as PeriodPreset)}
+          />
         </div>
       </div>
 
@@ -241,6 +269,7 @@ export function DashboardFeaturePage() {
               key: row.key,
               name: row.name,
               value: formatCurrency(row.revenue),
+              numericValue: row.revenue,
             }))}
             onRowClick={(customerId) => navigate(`/customers/${customerId}`)}
           />
@@ -256,6 +285,7 @@ export function DashboardFeaturePage() {
               key: row.key,
               name: row.name,
               value: formatInteger(row.quantity),
+              numericValue: row.quantity,
             }))}
           />
         </div>

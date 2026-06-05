@@ -19,7 +19,7 @@ type WorkspaceOrg = {
 
 function InvoiceSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl space-y-4 p-4 md:p-8">
+    <div className="max-w-4xl p-4 mx-auto space-y-4 md:p-8">
       <Skeleton className="h-12 w-60" />
       <Skeleton className="h-[720px] w-full rounded-lg" />
     </div>
@@ -81,7 +81,7 @@ export default function OrderInvoicePage() {
 
   if (!context || detailQuery.isError || !detailQuery.data) {
     return (
-      <div className="mx-auto max-w-4xl p-6">
+      <div className="max-w-4xl p-6 mx-auto">
         <p className="text-sm text-destructive">
           {detailQuery.isError
             ? getApiErrorMessage(detailQuery.error)
@@ -116,9 +116,9 @@ export default function OrderInvoicePage() {
         }
       `}</style>
 
-      <div className="mx-auto max-w-4xl space-y-4 p-4 md:p-8">
+      <div className="max-w-4xl p-4 mx-auto space-y-4 md:p-8">
         {/* Action bar - hidden on print */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 no-print">
           <Button asChild variant="outline">
             <Link to={`/orders/${order.id}`}>
               <ArrowLeft className="mr-2 size-4" />
@@ -132,18 +132,18 @@ export default function OrderInvoicePage() {
         </div>
 
         {/* Invoice container */}
-        <div className="invoice-page rounded-lg border border-border bg-white p-8 shadow-sm md:p-12">
+        <div className="p-8 bg-white border rounded-lg shadow-sm invoice-page border-border md:p-12">
           {/* ===== HEADER ===== */}
-          <header className="invoice-section flex flex-wrap items-start justify-between gap-6 border-b-2 border-slate-800 pb-6">
+          <header className="flex flex-wrap items-start justify-between gap-6 pb-6 border-b-2 invoice-section border-slate-800">
             <div className="flex items-start gap-4">
               {orgLogo ? (
                 <img
                   src={orgLogo}
                   alt={orgName}
-                  className="size-16 rounded-lg object-cover ring-1 ring-slate-200"
+                  className="object-cover rounded-lg size-16 ring-1 ring-slate-200"
                 />
               ) : (
-                <div className="flex size-16 items-center justify-center rounded-lg bg-slate-900 text-2xl font-bold text-white">
+                <div className="flex items-center justify-center text-2xl font-bold text-white rounded-lg size-16 bg-slate-900">
                   {orgName.slice(0, 1).toUpperCase()}
                 </div>
               )}
@@ -155,7 +155,7 @@ export default function OrderInvoicePage() {
                 {orgMeta.address ? (
                   <p className="text-xs text-slate-600">{orgMeta.address}</p>
                 ) : null}
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
+                <div className="flex flex-wrap text-xs gap-x-3 gap-y-1 text-slate-600">
                   {orgMeta.phone ? <span>ĐT: {orgMeta.phone}</span> : null}
                   {orgMeta.email ? <span>Email: {orgMeta.email}</span> : null}
                   {orgMeta.website ? <span>Web: {orgMeta.website}</span> : null}
@@ -164,7 +164,7 @@ export default function OrderInvoicePage() {
             </div>
 
             <div className="text-right">
-              <p className="text-xs uppercase tracking-widest text-slate-500">Hóa đơn bán hàng</p>
+              <p className="text-xs tracking-widest uppercase text-slate-500">Hóa đơn bán hàng</p>
               <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">{invoiceNumber}</h1>
               <p className="mt-1 text-xs text-slate-500">
                 Ngày phát hành: {formatDateOnly(order.createdAt)}
@@ -176,22 +176,22 @@ export default function OrderInvoicePage() {
           </header>
 
           {/* ===== STATUS BADGES ===== */}
-          <div className="invoice-section my-6 flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 my-6 text-xs invoice-section">
             <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-medium ${orderStatus.cls}`}>
               Trạng thái đơn: {orderStatus.label}
             </span>
             <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-medium ${paymentStatus.cls}`}>
               Thanh toán: {paymentStatus.label}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-50 px-2 py-1 font-medium text-slate-700">
+            <span className="inline-flex items-center gap-1 px-2 py-1 font-medium border rounded-md border-slate-300 bg-slate-50 text-slate-700">
               Phương thức: {paymentMethodLabel(order.paymentMethod)}
             </span>
           </div>
 
           {/* ===== CUSTOMER & DELIVERY ===== */}
-          <div className="invoice-section grid gap-6 border-t border-slate-200 pt-6 md:grid-cols-2">
+          <div className="grid gap-6 pt-6 border-t invoice-section border-slate-200 md:grid-cols-2">
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
+              <p className="mb-2 text-xs font-semibold tracking-widest uppercase text-slate-500">
                 Khách hàng
               </p>
               <div className="space-y-1 text-sm">
@@ -211,7 +211,7 @@ export default function OrderInvoicePage() {
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
+              <p className="mb-2 text-xs font-semibold tracking-widest uppercase text-slate-500">
                 Người nhận hàng
               </p>
               <div className="space-y-1 text-sm">
@@ -234,16 +234,16 @@ export default function OrderInvoicePage() {
           </div>
 
           {/* ===== ITEMS TABLE ===== */}
-          <div className="invoice-section mt-6 overflow-hidden rounded-md border border-slate-300">
-            <table className="w-full border-collapse text-sm">
+          <div className="mt-6 overflow-hidden border rounded-md invoice-section border-slate-300">
+            <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="border-b-2 border-slate-300 bg-slate-100">
-                  <th className="w-12 px-3 py-2 text-center font-semibold text-slate-700">STT</th>
-                  <th className="px-3 py-2 text-left font-semibold text-slate-700">Sản phẩm / Mô tả</th>
-                  <th className="w-16 px-3 py-2 text-center font-semibold text-slate-700">ĐVT</th>
-                  <th className="w-16 px-3 py-2 text-right font-semibold text-slate-700">SL</th>
-                  <th className="w-32 px-3 py-2 text-right font-semibold text-slate-700">Đơn giá</th>
-                  <th className="w-36 px-3 py-2 text-right font-semibold text-slate-700">Thành tiền</th>
+                  <th className="w-12 px-3 py-2 font-semibold text-center text-slate-700">STT</th>
+                  <th className="px-3 py-2 font-semibold text-left text-slate-700">Sản phẩm / Mô tả</th>
+                  <th className="w-16 px-3 py-2 font-semibold text-center text-slate-700">ĐVT</th>
+                  <th className="w-16 px-3 py-2 font-semibold text-right text-slate-700">SL</th>
+                  <th className="w-32 px-3 py-2 font-semibold text-right text-slate-700">Đơn giá</th>
+                  <th className="px-3 py-2 font-semibold text-right w-36 text-slate-700">Thành tiền</th>
                 </tr>
               </thead>
               <tbody>
@@ -261,7 +261,7 @@ export default function OrderInvoicePage() {
                     <td className="px-3 py-2 text-right text-slate-700">
                       {formatCurrency(item.unitPrice)}
                     </td>
-                    <td className="px-3 py-2 text-right font-medium text-slate-900">
+                    <td className="px-3 py-2 font-medium text-right text-slate-900">
                       {formatCurrency(item.subtotal)}
                     </td>
                   </tr>
@@ -275,10 +275,10 @@ export default function OrderInvoicePage() {
             <div className="space-y-4">
               {order.notes ? (
                 <div>
-                  <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-slate-500">
+                  <p className="mb-1 text-xs font-semibold tracking-widest uppercase text-slate-500">
                     Ghi chú
                   </p>
-                  <p className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                  <p className="p-3 text-sm border rounded-md border-slate-200 bg-slate-50 text-slate-700">
                     {order.notes}
                   </p>
                 </div>
@@ -286,7 +286,7 @@ export default function OrderInvoicePage() {
 
            </div>
 
-            <div className="space-y-2 rounded-md border border-slate-300 bg-slate-50 p-4 text-sm">
+            <div className="p-4 space-y-2 text-sm border rounded-md border-slate-300 bg-slate-50">
               <TotalRow label="Tạm tính" value={formatCurrency(order.subtotal)} />
               {order.promotionCode ? (
                 <TotalRow
@@ -315,25 +315,26 @@ export default function OrderInvoicePage() {
           </div>
 
           {/* ===== SIGNATURE BLOCKS ===== */}
-          <div className="invoice-section mt-10 grid gap-8 border-t border-slate-200 pt-8 md:grid-cols-2">
+          <div className="grid gap-8 pt-8 mt-10 border-t invoice-section border-slate-200 md:grid-cols-2">
             <div className="text-center">
               <p className="text-sm font-semibold text-slate-700">Khách hàng</p>
               <p className="text-xs italic text-slate-500">(Ký, ghi rõ họ tên)</p>
-              <div className="mt-12 border-t border-slate-300 pt-1 text-xs text-slate-500">
+              <div className="pt-1 mt-12 text-xs border-t border-slate-300 text-slate-500">
                 Ngày ___/___/______
               </div>
             </div>
             <div className="text-center">
               <p className="text-sm font-semibold text-slate-700">Người bán hàng</p>
               <p className="text-xs italic text-slate-500">(Ký, ghi rõ họ tên)</p>
-              <div className="mt-12 border-t border-slate-300 pt-1 text-xs text-slate-500">
+            
+              <div className="pt-1 mt-12 text-xs border-t border-slate-300 text-slate-500">
                 Ngày ___/___/______
               </div>
             </div>
           </div>
 
           {/* ===== FOOTER ===== */}
-          <footer className="mt-8 border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
+          <footer className="pt-4 mt-8 text-xs text-center border-t border-slate-200 text-slate-500">
             <p className="font-medium">Cảm ơn quý khách đã mua hàng tại {orgName}!</p>
             <p className="mt-1">Hóa đơn được phát hành từ hệ thống Trevo</p>
           </footer>

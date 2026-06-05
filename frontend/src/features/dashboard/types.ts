@@ -30,4 +30,13 @@ export type ChartOption = {
 
 export type DashboardChartPoint = DashboardChartRow & {
   label: string;
+  previousRevenue?: number;
+  previousProfit?: number;
+  previousOrders?: number;
+  previousNewCustomers?: number;
+  previousCashIn?: number;
+  previousCashOut?: number;
+  previousCashNet?: number;
+  previousBuyers?: number;
+  [key: string]: string | number | Date | undefined;
 };

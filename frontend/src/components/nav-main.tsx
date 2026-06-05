@@ -1,5 +1,6 @@
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
+import { cn } from "@/lib/utils";
 import {
   Collapsible,
   CollapsibleContent,
@@ -53,9 +54,17 @@ export function NavMain({ hubs }: NavMainProps) {
             const isActive = isUrlActive(location.pathname, hub.url);
             return (
               <SidebarMenuItem key={hub.title}>
-                <SidebarMenuButton asChild isActive={isActive} tooltip={hub.title}>
-                  <NavLink to={hub.url}>
-                    <hub.icon />
+                <SidebarMenuButton
+                  asChild
+                  isActive={isActive}
+                  tooltip={hub.title}
+                  className={cn(
+                    "transition-all duration-200 relative",
+                    isActive && "font-semibold bg-sidebar-accent/80 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-full before:bg-primary"
+                  )}
+                >
+                  <NavLink to={hub.url} className={cn("transition-colors", isActive && "text-foreground")}>
+                    <hub.icon className={cn("transition-colors", isActive && "text-primary")} />
                     <span>{hub.title}</span>
                   </NavLink>
                 </SidebarMenuButton>
@@ -74,8 +83,15 @@ export function NavMain({ hubs }: NavMainProps) {
             >
               <SidebarMenuItem>
                 <CollapsibleTrigger asChild>
-                  <SidebarMenuButton isActive={isHubActive} tooltip={hub.title}>
-                    <hub.icon />
+                  <SidebarMenuButton
+                    isActive={isHubActive}
+                    tooltip={hub.title}
+                    className={cn(
+                      "transition-all duration-200",
+                      isHubActive && "font-semibold bg-sidebar-accent/30 text-foreground"
+                    )}
+                  >
+                    <hub.icon className={cn("transition-colors", isHubActive && "text-primary")} />
                     <span>{hub.title}</span>
                   </SidebarMenuButton>
                 </CollapsibleTrigger>
@@ -87,16 +103,26 @@ export function NavMain({ hubs }: NavMainProps) {
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <SidebarMenuSub>
-                    {hub.children?.map((child) => (
-                      <SidebarMenuSubItem key={child.url}>
-                        <SidebarMenuSubButton
-                          asChild
-                          isActive={isUrlActive(location.pathname, child.url)}
-                        >
-                          <NavLink to={child.url}>{child.title}</NavLink>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    ))}
+                    {hub.children?.map((child) => {
+                      const isChildActive = isUrlActive(location.pathname, child.url);
+                      return (
+                        <SidebarMenuSubItem key={child.url}>
+                          <SidebarMenuSubButton
+                            asChild
+                            isActive={isChildActive}
+                            className={cn(
+                              "transition-all duration-150 relative pl-4",
+                              isChildActive && "font-medium text-foreground bg-sidebar-accent/60 before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[2px] before:rounded-r-full before:bg-primary"
+                            )}
+                          >
+                            <NavLink to={child.url} className="flex items-center gap-2">
+                              {child.icon && <child.icon className="size-3.5 opacity-70" />}
+                              <span>{child.title}</span>
+                            </NavLink>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      );
+                    })}
                   </SidebarMenuSub>
                 </CollapsibleContent>
               </SidebarMenuItem>

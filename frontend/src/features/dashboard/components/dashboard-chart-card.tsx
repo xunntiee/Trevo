@@ -3,12 +3,12 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
-  Line,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import type { TooltipProps } from "recharts";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +22,62 @@ import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/order-ui";
 import { formatAxisCurrency, formatInteger } from "../utils";
 import type { ChartMetric, ChartOption, DashboardChartPoint } from "../types";
+
+type CustomTooltipProps = TooltipProps<number, string> & {
+  formatter: (value: number) => string;
+  activeOption: ChartOption;
+};
+
+const CustomTooltip = ({ active, payload, label, formatter, activeOption }: CustomTooltipProps) => {
+  if (active && payload && payload.length) {
+    const currentVal = (payload.find((p) => p.dataKey === activeOption.key)?.value as number) ?? 0;
+    const previousKey = `previous${activeOption.key.charAt(0).toUpperCase()}${activeOption.key.slice(1)}`;
+    const prevVal = (payload.find((p) => p.dataKey === previousKey)?.value as number) ?? 0;
+
+    let diffPercent = "";
+    if (prevVal > 0) {
+      const diff = ((currentVal - prevVal) / prevVal) * 100;
+      diffPercent = `${diff > 0 ? "+" : ""}${diff.toFixed(1)}%`;
+    } else if (currentVal > 0) {
+      diffPercent = "+100%";
+    } else {
+      diffPercent = "0.0%";
+    }
+
+    const isPositive = !diffPercent.startsWith("-") && diffPercent !== "0.0%";
+    const isZero = diffPercent === "0.0%";
+
+    return (
+      <div className="rounded-xl border border-border bg-background/95 p-3 shadow-md backdrop-blur-sm text-xs space-y-1.5 min-w-[185px]">
+        <p className="font-semibold text-foreground">Ngày {label}</p>
+        <div className="flex justify-between items-center gap-4">
+          <span className="text-muted-foreground flex items-center gap-1.5">
+            <span className="size-2 rounded-full" style={{ backgroundColor: activeOption.color }} />
+            Kỳ này:
+          </span>
+          <span className="font-semibold text-foreground">{formatter(currentVal)}</span>
+        </div>
+        <div className="flex justify-between items-center gap-4">
+          <span className="text-muted-foreground flex items-center gap-1.5">
+            <span className="size-2 rounded-full opacity-40" style={{ backgroundColor: activeOption.color }} />
+            Kỳ trước:
+          </span>
+          <span className="font-medium text-muted-foreground">{formatter(prevVal)}</span>
+        </div>
+        <div className="border-t border-border/60 pt-1 flex justify-between items-center gap-4">
+          <span className="text-muted-foreground">Thay đổi:</span>
+          <span className={cn(
+            "font-semibold",
+            isZero ? "text-muted-foreground" : isPositive ? "text-emerald-500" : "text-rose-500"
+          )}>
+            {diffPercent}
+          </span>
+        </div>
+      </div>
+    );
+  }
+  return null;
+};
 
 type DashboardChartCardProps = {
   rows: DashboardChartPoint[];
@@ -37,7 +93,8 @@ export function DashboardChartCard({
   onMetricChange,
 }: DashboardChartCardProps) {
   const activeOption = options.find((option) => option.key === metric) ?? options[0];
-  const isChartEmpty = rows.every((row) => row[activeOption.key] === 0);
+  const previousKey = `previous${activeOption.key.charAt(0).toUpperCase()}${activeOption.key.slice(1)}`;
+  const isChartEmpty = rows.every((row) => row[activeOption.key] === 0 && row[previousKey] === 0);
 
   return (
     <Card className="border-border shadow-sm shadow-black/[0.02]">
@@ -46,7 +103,7 @@ export function DashboardChartCard({
           <div className="space-y-2">
             <CardTitle className="text-lg">Biểu đồ phát triển</CardTitle>
             <CardDescription className="text-sm">
-              Theo dõi biến động và xu hướng theo thời gian
+              Theo dõi biến động và xu hướng so với kỳ trước
             </CardDescription>
           </div>
 
@@ -57,8 +114,8 @@ export function DashboardChartCard({
                 variant={metric === option.key ? "secondary" : "ghost"}
                 size="sm"
                 className={cn(
-                  "rounded-xl px-4",
-                  metric === option.key && "border border-border bg-muted shadow-none",
+                  "rounded-xl px-4 transition-all duration-200",
+                  metric === option.key && "border border-border bg-muted shadow-none font-medium",
                 )}
                 onClick={() => onMetricChange(option.key)}
               >
@@ -98,8 +155,22 @@ export function DashboardChartCard({
                   }
                 />
                 <Tooltip
-                  formatter={(value: number) => [activeOption.formatter(value), activeOption.label]}
-                  labelFormatter={(label) => `Ngày ${label}`}
+                  content={
+                    <CustomTooltip
+                      formatter={activeOption.formatter}
+                      activeOption={activeOption}
+                    />
+                  }
+                />
+                <Area
+                  type="monotone"
+                  dataKey={previousKey}
+                  stroke={activeOption.color}
+                  strokeDasharray="4 4"
+                  strokeOpacity={0.4}
+                  fill="none"
+                  strokeWidth={2}
+                  name="Kỳ trước"
                 />
                 <Area
                   type="monotone"
@@ -107,13 +178,7 @@ export function DashboardChartCard({
                   stroke={activeOption.color}
                   fill="url(#dashboard-active-gradient)"
                   strokeWidth={2.5}
-                />
-                <Line
-                  type="monotone"
-                  dataKey={activeOption.key}
-                  stroke={activeOption.color}
-                  dot={false}
-                  strokeWidth={2.5}
+                  name="Kỳ này"
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -127,6 +192,10 @@ export function DashboardChartCard({
               <span>{option.label}</span>
             </div>
           ))}
+          <div className="flex items-center gap-2 text-muted-foreground sm:ml-auto">
+            <span className="h-[2px] w-6 border-t-2 border-dashed border-muted-foreground/50" />
+            <span className="text-xs">Đường nét đứt: So sánh kỳ trước</span>
+          </div>
         </div>
       </CardContent>
     </Card>

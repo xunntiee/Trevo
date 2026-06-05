@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -11,11 +12,14 @@ type SummaryCardProps = {
 };
 
 export function SummaryCard({ title, value, delta, icon: Icon, onClick }: SummaryCardProps) {
+  const isPositive = delta.trim().startsWith("+");
+  const isNegative = delta.trim().startsWith("-") && !delta.trim().startsWith("- 0") && !delta.trim().startsWith("- Theo dõi");
+
   return (
     <Card
       className={cn(
-        "overflow-hidden border-border shadow-sm shadow-black/[0.02]",
-        onClick && "cursor-pointer transition-colors hover:bg-muted/20",
+        "overflow-hidden border-border bg-card shadow-sm shadow-black/[0.02] hover:-translate-y-1 hover:shadow-md transition-all duration-300",
+        onClick && "cursor-pointer hover:bg-muted/10",
       )}
       onClick={onClick}
       onKeyDown={
@@ -33,17 +37,36 @@ export function SummaryCard({ title, value, delta, icon: Icon, onClick }: Summar
     >
       <CardContent className="space-y-4 p-5">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 space-y-2">
-            <p className="text-[15px] font-medium text-foreground">{title}</p>
-            <p className="text-[clamp(1.25rem,2vw,1.75rem)] font-semibold leading-tight tracking-tight text-foreground">
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-[14px] font-medium text-muted-foreground">{title}</p>
+            <p className="text-[clamp(1.25rem,2vw,1.6rem)] font-semibold leading-tight tracking-tight text-foreground">
               {value}
             </p>
           </div>
-          <div className="shrink-0 rounded-xl border border-border bg-background p-2.5">
+          <div className="shrink-0 rounded-xl border border-border bg-background p-2.5 shadow-sm">
             <Icon className="size-5 text-muted-foreground" />
           </div>
         </div>
-        <p className="text-sm text-muted-foreground">{delta}</p>
+        
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {isPositive ? (
+            <span className="inline-flex items-center gap-0.5 rounded-lg bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              <ArrowUpRight className="size-3.5" />
+              {delta.split(" ")[0]}
+            </span>
+          ) : isNegative ? (
+            <span className="inline-flex items-center gap-0.5 rounded-lg bg-rose-500/10 px-2 py-0.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <ArrowDownRight className="size-3.5" />
+              {delta.split(" ")[0]}
+            </span>
+          ) : null}
+          
+          <span className="text-xs text-muted-foreground">
+            {isPositive || isNegative
+              ? delta.substring(delta.indexOf("so với"))
+              : delta}
+          </span>
+        </div>
       </CardContent>
     </Card>
   );

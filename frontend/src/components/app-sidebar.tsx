@@ -18,9 +18,11 @@ import {
 } from "lucide-react";
 import { NavMain, type NavHub } from "@/components/nav-main";
 import { TeamSwitcher } from "@/components/team-switcher";
+import { NavUser } from "@/components/nav-user";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarHeader,
   SidebarRail,
 } from "@/components/ui/sidebar";
@@ -29,7 +31,16 @@ import { authClient } from "@/lib/auth-client";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: orgs } = authClient.useListOrganizations();
+  const { data: session } = authClient.useSession();
   const { can } = useWorkspaceAccess();
+
+  const user = session?.user
+    ? {
+        name: session.user.name,
+        email: session.user.email,
+        avatar: session.user.image || "",
+      }
+    : { name: "", email: "", avatar: "" };
 
   const canViewDashboard =
     can("order", "view") &&
@@ -134,6 +145,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarContent>
         <NavMain hubs={hubs} />
       </SidebarContent>
+      <SidebarFooter>
+        <NavUser user={user} />
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );

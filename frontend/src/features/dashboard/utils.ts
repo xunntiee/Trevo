@@ -106,6 +106,7 @@ export function buildWindowRange(preset: PeriodPreset) {
     const displayStart = startOfDay(now);
     const displayEnd = endOfDay(now);
     const previousStart = addDays(displayStart, -1);
+    const previousDisplayEnd = endOfDay(previousStart);
 
     return {
       displayStart,
@@ -113,6 +114,7 @@ export function buildWindowRange(preset: PeriodPreset) {
       activeEnd: safeNow,
       previousStart,
       previousEnd: addMilliseconds(previousStart, safeNow.getTime() - displayStart.getTime()),
+      previousDisplayEnd,
     };
   }
 
@@ -120,6 +122,7 @@ export function buildWindowRange(preset: PeriodPreset) {
     const displayStart = startOfWeek(now);
     const displayEnd = endOfDay(addDays(displayStart, 6));
     const previousStart = addDays(displayStart, -7);
+    const previousDisplayEnd = endOfDay(addDays(previousStart, 6));
 
     return {
       displayStart,
@@ -127,6 +130,7 @@ export function buildWindowRange(preset: PeriodPreset) {
       activeEnd: safeNow,
       previousStart,
       previousEnd: addMilliseconds(previousStart, safeNow.getTime() - displayStart.getTime()),
+      previousDisplayEnd,
     };
   }
 
@@ -135,6 +139,7 @@ export function buildWindowRange(preset: PeriodPreset) {
     const displayEnd = endOfMonth(now);
     const previousAnchor = addDays(displayStart, -1);
     const previousStart = startOfMonth(previousAnchor);
+    const previousDisplayEnd = endOfMonth(previousAnchor);
 
     return {
       displayStart,
@@ -142,6 +147,7 @@ export function buildWindowRange(preset: PeriodPreset) {
       activeEnd: safeNow,
       previousStart,
       previousEnd: addMilliseconds(previousStart, safeNow.getTime() - displayStart.getTime()),
+      previousDisplayEnd,
     };
   }
 
@@ -150,6 +156,7 @@ export function buildWindowRange(preset: PeriodPreset) {
     const displayEnd = endOfQuarter(now);
     const previousAnchor = addDays(displayStart, -1);
     const previousStart = startOfQuarter(previousAnchor);
+    const previousDisplayEnd = endOfQuarter(previousAnchor);
 
     return {
       displayStart,
@@ -157,6 +164,7 @@ export function buildWindowRange(preset: PeriodPreset) {
       activeEnd: safeNow,
       previousStart,
       previousEnd: addMilliseconds(previousStart, safeNow.getTime() - displayStart.getTime()),
+      previousDisplayEnd,
     };
   }
 
@@ -164,6 +172,7 @@ export function buildWindowRange(preset: PeriodPreset) {
   const displayEnd = endOfYear(now);
   const previousAnchor = addDays(displayStart, -1);
   const previousStart = startOfYear(previousAnchor);
+  const previousDisplayEnd = endOfYear(previousAnchor);
 
   return {
     displayStart,
@@ -171,6 +180,7 @@ export function buildWindowRange(preset: PeriodPreset) {
     activeEnd: safeNow,
     previousStart,
     previousEnd: addMilliseconds(previousStart, safeNow.getTime() - displayStart.getTime()),
+    previousDisplayEnd,
   };
 }
 
