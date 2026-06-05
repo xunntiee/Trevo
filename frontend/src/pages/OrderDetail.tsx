@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Printer, RefreshCw, UserRound } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -15,6 +15,7 @@ import {
   type OrderDetail,
   returnOrder,
   updateOrderStatus,
+  listWorkspaceMembers,
 } from "@/lib/api-client";
 import {
   formatCurrency,
@@ -154,6 +155,26 @@ export default function OrderDetailPage() {
   });
 
   const order = detailQuery.data;
+
+  const membersQuery = useQuery({
+    queryKey: ["workspace-members", context?.organizationId, "summary"],
+    queryFn: async () => {
+      if (!context) {
+        throw new Error("Missing workspace context");
+      }
+      return listWorkspaceMembers(context);
+    },
+    enabled: Boolean(context),
+  });
+
+  const creatorName = useMemo(() => {
+    if (!order?.createdBy) return "Hệ thống";
+    const found = (membersQuery.data ?? []).find(
+      (m) => m.userId === order.createdBy || m.memberId === order.createdBy
+    );
+    return found ? found.name : order.createdBy;
+  }, [order, membersQuery.data]);
+
   const deliveryInfo = useMemo(
     () => parseDeliveryInfo(order?.deliveryInfo ?? null),
     [order?.deliveryInfo],
@@ -206,16 +227,15 @@ export default function OrderDetailPage() {
     },
   });
 
-  useEffect(() => {
-    if (!order) {
-      return;
-    }
+  const [prevOrderId, setPrevOrderId] = useState<string | undefined>(undefined);
+  if (order && order.id !== prevOrderId) {
     setStatus(order.status);
     setPaymentStatus(order.paymentStatus);
     setShippingStatus(order.shippingStatus);
     setNotes(order.notes ?? "");
     setReturnReason(order.refundReason ?? "");
-  }, [order]);
+    setPrevOrderId(order.id);
+  }
 
   const canReturnOrder = Boolean(
     canUpdateOrders &&
@@ -357,7 +377,7 @@ export default function OrderDetailPage() {
                 <SummaryText label="Giảm giá" value={formatCurrency(order.discountAmount)} />
                 <SummaryText label="Phí giao hàng" value={formatCurrency(order.shippingFee)} />
                 <SummaryText label="Lý do trả/hoàn" value={order.refundReason || "-"} />
-                <SummaryText label="Người tạo" value={order.createdBy || "Hệ thống"} />
+                <SummaryText label="Người tạo" value={creatorName} />
                 <SummaryText label="Cập nhật lúc" value={formatDateTime(order.updatedAt)} />
               </div>
             </CardContent>
@@ -523,7 +543,7 @@ export default function OrderDetailPage() {
               <div className="rounded-2xl border border-border/70 p-4">
                 <p className="font-medium">Đơn hàng đã tạo</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {formatDateTime(order.createdAt)} bởi {order.createdBy || "Hệ thống"}
+                  {formatDateTime(order.createdAt)} bởi {creatorName}
                 </p>
               </div>
               {order.timeline.length === 0 ? (

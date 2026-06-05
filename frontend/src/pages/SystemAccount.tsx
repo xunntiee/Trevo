@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowLeftRight, KeyRound, ShieldAlert, UserRound } from "lucide-react";
 import { showError, showSuccess } from "@/lib/toast-helpers";
@@ -56,9 +56,12 @@ export default function SystemAccountPage() {
   const [passwordErrors, setPasswordErrors] = useState<Record<string, string>>({});
   const [leaveOpen, setLeaveOpen] = useState(false);
 
-  useEffect(() => {
+  const [prevSessionName, setPrevSessionName] = useState<string | undefined>(undefined);
+
+  if (session?.user?.name !== prevSessionName) {
     setName(session?.user?.name ?? "");
-  }, [session?.user?.name]);
+    setPrevSessionName(session?.user?.name);
+  }
 
   const profileMutation = useMutation({
     mutationFn: async () => {

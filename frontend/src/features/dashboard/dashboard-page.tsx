@@ -3,11 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, FileText, Package2, UserRoundPlus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { StatePanel } from "@/components/state-panel";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useApiContext } from "@/hooks/use-api-context";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
-import { authClient } from "@/lib/auth-client";
 import {
   getDashboardChart,
   getDashboardSummary,
@@ -51,7 +49,6 @@ export function DashboardFeaturePage() {
     () => customRange ? buildCustomRange(customRange.from, customRange.to) : buildWindowRange(period),
     [period, customRange]
   );
-  const { data: activeOrganization } = authClient.useActiveOrganization();
   const canViewDashboard =
     can("order", "view") &&
     can("customer", "view") &&
@@ -311,11 +308,6 @@ export function DashboardFeaturePage() {
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
-        <Badge variant="outline" className="rounded-full px-3 py-1">
-          {activeOrganization?.name ?? "Tổ chức hiện tại"}
-        </Badge>
-      </div>
     </div>
   );
 }

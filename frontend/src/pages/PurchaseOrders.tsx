@@ -1,5 +1,6 @@
-import { type FormEvent, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useDeferredValue, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { Edit3, Eye, Plus, Search, Store, Truck } from "lucide-react";
 import { showError, showSuccess } from "@/lib/toast-helpers";
@@ -35,17 +36,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { useApiContext } from "@/hooks/use-api-context";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
-  cancelPurchaseOrder,
   createPurchaseOrder,
   getApiErrorMessage,
-  getPurchaseOrderById,
   listProducts,
   listPurchaseOrders,
   listSuppliers,
-  receivePurchaseOrder,
-  type PurchaseOrderDetail,
 } from "@/lib/api-client";
-import { formatCurrency, formatDateOnly, formatDateTime } from "@/lib/order-ui";
+import { formatCurrency, formatDateTime } from "@/lib/order-ui";
 
 type DraftPurchaseOrderLine = {
   rowId: string;
@@ -104,19 +101,17 @@ function getStatusBadge(order: { status: "draft" | "received" | "cancelled" }) {
 }
 
 export default function PurchaseOrdersPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { context, isPending } = useApiContext();
   const { can, isPending: accessPending } = useWorkspaceAccess();
   const canViewPurchaseOrders = can("stock", "view");
   const canCreatePurchaseOrders = can("stock", "create");
-  const canUpdatePurchaseOrders = can("stock", "update");
-
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
   const [statusFilter, setStatusFilter] = useState<"all" | "draft" | "received" | "cancelled">("all");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-  const [selectedPurchaseOrderId, setSelectedPurchaseOrderId] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -169,16 +164,6 @@ export default function PurchaseOrdersPage() {
     enabled: Boolean(context && canViewPurchaseOrders),
   });
 
-  const purchaseOrderDetailQuery = useQuery({
-    queryKey: ["purchase-order-detail", context?.organizationId, selectedPurchaseOrderId],
-    queryFn: async () => {
-      if (!context || !selectedPurchaseOrderId) {
-        throw new Error("Missing purchase order context");
-      }
-      return getPurchaseOrderById(context, selectedPurchaseOrderId);
-    },
-    enabled: Boolean(context && canViewPurchaseOrders && selectedPurchaseOrderId),
-  });
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -220,14 +205,12 @@ export default function PurchaseOrdersPage() {
         })),
       });
     },
-    onSuccess: async (data) => {
+    onSuccess: async () => {
       showSuccess("Đã tạo phiếu nhập");
-      setSelectedPurchaseOrderId(data.id);
       setIsDialogOpen(false);
       resetDraftForm();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["purchase-orders", context?.organizationId] }),
-        queryClient.invalidateQueries({ queryKey: ["purchase-order-detail", context?.organizationId] }),
       ]);
     },
     onError: (error) => {
@@ -238,53 +221,11 @@ export default function PurchaseOrdersPage() {
     },
   });
 
-  const receiveMutation = useMutation({
-    mutationFn: async (purchaseOrderId: string) => {
-      if (!context) {
-        throw new Error("Missing workspace context");
-      }
-      return receivePurchaseOrder(context, purchaseOrderId);
-    },
-    onSuccess: async (data) => {
-      showSuccess("Đã nhận hàng và nhập kho");
-      setSelectedPurchaseOrderId(data.id);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["purchase-orders", context?.organizationId] }),
-        queryClient.invalidateQueries({ queryKey: ["purchase-order-detail", context?.organizationId, data.id] }),
-        queryClient.invalidateQueries({ queryKey: ["products", context?.organizationId] }),
-        queryClient.invalidateQueries({ queryKey: ["stock-products", context?.organizationId] }),
-        queryClient.invalidateQueries({ queryKey: ["stock-transactions", context?.organizationId] }),
-        queryClient.invalidateQueries({ queryKey: ["supplier-detail", context?.organizationId] }),
-        queryClient.invalidateQueries({ queryKey: ["cashflow-summary", context?.organizationId] }),
-        queryClient.invalidateQueries({ queryKey: ["cashflow-expenses", context?.organizationId] }),
-      ]);
-    },
-    onError: (error) => {
-      showError(getApiErrorMessage(error));
-    },
-  });
 
-  const cancelMutation = useMutation({
-    mutationFn: async (purchaseOrderId: string) => {
-      if (!context) {
-        throw new Error("Missing workspace context");
-      }
-      return cancelPurchaseOrder(context, purchaseOrderId);
-    },
-    onSuccess: async (data) => {
-      showSuccess("Đã hủy phiếu nhập");
-      setSelectedPurchaseOrderId(data.id);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["purchase-orders", context?.organizationId] }),
-        queryClient.invalidateQueries({ queryKey: ["purchase-order-detail", context?.organizationId, data.id] }),
-      ]);
-    },
-    onError: (error) => {
-      showError(getApiErrorMessage(error));
-    },
-  });
-
-  const purchaseOrders = purchaseOrdersQuery.data?.data ?? [];
+  const purchaseOrders = useMemo(
+    () => purchaseOrdersQuery.data?.data ?? [],
+    [purchaseOrdersQuery.data]
+  );
   const purchaseOrderPagination = purchaseOrdersQuery.data?.pagination;
   const availableProducts = useMemo(
     () =>
@@ -318,19 +259,15 @@ export default function PurchaseOrdersPage() {
     [purchaseOrders],
   );
 
-  useEffect(() => {
-    setPage(1);
-  }, [deferredSearch, statusFilter]);
+  const [prevSearch, setPrevSearch] = useState("");
+  const [prevStatusFilter, setPrevStatusFilter] = useState<typeof statusFilter>("all");
 
-  useEffect(() => {
-    if (
-      selectedPurchaseOrderId &&
-      purchaseOrders.length > 0 &&
-      !purchaseOrders.some((order) => order.id === selectedPurchaseOrderId)
-    ) {
-      setSelectedPurchaseOrderId(null);
-    }
-  }, [purchaseOrders, selectedPurchaseOrderId]);
+  if (deferredSearch !== prevSearch || statusFilter !== prevStatusFilter) {
+    setPage(1);
+    setPrevSearch(deferredSearch);
+    setPrevStatusFilter(statusFilter);
+  }
+
 
   function resetDraftForm() {
     setSupplierId("none");
@@ -534,10 +471,9 @@ export default function PurchaseOrdersPage() {
                   </TableHeader>
                   <TableBody>
                     {purchaseOrders.map((order) => (
-                      <TableRow
-                        key={order.id}
-                        className={order.id === selectedPurchaseOrderId ? "bg-muted/30" : undefined}
-                      >
+                    <TableRow
+                      key={order.id}
+                    >
                         <TableCell>
                           <div className="space-y-1">
                             <p className="font-medium">{order.purchaseNumber}</p>
@@ -555,7 +491,7 @@ export default function PurchaseOrdersPage() {
                         <TableCell>{getStatusBadge(order)}</TableCell>
                         <TableCell>{formatDateTime(order.createdAt)}</TableCell>
                         <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" title="Chi tiết phiếu nhập" onClick={() => setSelectedPurchaseOrderId(order.id)}>
+                          <Button variant="ghost" size="icon" title="Chi tiết phiếu nhập" onClick={() => navigate(`/purchase-orders/${order.id}`)}>
                             <Eye className="size-4" />
                           </Button>
                         </TableCell>
@@ -596,33 +532,6 @@ export default function PurchaseOrdersPage() {
           )}
         </CardContent>
       </Card>
-
-      {selectedPurchaseOrderId ? (
-        purchaseOrderDetailQuery.isLoading ? (
-          <PurchaseOrdersSkeleton />
-        ) : purchaseOrderDetailQuery.isError ? (
-          <StatePanel
-            tone="danger"
-            title="Không tải được chi tiết phiếu nhập"
-            message={getApiErrorMessage(purchaseOrderDetailQuery.error)}
-            action={
-              <Button variant="outline" onClick={() => purchaseOrderDetailQuery.refetch()}>
-                Thử lại
-              </Button>
-            }
-          />
-        ) : purchaseOrderDetailQuery.data ? (
-          <PurchaseOrderDetailCard
-            purchaseOrder={purchaseOrderDetailQuery.data}
-            canUpdate={canUpdatePurchaseOrders}
-            isReceiving={receiveMutation.isPending}
-            isCancelling={cancelMutation.isPending}
-            onClose={() => setSelectedPurchaseOrderId(null)}
-            onReceive={() => receiveMutation.mutate(purchaseOrderDetailQuery.data.id)}
-            onCancel={() => cancelMutation.mutate(purchaseOrderDetailQuery.data.id)}
-          />
-        ) : null
-      ) : null}
 
       <Dialog
         open={isDialogOpen}
@@ -802,147 +711,6 @@ export default function PurchaseOrdersPage() {
   );
 }
 
-function PurchaseOrderDetailCard({
-  purchaseOrder,
-  canUpdate,
-  isReceiving,
-  isCancelling,
-  onClose,
-  onReceive,
-  onCancel,
-}: {
-  purchaseOrder: PurchaseOrderDetail;
-  canUpdate: boolean;
-  isReceiving: boolean;
-  isCancelling: boolean;
-  onClose: () => void;
-  onReceive: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
-      <CardHeader className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <CardTitle className="text-lg">{purchaseOrder.purchaseNumber}</CardTitle>
-            {getStatusBadge(purchaseOrder)}
-          </div>
-          <p className="text-sm leading-6 text-muted-foreground">
-            {purchaseOrder.supplier.name}
-            {purchaseOrder.supplier.code ? ` • ${purchaseOrder.supplier.code}` : ""}
-            {purchaseOrder.supplier.contactPerson ? ` • ${purchaseOrder.supplier.contactPerson}` : ""}
-          </p>
-          <p className="text-sm leading-6 text-muted-foreground">
-            {purchaseOrder.notes || "Không có ghi chú"} • Tạo lúc {formatDateTime(purchaseOrder.createdAt)}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={onClose}>
-            Đóng chi tiết
-          </Button>
-          {purchaseOrder.status === "draft" ? (
-            <>
-              <Button variant="outline" onClick={onCancel} disabled={!canUpdate || isReceiving || isCancelling}>
-                {isCancelling ? "Đang hủy..." : "Hủy phiếu"}
-              </Button>
-              <Button onClick={onReceive} disabled={!canUpdate || isReceiving || isCancelling}>
-                {isReceiving ? "Đang nhận hàng..." : "Nhận hàng"}
-              </Button>
-            </>
-          ) : null}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-4 lg:grid-cols-4">
-          <PurchaseSummaryCard
-            label="Mặt hàng"
-            value={String(purchaseOrder.itemCount)}
-            hint="Số dòng sản phẩm trong phiếu nhập"
-          />
-          <PurchaseSummaryCard
-            label="Tổng vốn"
-            value={formatCurrency(purchaseOrder.totalCost)}
-            hint="Giá trị vốn dự kiến hoặc đã nhập"
-          />
-          <PurchaseSummaryCard
-            label="Đã ghi chi phí"
-            value={purchaseOrder.expenseRecord ? formatCurrency(purchaseOrder.expenseRecord.amount) : "-"}
-            hint={
-              purchaseOrder.expenseRecord?.completedDate
-                ? `Hoàn tất ${formatDateOnly(purchaseOrder.expenseRecord.completedDate)}`
-                : "Chi phí sẽ được ghi khi nhận hàng"
-            }
-          />
-          <PurchaseSummaryCard
-            label="Trạng thái kho"
-            value={purchaseOrder.receivedAt ? "Đã nhập kho" : "Chưa nhập kho"}
-            hint={
-              purchaseOrder.receivedAt
-                ? `Nhận lúc ${formatDateTime(purchaseOrder.receivedAt)}`
-                : purchaseOrder.cancelledAt
-                  ? `Đã hủy lúc ${formatDateTime(purchaseOrder.cancelledAt)}`
-                  : "Phiếu đang chờ xác nhận nhận hàng"
-            }
-          />
-        </div>
-
-        <div className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-          <Card className="border-border/70">
-            <CardHeader>
-              <CardTitle className="text-base">Thông tin nhà cung cấp</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <InfoRow label="Tên" value={purchaseOrder.supplier.name} />
-              <InfoRow label="Mã NCC" value={purchaseOrder.supplier.code ?? "-"} />
-              <InfoRow label="Người liên hệ" value={purchaseOrder.supplier.contactPerson ?? "-"} />
-              <InfoRow label="Số điện thoại" value={purchaseOrder.supplier.phone ?? "-"} />
-              <InfoRow label="Email" value={purchaseOrder.supplier.email ?? "-"} />
-              <InfoRow label="Địa chỉ" value={purchaseOrder.supplier.address ?? "-"} />
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/70">
-            <CardHeader>
-              <CardTitle className="text-base">Dòng hàng nhập</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-hidden rounded-2xl border border-border/70">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Sản phẩm</TableHead>
-                      <TableHead className="text-right">Số lượng</TableHead>
-                      <TableHead className="text-right">Giá nhập</TableHead>
-                      <TableHead className="text-right">Thành tiền</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {purchaseOrder.items.map((item) => (
-                      <TableRow key={item.id}>
-                        <TableCell>
-                          <div className="space-y-1">
-                            <p className="font-medium">{item.productName}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {item.productSku || "Không có SKU"}
-                              {item.productUnit ? ` • ${item.productUnit}` : ""}
-                            </p>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right font-medium">{item.quantity}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(item.unitCost)}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(item.subtotal)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
 
 function PurchaseMetricCard({
   icon: Icon,
@@ -973,31 +741,3 @@ function PurchaseMetricCard({
   );
 }
 
-function PurchaseSummaryCard({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: string;
-  hint: string;
-}) {
-  return (
-    <Card className="border-border/70">
-      <CardContent className="space-y-2 p-5">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="text-2xl font-semibold tracking-tight">{value}</p>
-        <p className="text-sm leading-6 text-muted-foreground">{hint}</p>
-      </CardContent>
-    </Card>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-start justify-between gap-4 border-b border-border/60 pb-3 last:border-b-0 last:pb-0">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="text-right font-medium">{value}</span>
-    </div>
-  );
-}

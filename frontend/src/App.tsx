@@ -27,6 +27,8 @@ const OrderInvoicePage = lazy(() => import("./pages/OrderInvoice"));
 const PublicOrderPage = lazy(() => import("./pages/PublicOrder"));
 const CustomersPage = lazy(() => import("./pages/Customers"));
 const CustomerDetailPage = lazy(() => import("./pages/CustomerDetail"));
+const SupplierDetailPage = lazy(() => import("./pages/SupplierDetail"));
+const PurchaseOrderDetailPage = lazy(() => import("./pages/PurchaseOrderDetail"));
 const CashflowPage = lazy(() => import("./pages/Cashflow"));
 const ApiKeysPage = lazy(() => import("./pages/ApiKeys"));
 const WorkspaceMembersPage = lazy(() => import("./pages/WorkspaceMembers"));
@@ -73,9 +75,11 @@ function App() {
                 <Route path="/categories" element={<CategoriesPage />} />
                 <Route path="/products" element={<ProductsPage />} />
                 <Route path="/suppliers" element={<SuppliersPage />} />
+                <Route path="/suppliers/:supplierId" element={<SupplierDetailPage />} />
                 <Route path="/promotions" element={<PromotionsPage />} />
                 <Route path="/stocks" element={<StockPage />} />
                 <Route path="/purchase-orders" element={<PurchaseOrdersPage />} />
+                <Route path="/purchase-orders/:purchaseOrderId" element={<PurchaseOrderDetailPage />} />
                 <Route path="/orders" element={<OrdersPage />} />
                 <Route path="/orders/new" element={<OrderCreatePosPage />} />
                 <Route path="/orders/:orderId" element={<OrderDetailPage />} />
