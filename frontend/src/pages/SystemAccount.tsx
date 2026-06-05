@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowLeftRight, KeyRound, ShieldAlert, UserRound } from "lucide-react";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { useNavigate } from "react-router-dom";
 import { authClient } from "@/lib/auth-client";
 import { accountPasswordFormSchema, accountProfileFormSchema } from "@/lib/form-schemas";
@@ -73,11 +73,11 @@ export default function SystemAccountPage() {
       return data;
     },
     onSuccess: () => {
-      toast.success("Đã cập nhật hồ sơ");
+      showSuccess("Đã cập nhật hồ sơ");
       setProfileErrors({});
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Failed to update profile");
+      showError(error instanceof Error ? error.message : "Failed to update profile");
     },
   });
 
@@ -94,7 +94,7 @@ export default function SystemAccountPage() {
       }
     },
     onSuccess: () => {
-      toast.success("Đã cập nhật mật khẩu");
+      showSuccess("Đã cập nhật mật khẩu");
       setPasswordErrors({});
       setPasswordForm({
         currentPassword: "",
@@ -103,7 +103,7 @@ export default function SystemAccountPage() {
       });
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Failed to change password");
+      showError(error instanceof Error ? error.message : "Failed to change password");
     },
   });
 
@@ -122,12 +122,12 @@ export default function SystemAccountPage() {
       }
     },
     onSuccess: () => {
-      toast.success("Đã rời khỏi tổ chức");
+      showSuccess("Đã rời khỏi tổ chức");
       setLeaveOpen(false);
       navigate("/");
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Failed to leave organization");
+      showError(error instanceof Error ? error.message : "Failed to leave organization");
     },
   });
 

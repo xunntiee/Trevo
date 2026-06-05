@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Landmark, RefreshCw, Search, TrendingDown, TrendingUp, Wallet } from "lucide-react";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
@@ -31,7 +31,7 @@ import {
   type ExpenseRecord,
   type IncomeRecord,
 } from "@/lib/api-client";
-import { formatCurrency, formatDateTime } from "@/lib/order-ui";
+import { formatCurrency, formatDateOnly } from "@/lib/order-ui";
 
 const CASHFLOW_STATUS_OPTIONS = [
   { value: "all", label: "Tất cả trạng thái" },
@@ -179,14 +179,14 @@ export default function CashflowPage() {
       return syncOrdersToIncomes(context);
     },
     onSuccess: async (result) => {
-      toast.success(`Đã đồng bộ ${result.syncedCount} thu nhập từ đơn hàng`);
+      showSuccess(`Đã đồng bộ ${result.syncedCount} thu nhập từ đơn hàng`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["cashflow-summary", context?.organizationId] }),
         queryClient.invalidateQueries({ queryKey: ["cashflow-incomes", context?.organizationId] }),
       ]);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -198,14 +198,14 @@ export default function CashflowPage() {
       return syncStockInToExpenses(context);
     },
     onSuccess: async (result) => {
-      toast.success(`Đã đồng bộ ${result.syncedCount} chi phí từ nhập kho`);
+      showSuccess(`Đã đồng bộ ${result.syncedCount} chi phí từ nhập kho`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["cashflow-summary", context?.organizationId] }),
         queryClient.invalidateQueries({ queryKey: ["cashflow-expenses", context?.organizationId] }),
       ]);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -391,6 +391,16 @@ export default function CashflowPage() {
                   title="Chưa có bản ghi thu nhập phù hợp"
                   description="Đơn hàng đã thanh toán sẽ được đồng bộ thành bản ghi thu nhập, hoặc bạn có thể nới điều kiện lọc để xem thêm dữ liệu."
                   className="min-h-[280px]"
+                  action={
+                    canSyncCashflow ? (
+                      <Button
+                        onClick={() => syncOrdersMutation.mutate()}
+                        disabled={syncOrdersMutation.isPending}
+                      >
+                        Đồng bộ từ đơn đã thanh toán
+                      </Button>
+                    ) : undefined
+                  }
                 />
               ) : (
                 <>
@@ -415,7 +425,7 @@ export default function CashflowPage() {
                               <TableCell>
                                 <StatusPill value={status.value} label={status.label} />
                               </TableCell>
-                              <TableCell>{formatDateTime(item.receivedDate ?? item.expectedDate)}</TableCell>
+                              <TableCell>{formatDateOnly(item.receivedDate ?? item.expectedDate)}</TableCell>
                               <TableCell className="text-right">{formatCurrency(item.amount)}</TableCell>
                             </TableRow>
                           );
@@ -503,6 +513,16 @@ export default function CashflowPage() {
                   title="Chưa có bản ghi chi phí phù hợp"
                   description="Nhập kho và các khoản chi khác sẽ hiển thị tại đây sau khi đồng bộ, hoặc bạn có thể nới bộ lọc để xem thêm dữ liệu."
                   className="min-h-[280px]"
+                  action={
+                    canSyncCashflow ? (
+                      <Button
+                        onClick={() => syncStockMutation.mutate()}
+                        disabled={syncStockMutation.isPending}
+                      >
+                        Đồng bộ từ phiếu nhập
+                      </Button>
+                    ) : undefined
+                  }
                 />
               ) : (
                 <>
@@ -527,7 +547,7 @@ export default function CashflowPage() {
                               <TableCell>
                                 <StatusPill value={status.value} label={status.label} />
                               </TableCell>
-                              <TableCell>{formatDateTime(item.completedDate ?? item.dueDate)}</TableCell>
+                              <TableCell>{formatDateOnly(item.completedDate ?? item.dueDate)}</TableCell>
                               <TableCell className="text-right">{formatCurrency(item.amount)}</TableCell>
                             </TableRow>
                           );

@@ -13,7 +13,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
+import { showError, showSuccess, showInfo } from "@/lib/toast-helpers";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
@@ -27,7 +27,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SafeDialogContent } from "@/components/safe-dialog-content";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { Input } from "@/components/ui/input";
+import { IntegerInput } from "@/components/integer-input";
+import { CurrencyInput } from "@/components/currency-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -36,7 +40,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useApiContext } from "@/hooks/use-api-context";
@@ -51,21 +55,6 @@ import {
 } from "@/lib/api-client";
 import { buildExportFilename, exportToCsv } from "@/lib/export-csv";
 import { customerFormSchema } from "@/lib/form-schemas";
-
-function CustomersSkeleton() {
-  return (
-    <div className="space-y-4 py-4">
-      <Skeleton className="h-36 rounded-3xl" />
-      <div className="grid gap-4 md:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, index) => (
-          <Skeleton key={`customer-stat-${index}`} className="h-28 rounded-2xl" />
-        ))}
-      </div>
-      <Skeleton className="h-28 rounded-2xl" />
-      <Skeleton className="h-[420px] rounded-2xl" />
-    </div>
-  );
-}
 
 function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
   const nextErrors: Record<string, string> = {};
@@ -117,6 +106,7 @@ export default function CustomersPage() {
   const [currentDebt, setCurrentDebt] = useState("");
   const [loyaltyTier, setLoyaltyTier] = useState("");
   const [loyaltyPoints, setLoyaltyPoints] = useState("");
+  const [initialSnapshot, setInitialSnapshot] = useState<string>("");
 
   useEffect(() => {
     setPage(1);
@@ -163,13 +153,13 @@ export default function CustomersPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã tạo khách hàng");
+      showSuccess("Đã tạo khách hàng");
       setIsDialogOpen(false);
       setFieldErrors({});
       await queryClient.invalidateQueries({ queryKey: ["customers", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -199,13 +189,13 @@ export default function CustomersPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã cập nhật khách hàng");
+      showSuccess("Đã cập nhật khách hàng");
       setIsDialogOpen(false);
       setFieldErrors({});
       await queryClient.invalidateQueries({ queryKey: ["customers", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -217,12 +207,12 @@ export default function CustomersPage() {
       return deleteCustomer(context, customerId);
     },
     onSuccess: async () => {
-      toast.success("Đã xóa khách hàng");
+      showSuccess("Đã xóa khách hàng");
       setDeletingCustomer(null);
       await queryClient.invalidateQueries({ queryKey: ["customers", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -263,6 +253,29 @@ export default function CustomersPage() {
   const openCreateDialog = () => {
     setEditingCustomer(null);
     resetForm();
+    setInitialSnapshot(
+      JSON.stringify({
+        name: "",
+        customerCode: "",
+        customerType: "retail",
+        status: "active",
+        phone: "",
+        email: "",
+        address: "",
+        notes: "",
+        companyName: "",
+        taxCode: "",
+        contactPerson: "",
+        avatarUrl: "",
+        sourceChannel: "",
+        preferredPaymentMethod: "",
+        paymentTermsDays: "",
+        creditLimit: "",
+        currentDebt: "",
+        loyaltyTier: "",
+        loyaltyPoints: "",
+      }),
+    );
     setIsDialogOpen(true);
   };
 
@@ -290,8 +303,59 @@ export default function CustomersPage() {
     setLoyaltyTier(customer.loyaltyTier ?? "");
     setLoyaltyPoints(customer.loyaltyPoints ? `${customer.loyaltyPoints}` : "");
     setFieldErrors({});
+    setInitialSnapshot(
+      JSON.stringify({
+        name: customer.name,
+        customerCode: customer.customerCode ?? "",
+        customerType: customer.customerType,
+        status: customer.status,
+        phone: customer.phone ?? "",
+        email: customer.email ?? "",
+        address: customer.address ?? "",
+        notes: customer.notes ?? "",
+        companyName: customer.companyName ?? "",
+        taxCode: customer.taxCode ?? "",
+        contactPerson: customer.contactPerson ?? "",
+        avatarUrl: customer.avatarUrl ?? "",
+        sourceChannel: customer.sourceChannel ?? "",
+        preferredPaymentMethod: customer.preferredPaymentMethod ?? "",
+        paymentTermsDays:
+          customer.paymentTermsDays != null ? `${customer.paymentTermsDays}` : "",
+        creditLimit: customer.creditLimit ? `${customer.creditLimit}` : "",
+        currentDebt: customer.currentDebt ? `${customer.currentDebt}` : "",
+        loyaltyTier: customer.loyaltyTier ?? "",
+        loyaltyPoints: customer.loyaltyPoints ? `${customer.loyaltyPoints}` : "",
+      }),
+    );
     setIsDialogOpen(true);
   };
+
+  const currentCustomerSnapshot = JSON.stringify({
+    name,
+    customerCode,
+    customerType,
+    status,
+    phone,
+    email,
+    address,
+    notes,
+    companyName,
+    taxCode,
+    contactPerson,
+    avatarUrl,
+    sourceChannel,
+    preferredPaymentMethod,
+    paymentTermsDays,
+    creditLimit,
+    currentDebt,
+    loyaltyTier,
+    loyaltyPoints,
+  });
+  const isCustomerFormDirty =
+    isDialogOpen &&
+    initialSnapshot !== "" &&
+    currentCustomerSnapshot !== initialSnapshot;
+  useUnsavedChangesWarning(isCustomerFormDirty);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -332,7 +396,7 @@ export default function CustomersPage() {
   };
 
   if (isPending || accessPending || customersQuery.isLoading) {
-    return <CustomersSkeleton />;
+    return <PageSkeleton variant="list" />;
   }
 
   if (!context) {
@@ -369,7 +433,7 @@ export default function CustomersPage() {
               variant="outline"
               onClick={() => {
                 if (customers.length === 0) {
-                  toast.info("Chưa có khách hàng nào để xuất");
+                  showInfo("Chưa có khách hàng nào để xuất");
                   return;
                 }
                 exportToCsv(buildExportFilename("customers"), customers, [
@@ -389,7 +453,7 @@ export default function CustomersPage() {
                   { header: "Ngày tạo", value: (c) => c.createdAt, format: "datetime" },
                   { header: "Mua gần nhất", value: (c) => c.lastPurchasedAt, format: "datetime" },
                 ]);
-                toast.success(`Đã xuất ${customers.length} khách hàng`);
+                showSuccess(`Đã xuất ${customers.length} khách hàng`);
               }}
             >
               <Download className="mr-2 size-4" />
@@ -600,7 +664,10 @@ export default function CustomersPage() {
           }
         }}
       >
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+        <SafeDialogContent
+          isDirty={isCustomerFormDirty}
+          className="max-h-[92vh] overflow-y-auto sm:max-w-2xl"
+        >
           <DialogHeader>
             <DialogTitle>{editingCustomer ? "Sửa khách hàng" : "Tạo khách hàng"}</DialogTitle>
             <DialogDescription>
@@ -743,34 +810,31 @@ export default function CustomersPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="customer-payment-terms">Thời hạn thanh toán (ngày)</Label>
-                <Input
+                <IntegerInput
                   id="customer-payment-terms"
-                  type="number"
                   min={0}
-                  value={paymentTermsDays}
-                  onChange={(event) => setPaymentTermsDays(event.target.value)}
+                  value={paymentTermsDays === "" ? "" : Number(paymentTermsDays)}
+                  onChange={(v) => setPaymentTermsDays(v === undefined ? "" : String(v))}
                   placeholder="0"
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="customer-credit-limit">Hạn mức công nợ</Label>
-                <Input
+                <CurrencyInput
                   id="customer-credit-limit"
-                  type="number"
                   min={0}
-                  value={creditLimit}
-                  onChange={(event) => setCreditLimit(event.target.value)}
+                  value={creditLimit === "" ? "" : Number(creditLimit)}
+                  onChange={(v) => setCreditLimit(v === undefined ? "" : String(v))}
                   placeholder="0"
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="customer-current-debt">Công nợ hiện tại</Label>
-                <Input
+                <CurrencyInput
                   id="customer-current-debt"
-                  type="number"
                   min={0}
-                  value={currentDebt}
-                  onChange={(event) => setCurrentDebt(event.target.value)}
+                  value={currentDebt === "" ? "" : Number(currentDebt)}
+                  onChange={(v) => setCurrentDebt(v === undefined ? "" : String(v))}
                   placeholder="0"
                 />
               </div>
@@ -789,11 +853,11 @@ export default function CustomersPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="customer-loyalty-points">Điểm tích lũy</Label>
-                <Input
+                <IntegerInput
                   id="customer-loyalty-points"
-                  type="number"
                   min={0}
-                  value={loyaltyPoints}
+                  value={loyaltyPoints === "" ? "" : Number(loyaltyPoints)}
+                  onChange={() => {}}
                   readOnly
                   placeholder="0"
                   className="bg-muted/40"
@@ -829,7 +893,7 @@ export default function CustomersPage() {
               </Button>
             </DialogFooter>
           </form>
-        </DialogContent>
+        </SafeDialogContent>
       </Dialog>
 
       <Dialog open={Boolean(deletingCustomer)} onOpenChange={(open) => !open && setDeletingCustomer(null)}>

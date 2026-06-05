@@ -2,7 +2,7 @@ import { type FormEvent, useDeferredValue, useEffect, useMemo, useState } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { Edit3, Eye, Plus, Search, Store, Truck } from "lucide-react";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
@@ -11,13 +11,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SafeDialogContent } from "@/components/safe-dialog-content";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { Input } from "@/components/ui/input";
+import { IntegerInput } from "@/components/integer-input";
+import { CurrencyInput } from "@/components/currency-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -26,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useApiContext } from "@/hooks/use-api-context";
@@ -42,7 +45,7 @@ import {
   receivePurchaseOrder,
   type PurchaseOrderDetail,
 } from "@/lib/api-client";
-import { formatCurrency, formatDateTime } from "@/lib/order-ui";
+import { formatCurrency, formatDateOnly, formatDateTime } from "@/lib/order-ui";
 
 type DraftPurchaseOrderLine = {
   rowId: string;
@@ -88,20 +91,7 @@ function makeDraftLine(): DraftPurchaseOrderLine {
   };
 }
 
-function PurchaseOrdersSkeleton() {
-  return (
-    <div className="space-y-4 py-4">
-      <Skeleton className="h-36 rounded-3xl" />
-      <div className="grid gap-4 md:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, index) => (
-          <Skeleton key={`po-metric-${index}`} className="h-28 rounded-2xl" />
-        ))}
-      </div>
-      <Skeleton className="h-24 rounded-2xl" />
-      <Skeleton className="h-[420px] rounded-2xl" />
-    </div>
-  );
-}
+const PurchaseOrdersSkeleton = () => <PageSkeleton variant="list" />;
 
 function getStatusBadge(order: { status: "draft" | "received" | "cancelled" }) {
   if (order.status === "received") {
@@ -231,7 +221,7 @@ export default function PurchaseOrdersPage() {
       });
     },
     onSuccess: async (data) => {
-      toast.success("Đã tạo phiếu nhập");
+      showSuccess("Đã tạo phiếu nhập");
       setSelectedPurchaseOrderId(data.id);
       setIsDialogOpen(false);
       resetDraftForm();
@@ -244,7 +234,7 @@ export default function PurchaseOrdersPage() {
       if (error instanceof Error && error.message === "invalid-form") {
         return;
       }
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -256,7 +246,7 @@ export default function PurchaseOrdersPage() {
       return receivePurchaseOrder(context, purchaseOrderId);
     },
     onSuccess: async (data) => {
-      toast.success("Đã nhận hàng và nhập kho");
+      showSuccess("Đã nhận hàng và nhập kho");
       setSelectedPurchaseOrderId(data.id);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["purchase-orders", context?.organizationId] }),
@@ -270,7 +260,7 @@ export default function PurchaseOrdersPage() {
       ]);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -282,7 +272,7 @@ export default function PurchaseOrdersPage() {
       return cancelPurchaseOrder(context, purchaseOrderId);
     },
     onSuccess: async (data) => {
-      toast.success("Đã hủy phiếu nhập");
+      showSuccess("Đã hủy phiếu nhập");
       setSelectedPurchaseOrderId(data.id);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["purchase-orders", context?.organizationId] }),
@@ -290,7 +280,7 @@ export default function PurchaseOrdersPage() {
       ]);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -353,6 +343,19 @@ export default function PurchaseOrdersPage() {
     resetDraftForm();
     setIsDialogOpen(true);
   }
+
+  const isPurchaseOrderDraftDirty =
+    isDialogOpen &&
+    (supplierId !== "none" ||
+      notes.trim().length > 0 ||
+      draftItems.some(
+        (item) =>
+          item.productId !== "" ||
+          item.quantity !== "1" ||
+          item.unitCost !== "",
+      ) ||
+      draftItems.length > 1);
+  useUnsavedChangesWarning(isPurchaseOrderDraftDirty);
 
   function updateDraftLine(rowId: string, updater: (current: DraftPurchaseOrderLine) => DraftPurchaseOrderLine) {
     setDraftItems((current) => current.map((item) => (item.rowId === rowId ? updater(item) : item)));
@@ -630,7 +633,10 @@ export default function PurchaseOrdersPage() {
           }
         }}
       >
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
+        <SafeDialogContent
+          isDirty={isPurchaseOrderDraftDirty}
+          className="max-h-[92vh] overflow-y-auto sm:max-w-4xl"
+        >
           <DialogHeader>
             <DialogTitle>Tạo phiếu nhập hàng</DialogTitle>
             <DialogDescription>
@@ -732,14 +738,13 @@ export default function PurchaseOrdersPage() {
 
                       <div className="space-y-2">
                         <Label>Số lượng</Label>
-                        <Input
-                          type="number"
+                        <IntegerInput
                           min={1}
-                          value={item.quantity}
-                          onChange={(event) =>
+                          value={item.quantity === "" ? "" : Number(item.quantity)}
+                          onChange={(v) =>
                             updateDraftLine(item.rowId, (current) => ({
                               ...current,
-                              quantity: event.target.value,
+                              quantity: v === undefined ? "" : String(v),
                             }))
                           }
                         />
@@ -747,15 +752,13 @@ export default function PurchaseOrdersPage() {
 
                       <div className="space-y-2">
                         <Label>Giá nhập</Label>
-                        <Input
-                          type="number"
+                        <CurrencyInput
                           min={0}
-                          step="1000"
-                          value={item.unitCost}
-                          onChange={(event) =>
+                          value={item.unitCost === "" ? "" : Number(item.unitCost)}
+                          onChange={(v) =>
                             updateDraftLine(item.rowId, (current) => ({
                               ...current,
-                              unitCost: event.target.value,
+                              unitCost: v === undefined ? "" : String(v),
                             }))
                           }
                         />
@@ -793,7 +796,7 @@ export default function PurchaseOrdersPage() {
               </Button>
             </DialogFooter>
           </form>
-        </DialogContent>
+        </SafeDialogContent>
       </Dialog>
     </div>
   );
@@ -866,7 +869,7 @@ function PurchaseOrderDetailCard({
             value={purchaseOrder.expenseRecord ? formatCurrency(purchaseOrder.expenseRecord.amount) : "-"}
             hint={
               purchaseOrder.expenseRecord?.completedDate
-                ? `Hoàn tất ${formatDateTime(purchaseOrder.expenseRecord.completedDate)}`
+                ? `Hoàn tất ${formatDateOnly(purchaseOrder.expenseRecord.completedDate)}`
                 : "Chi phí sẽ được ghi khi nhận hàng"
             }
           />

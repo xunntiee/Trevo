@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ShoppingBag, Wallet } from "lucide-react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { EmptyState } from "@/components/empty-state";
 import { SmartImage } from "@/components/smart-image";
 import { StatePanel } from "@/components/state-panel";
@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { IntegerInput } from "@/components/integer-input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -77,9 +78,9 @@ export default function PublicOrderPage() {
     }
 
     if (paymentStatus === "paid") {
-      toast.success(paymentMessage ?? "Thanh toán thành công.");
+      showSuccess(paymentMessage ?? "Thanh toán thành công.");
     } else {
-      toast.error(paymentMessage ?? "Thanh toán không thành công.");
+      showError(paymentMessage ?? "Thanh toán không thành công.");
     }
 
     const nextParams = new URLSearchParams(searchParams);
@@ -139,12 +140,12 @@ export default function PublicOrderPage() {
       return createPublicOrder(orgSlug, payload);
     },
     onSuccess: (created) => {
-      toast.success("Đã đặt hàng thành công");
+      showSuccess("Đã đặt hàng thành công");
       setTrackingOrderId(created.id);
       navigate(`/${orgSlug}/order/${created.id}`, { replace: true });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -175,14 +176,14 @@ export default function PublicOrderPage() {
     },
     onSuccess: (paymentInit) => {
       if (!paymentInit.paymentUrl) {
-        toast.error("Không tạo được liên kết thanh toán VNPAY.");
+        showError("Không tạo được liên kết thanh toán VNPAY.");
         return;
       }
 
       window.location.assign(paymentInit.paymentUrl);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -324,15 +325,14 @@ export default function PublicOrderPage() {
                       <div className="text-sm text-muted-foreground">
                         <p>Số lượng chọn</p>
                       </div>
-                      <Input
-                        type="number"
+                      <IntegerInput
                         min={0}
                         step={product.orderQtyStep}
                         value={quantities[product.id] ?? 0}
-                        onChange={(event) =>
+                        onChange={(v) =>
                           setQuantities((prev) => ({
                             ...prev,
-                            [product.id]: Number.parseInt(event.target.value || "0", 10) || 0,
+                            [product.id]: v ?? 0,
                           }))
                         }
                         className="w-24 text-right"

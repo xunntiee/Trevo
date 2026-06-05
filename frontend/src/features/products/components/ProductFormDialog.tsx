@@ -5,13 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SafeDialogContent } from "@/components/safe-dialog-content";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { Input } from "@/components/ui/input";
+import { IntegerInput } from "@/components/integer-input";
+import { CurrencyInput } from "@/components/currency-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -75,6 +78,7 @@ export function ProductFormDialog({
   const [isPublic, setIsPublic] = useState(true);
   const [isFeatured, setIsFeatured] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [initialSnapshot, setInitialSnapshot] = useState<string>("");
 
   useEffect(() => {
     if (!open) {
@@ -107,7 +111,64 @@ export function ProductFormDialog({
     setIsPublic(product?.isPublic ?? true);
     setIsFeatured(product?.isFeatured ?? false);
     setFieldErrors({});
+
+    setInitialSnapshot(
+      JSON.stringify({
+        name: product?.name ?? "",
+        sku: product?.sku ?? "",
+        barcode: product?.barcode ?? "",
+        brand: product?.brand ?? "",
+        supplierRef: product?.supplierRef ?? "none",
+        unit: product?.unit ?? "piece",
+        categoryId: product?.categoryId ?? "none",
+        imageUrl: product?.imageUrl ?? "",
+        shortDescription: product?.shortDescription ?? "",
+        description: product?.description ?? "",
+        salePrice: `${product?.salePrice ?? 0}`,
+        listPrice: `${product?.listPrice ?? product?.salePrice ?? 0}`,
+        currentSellingPrice: `${product?.currentSellingPrice ?? product?.salePrice ?? 0}`,
+        promoPrice: product?.promoPrice != null ? `${product.promoPrice}` : "",
+        promoStartAt: toDateTimeLocalValue(product?.promoStartAt),
+        promoEndAt: toDateTimeLocalValue(product?.promoEndAt),
+        costPrice: `${product?.costPrice ?? 0}`,
+        minOrderQty: `${product?.minOrderQty ?? 1}`,
+        orderQtyStep: `${product?.orderQtyStep ?? 1}`,
+        lowStockThreshold:
+          product?.lowStockThreshold != null ? `${product.lowStockThreshold}` : "",
+        reorderPoint: product?.reorderPoint != null ? `${product.reorderPoint}` : "",
+        isPublic: product?.isPublic ?? true,
+        isFeatured: product?.isFeatured ?? false,
+      }),
+    );
   }, [open, product]);
+
+  const currentSnapshot = JSON.stringify({
+    name,
+    sku,
+    barcode,
+    brand,
+    supplierRef,
+    unit,
+    categoryId,
+    imageUrl,
+    shortDescription,
+    description,
+    salePrice,
+    listPrice,
+    currentSellingPrice,
+    promoPrice,
+    promoStartAt,
+    promoEndAt,
+    costPrice,
+    minOrderQty,
+    orderQtyStep,
+    lowStockThreshold,
+    reorderPoint,
+    isPublic,
+    isFeatured,
+  });
+  const isDirty = open && initialSnapshot !== "" && currentSnapshot !== initialSnapshot;
+  useUnsavedChangesWarning(isDirty);
 
   async function handleSubmit() {
     const parsed = productFormSchema.safeParse({
@@ -158,7 +219,10 @@ export function ProductFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
+      <SafeDialogContent
+        isDirty={isDirty}
+        className="max-h-[92vh] overflow-y-auto sm:max-w-4xl"
+      >
         <DialogHeader>
           <DialogTitle>{product ? "Sửa sản phẩm" : "Tạo sản phẩm"}</DialogTitle>
           <DialogDescription>
@@ -297,12 +361,11 @@ export function ProductFormDialog({
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="product-cost-price">Giá vốn</Label>
-              <Input
+              <CurrencyInput
                 id="product-cost-price"
-                type="number"
                 min={0}
-                value={costPrice}
-                onChange={(event) => setCostPrice(event.target.value)}
+                value={costPrice === "" ? "" : Number(costPrice)}
+                onChange={(v) => setCostPrice(v === undefined ? "" : String(v))}
               />
               {fieldErrors.costPrice ? (
                 <p className="text-xs text-destructive">{fieldErrors.costPrice}</p>
@@ -311,12 +374,11 @@ export function ProductFormDialog({
 
             <div className="space-y-2">
               <Label htmlFor="product-list-price">Giá niêm yết</Label>
-              <Input
+              <CurrencyInput
                 id="product-list-price"
-                type="number"
                 min={0}
-                value={listPrice}
-                onChange={(event) => setListPrice(event.target.value)}
+                value={listPrice === "" ? "" : Number(listPrice)}
+                onChange={(v) => setListPrice(v === undefined ? "" : String(v))}
               />
               {fieldErrors.listPrice ? (
                 <p className="text-xs text-destructive">{fieldErrors.listPrice}</p>
@@ -327,14 +389,14 @@ export function ProductFormDialog({
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="product-current-selling-price">Giá bán hiện tại</Label>
-              <Input
+              <CurrencyInput
                 id="product-current-selling-price"
-                type="number"
                 min={0}
-                value={currentSellingPrice}
-                onChange={(event) => {
-                  setCurrentSellingPrice(event.target.value);
-                  setSalePrice(event.target.value);
+                value={currentSellingPrice === "" ? "" : Number(currentSellingPrice)}
+                onChange={(v) => {
+                  const next = v === undefined ? "" : String(v);
+                  setCurrentSellingPrice(next);
+                  setSalePrice(next);
                 }}
               />
               {fieldErrors.currentSellingPrice ? (
@@ -344,14 +406,14 @@ export function ProductFormDialog({
 
             <div className="space-y-2">
               <Label htmlFor="product-sale-price">Giá bán cũ</Label>
-              <Input
+              <CurrencyInput
                 id="product-sale-price"
-                type="number"
                 min={0}
-                value={salePrice}
-                onChange={(event) => {
-                  setSalePrice(event.target.value);
-                  setCurrentSellingPrice(event.target.value);
+                value={salePrice === "" ? "" : Number(salePrice)}
+                onChange={(v) => {
+                  const next = v === undefined ? "" : String(v);
+                  setSalePrice(next);
+                  setCurrentSellingPrice(next);
                 }}
               />
               {fieldErrors.salePrice ? (
@@ -363,12 +425,11 @@ export function ProductFormDialog({
           <div className="grid gap-3 md:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="product-promo-price">Giá khuyến mãi</Label>
-              <Input
+              <CurrencyInput
                 id="product-promo-price"
-                type="number"
                 min={0}
-                value={promoPrice}
-                onChange={(event) => setPromoPrice(event.target.value)}
+                value={promoPrice === "" ? "" : Number(promoPrice)}
+                onChange={(v) => setPromoPrice(v === undefined ? "" : String(v))}
                 placeholder="Không bắt buộc"
               />
             </div>
@@ -398,43 +459,39 @@ export function ProductFormDialog({
           <div className="grid gap-3 md:grid-cols-4">
             <div className="space-y-2">
               <Label htmlFor="product-min-order-qty">SL tối thiểu</Label>
-              <Input
+              <IntegerInput
                 id="product-min-order-qty"
-                type="number"
                 min={1}
-                value={minOrderQty}
-                onChange={(event) => setMinOrderQty(event.target.value)}
+                value={minOrderQty === "" ? "" : Number(minOrderQty)}
+                onChange={(v) => setMinOrderQty(v === undefined ? "" : String(v))}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="product-order-qty-step">Bước đặt hàng</Label>
-              <Input
+              <IntegerInput
                 id="product-order-qty-step"
-                type="number"
                 min={1}
-                value={orderQtyStep}
-                onChange={(event) => setOrderQtyStep(event.target.value)}
+                value={orderQtyStep === "" ? "" : Number(orderQtyStep)}
+                onChange={(v) => setOrderQtyStep(v === undefined ? "" : String(v))}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="product-low-stock-threshold">Ngưỡng tồn thấp</Label>
-              <Input
+              <IntegerInput
                 id="product-low-stock-threshold"
-                type="number"
                 min={0}
-                value={lowStockThreshold}
-                onChange={(event) => setLowStockThreshold(event.target.value)}
+                value={lowStockThreshold === "" ? "" : Number(lowStockThreshold)}
+                onChange={(v) => setLowStockThreshold(v === undefined ? "" : String(v))}
                 placeholder="Không bắt buộc"
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="product-reorder-point">Điểm đặt lại hàng</Label>
-              <Input
+              <IntegerInput
                 id="product-reorder-point"
-                type="number"
                 min={0}
-                value={reorderPoint}
-                onChange={(event) => setReorderPoint(event.target.value)}
+                value={reorderPoint === "" ? "" : Number(reorderPoint)}
+                onChange={(v) => setReorderPoint(v === undefined ? "" : String(v))}
                 placeholder="Không bắt buộc"
               />
             </div>
@@ -497,7 +554,7 @@ export function ProductFormDialog({
             )}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </SafeDialogContent>
     </Dialog>
   );
 }

@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Plus } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
+import { showError, showSuccess, showInfo } from "@/lib/toast-helpers";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
 import { Button } from "@/components/ui/button";
@@ -202,12 +202,12 @@ export default function OrdersPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã cập nhật trạng thái đơn hàng");
+      showSuccess("Đã cập nhật trạng thái đơn hàng");
       setEditingOrder(null);
       await queryClient.invalidateQueries({ queryKey: ["orders", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -221,11 +221,11 @@ export default function OrdersPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã huỷ đơn hàng");
+      showSuccess("Đã huỷ đơn hàng");
       await queryClient.invalidateQueries({ queryKey: ["orders", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -317,7 +317,7 @@ export default function OrdersPage() {
               variant="outline"
               onClick={() => {
                 if (orders.length === 0) {
-                  toast.info("Chưa có đơn hàng nào để xuất");
+                  showInfo("Chưa có đơn hàng nào để xuất");
                   return;
                 }
                 exportToCsv(buildExportFilename("orders"), orders, [
@@ -335,7 +335,7 @@ export default function OrdersPage() {
                   { header: "Giao dự kiến", value: (o) => getExpectedDeliveryLabel(o) },
                   { header: "Ghi chú", value: (o) => o.notes ?? "" },
                 ]);
-                toast.success(`Đã xuất ${orders.length} đơn hàng`);
+                showSuccess(`Đã xuất ${orders.length} đơn hàng`);
               }}
             >
               <Download className="mr-2 size-4" />
@@ -387,7 +387,7 @@ export default function OrdersPage() {
         onNextPage={() => setPage((prev) => prev + 1)}
         onCopyOrderNumber={async (orderNumber) => {
           await navigator.clipboard.writeText(orderNumber);
-          toast.success("Đã sao chép mã đơn");
+          showSuccess("Đã sao chép mã đơn");
         }}
         onOpenEditDialog={openEditDialog}
         onCancelOrder={(order) => cancelMutation.mutate(order)}

@@ -10,7 +10,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { authClient } from "@/lib/auth-client";
 import { PageHeader } from "@/components/page-header";
 import { useApiContext } from "@/hooks/use-api-context";
@@ -400,11 +400,11 @@ export default function SystemOrganizationPage() {
       return data;
     },
     onSuccess: () => {
-      toast.success("Đã cập nhật tổ chức");
+      showSuccess("Đã cập nhật tổ chức");
       setFieldErrors({});
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Failed to update organization");
+      showError(error instanceof Error ? error.message : "Failed to update organization");
     },
   });
 
@@ -425,13 +425,13 @@ export default function SystemOrganizationPage() {
         : createWorkspaceDepartment(context, payload);
     },
     onSuccess: async (_, variables) => {
-      toast.success(variables.departmentId ? "Đã cập nhật phòng ban" : "Đã tạo phòng ban");
+      showSuccess(variables.departmentId ? "Đã cập nhật phòng ban" : "Đã tạo phòng ban");
       setDepartmentDialogOpen(false);
       setEditingDepartment(null);
       await invalidateWorkspaceQueries();
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -452,13 +452,13 @@ export default function SystemOrganizationPage() {
         : createWorkspaceJobRole(context, payload);
     },
     onSuccess: async (_, variables) => {
-      toast.success(variables.jobRoleId ? "Đã cập nhật vai trò" : "Đã tạo vai trò");
+      showSuccess(variables.jobRoleId ? "Đã cập nhật vai trò" : "Đã tạo vai trò");
       setJobRoleDialogOpen(false);
       setEditingJobRole(null);
       await invalidateWorkspaceQueries();
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -477,13 +477,13 @@ export default function SystemOrganizationPage() {
       return updateWorkspaceMemberProfile(context, memberId, payload);
     },
     onSuccess: async () => {
-      toast.success("Đã cập nhật thành viên");
+      showSuccess("Đã cập nhật thành viên");
       setMemberDialogOpen(false);
       setEditingMember(null);
       await queryClient.invalidateQueries({ queryKey: ["workspace-members", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -500,14 +500,14 @@ export default function SystemOrganizationPage() {
       return deleteWorkspaceJobRole(context, target.id);
     },
     onSuccess: async (_, target) => {
-      toast.success(
+      showSuccess(
         target.type === "department" ? "Đã ngưng phòng ban" : "Đã ngưng vai trò",
       );
       setDeactivateTarget(null);
       await invalidateWorkspaceQueries();
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -535,7 +535,7 @@ export default function SystemOrganizationPage() {
       });
     },
     onSuccess: () => {
-      toast.success("Đã tạo lời mời thành viên");
+      showSuccess("Đã tạo lời mời thành viên");
       setInviteEmail("");
       setInviteRole("member");
       setInviteError(null);
@@ -543,7 +543,7 @@ export default function SystemOrganizationPage() {
     onError: (error) => {
       const message = error instanceof Error ? error.message : "Failed to invite member";
       setInviteError(message);
-      toast.error(message);
+      showError(message);
     },
   });
 
@@ -555,10 +555,10 @@ export default function SystemOrganizationPage() {
       });
     },
     onSuccess: () => {
-      toast.success("Đã hủy lời mời");
+      showSuccess("Đã hủy lời mời");
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Failed to cancel invitation");
+      showError(error instanceof Error ? error.message : "Failed to cancel invitation");
     },
   });
 
@@ -578,12 +578,12 @@ export default function SystemOrganizationPage() {
       }
     },
     onSuccess: async () => {
-      toast.success("Đã xóa thành viên khỏi workspace");
+      showSuccess("Đã xóa thành viên khỏi workspace");
       setRemoveMemberTarget(null);
       await queryClient.invalidateQueries({ queryKey: ["workspace-members", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Failed to remove member");
+      showError(error instanceof Error ? error.message : "Failed to remove member");
     },
   });
 

@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { authClient } from "@/lib/auth-client";
 import { useApiContext } from "@/hooks/use-api-context";
 import { getApiErrorMessage, getOrderDetail } from "@/lib/api-client";
-import { formatCurrency, formatDateTime, getCustomerLabel, parseDeliveryInfo } from "@/lib/order-ui";
+import { formatCurrency, formatDateOnly, getCustomerLabel, parseDeliveryInfo } from "@/lib/order-ui";
 import { parseOrganizationMetadata } from "@/lib/system-metadata";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -167,7 +167,7 @@ export default function OrderInvoicePage() {
               <p className="text-xs uppercase tracking-widest text-slate-500">Hóa đơn bán hàng</p>
               <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">{invoiceNumber}</h1>
               <p className="mt-1 text-xs text-slate-500">
-                Ngày phát hành: {formatDateTime(order.createdAt)}
+                Ngày phát hành: {formatDateOnly(order.createdAt)}
               </p>
               <p className="text-xs text-slate-500">
                 In ngày: {printDate.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
@@ -226,7 +226,7 @@ export default function OrderInvoicePage() {
                 </p>
                 {deliveryInfo?.expectedDeliveryAt ? (
                   <p className="text-slate-700">
-                    Giao dự kiến: {formatDateTime(deliveryInfo.expectedDeliveryAt)}
+                    Giao dự kiến: {formatDateOnly(deliveryInfo.expectedDeliveryAt)}
                   </p>
                 ) : null}
               </div>

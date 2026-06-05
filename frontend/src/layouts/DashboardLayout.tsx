@@ -119,7 +119,7 @@ export default function DashboardLayout() {
           </div>
         </header>
         <div className="flex flex-1 flex-col bg-[radial-gradient(circle_at_top,_hsl(var(--muted))_0%,_transparent_35%)]">
-          <div className="mx-auto flex w-full max-w-[1640px] flex-1 flex-col gap-4 p-4">
+          <div className="mx-auto flex w-full max-w-[1640px] flex-1 flex-col gap-4 p-3 sm:p-4 lg:p-6">
             <Outlet />
           </div>
         </div>

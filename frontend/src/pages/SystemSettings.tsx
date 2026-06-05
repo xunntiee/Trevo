@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle, Copy, ExternalLink, HardDrive, Webhook } from "lucide-react";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { authClient } from "@/lib/auth-client";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PageHeader } from "@/components/page-header";
@@ -53,10 +53,10 @@ export default function SystemSettingsPage() {
       return data;
     },
     onSuccess: () => {
-      toast.success("Đã cập nhật cài đặt hệ thống");
+      showSuccess("Đã cập nhật cài đặt hệ thống");
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Failed to update settings");
+      showError(error instanceof Error ? error.message : "Failed to update settings");
     },
   });
 
@@ -77,7 +77,7 @@ export default function SystemSettingsPage() {
 
   const copyText = async (value: string) => {
     await navigator.clipboard.writeText(value);
-    toast.success("Đã sao chép");
+    showSuccess("Đã sao chép");
   };
 
   return (

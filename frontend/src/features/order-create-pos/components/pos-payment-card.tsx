@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { CurrencyInput } from "@/components/currency-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -120,16 +120,12 @@ export function PosPaymentCard({
 
         <div className="space-y-2">
           <Label htmlFor="discount">Giảm giá</Label>
-          <Input
+          <CurrencyInput
             id="discount"
-            type="number"
             min={0}
             value={effectiveManualDiscount}
             disabled={promotionCode !== "none"}
-            onChange={(event) => {
-              const value = Number.parseInt(event.target.value, 10);
-              onDiscountAmountChange(Number.isFinite(value) ? Math.max(0, value) : 0);
-            }}
+            onChange={(v) => onDiscountAmountChange(v ?? 0)}
           />
           {promotionCode !== "none" ? (
             <p className="text-xs text-muted-foreground">
@@ -143,15 +139,11 @@ export function PosPaymentCard({
 
         <div className="space-y-2">
           <Label htmlFor="shipping-fee">Phí giao hàng</Label>
-          <Input
+          <CurrencyInput
             id="shipping-fee"
-            type="number"
             min={0}
             value={shippingFee}
-            onChange={(event) => {
-              const value = Number.parseInt(event.target.value, 10);
-              onShippingFeeChange(Number.isFinite(value) ? Math.max(0, value) : 0);
-            }}
+            onChange={(v) => onShippingFeeChange(v ?? 0)}
           />
         </div>
 

@@ -12,7 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDateOnly } from "@/lib/order-ui";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 
 type UserInvitation = {
   id: string;
@@ -80,11 +80,11 @@ export default function OnboardingPage() {
       });
 
       if (error) {
-        toast.error(error.message || "Không thể tạo không gian làm việc");
+        showError(error.message || "Không thể tạo không gian làm việc");
       } else if (data) {
         // Automatically set as active organization
         await authClient.organization.setActive({ organizationId: data.id });
-        toast.success("Tạo không gian làm việc thành công!");
+        showSuccess("Tạo không gian làm việc thành công!");
         window.location.href = "/";
       }
     } catch (err) {
@@ -123,7 +123,7 @@ export default function OnboardingPage() {
         setInvitations((data ?? []).filter((item) => item.status === "pending"));
       } catch (error) {
         if (active) {
-          toast.error(error instanceof Error ? error.message : "Không thể tải lời mời");
+          showError(error instanceof Error ? error.message : "Không thể tải lời mời");
         }
       } finally {
         if (active) {
@@ -154,10 +154,10 @@ export default function OnboardingPage() {
       }
 
       await authClient.organization.setActive({ organizationId: invitation.organizationId });
-      toast.success("Đã tham gia workspace");
+      showSuccess("Đã tham gia workspace");
       window.location.href = "/";
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Không thể chấp nhận lời mời");
+      showError(error instanceof Error ? error.message : "Không thể chấp nhận lời mời");
       setInvitationActionId(null);
     }
   };
@@ -171,9 +171,9 @@ export default function OnboardingPage() {
       }
 
       await loadInvitations();
-      toast.success("Đã từ chối lời mời");
+      showSuccess("Đã từ chối lời mời");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Không thể từ chối lời mời");
+      showError(error instanceof Error ? error.message : "Không thể từ chối lời mời");
     } finally {
       setInvitationActionId(null);
     }

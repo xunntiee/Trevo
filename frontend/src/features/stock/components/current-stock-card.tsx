@@ -131,6 +131,22 @@ export function CurrentStockCard({
             title="Không có sản phẩm phù hợp"
             description="Thử nới điều kiện tìm kiếm hoặc đổi bộ lọc trạng thái tồn kho/nhà cung cấp."
             className="min-h-[220px]"
+            action={
+              stockSearch ||
+              stockStatusFilter !== "all" ||
+              stockSupplierFilter !== "all" ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    onStockSearchChange("");
+                    onStockStatusFilterChange("all");
+                    onStockSupplierFilterChange("all");
+                  }}
+                >
+                  Xoá bộ lọc
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
           <>

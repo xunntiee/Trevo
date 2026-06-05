@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Printer, RefreshCw, UserRound } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
@@ -173,14 +173,14 @@ export default function OrderDetailPage() {
       });
     },
     onSuccess: async (updated) => {
-      toast.success(`Đã cập nhật ${updated.orderNumber}`);
+      showSuccess(`Đã cập nhật ${updated.orderNumber}`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["orders", context?.organizationId] }),
         queryClient.invalidateQueries({ queryKey: ["order-detail", context?.organizationId, orderId] }),
       ]);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -195,14 +195,14 @@ export default function OrderDetailPage() {
       });
     },
     onSuccess: async (updated) => {
-      toast.success(`Đã trả hàng cho ${updated.orderNumber}`);
+      showSuccess(`Đã trả hàng cho ${updated.orderNumber}`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["orders", context?.organizationId] }),
         queryClient.invalidateQueries({ queryKey: ["order-detail", context?.organizationId, orderId] }),
       ]);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 

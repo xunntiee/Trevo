@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ChevronsUpDown, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import {
@@ -80,18 +80,18 @@ export function TeamSwitcher({
       });
 
       if (error) {
-        toast.error(error.message || "Không thể tạo tổ chức");
+        showError(error.message || "Không thể tạo tổ chức");
         return;
       }
 
       if (data) {
         await authClient.organization.setActive({ organizationId: data.id });
-        toast.success("Đã tạo tổ chức mới");
+        showSuccess("Đã tạo tổ chức mới");
         setCreateOpen(false);
         window.location.href = "/";
       }
     } catch {
-      toast.error("Đã xảy ra lỗi");
+      showError("Đã xảy ra lỗi");
     } finally {
       setCreating(false);
     }

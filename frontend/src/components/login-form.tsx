@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -41,11 +41,11 @@ export function LoginForm({
       });
 
       if (error) {
-        toast.error(error.message || "Đăng nhập thất bại");
+        showError(error.message || "Đăng nhập thất bại");
         return;
       }
 
-      toast.success("Đăng nhập thành công");
+      showSuccess("Đăng nhập thành công");
 
       const { data: invitations, error: invitationError } =
         await invitationApi.listUserInvitations();
@@ -76,7 +76,7 @@ export function LoginForm({
       });
     } catch (err) {
       console.error(err);
-      toast.error(
+      showError(
         err instanceof Error
           ? err.message
           : "Không thể kết nối đến máy chủ đăng nhập",

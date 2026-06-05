@@ -17,12 +17,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SafeDialogContent } from "@/components/safe-dialog-content";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -61,18 +62,40 @@ export function JobRoleFormDialog({
   );
   const [isActive, setIsActive] = useState(true);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [initialSnapshot, setInitialSnapshot] = useState<string>("");
 
   useEffect(() => {
     if (!open) {
       return;
     }
 
+    const nextPermissions =
+      jobRole?.permissions ?? createEmptyWorkspacePermissionMatrix();
+
     setName(jobRole?.name ?? "");
     setDescription(jobRole?.description ?? "");
-    setPermissions(jobRole?.permissions ?? createEmptyWorkspacePermissionMatrix());
+    setPermissions(nextPermissions);
     setIsActive(jobRole?.isActive ?? true);
     setFieldErrors({});
+
+    setInitialSnapshot(
+      JSON.stringify({
+        name: jobRole?.name ?? "",
+        description: jobRole?.description ?? "",
+        permissions: nextPermissions,
+        isActive: jobRole?.isActive ?? true,
+      }),
+    );
   }, [jobRole, open]);
+
+  const currentSnapshot = JSON.stringify({
+    name,
+    description,
+    permissions,
+    isActive,
+  });
+  const isDirty = open && initialSnapshot !== "" && currentSnapshot !== initialSnapshot;
+  useUnsavedChangesWarning(isDirty);
 
   const enabledPermissionCount = useMemo(
     () => countEnabledWorkspacePermissions(permissions),
@@ -140,7 +163,10 @@ export function JobRoleFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+      <SafeDialogContent
+        isDirty={isDirty}
+        className="max-h-[92vh] overflow-y-auto sm:max-w-3xl"
+      >
         <DialogHeader>
           <DialogTitle>{jobRole ? "Cập nhật vai trò" : "Thêm vai trò mới"}</DialogTitle>
           <DialogDescription>
@@ -270,7 +296,7 @@ export function JobRoleFormDialog({
             )}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </SafeDialogContent>
     </Dialog>
   );
 }

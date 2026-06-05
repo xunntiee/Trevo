@@ -1,4 +1,4 @@
-﻿import { type FormEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -6,7 +6,7 @@ import {
   Boxes,
   SlidersHorizontal,
 } from "lucide-react";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
 import { useApiContext } from "@/hooks/use-api-context";
@@ -111,7 +111,7 @@ export default function StockPage() {
       return createStockTransaction(context, payload);
     },
     onSuccess: async () => {
-      toast.success("Đã tạo giao dịch kho");
+      showSuccess("Đã tạo giao dịch kho");
       setQuantity("1");
       setNotes("");
       if (type !== "in") {
@@ -124,7 +124,7 @@ export default function StockPage() {
       ]);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -246,23 +246,23 @@ export default function StockPage() {
     event.preventDefault();
 
     if (!productId) {
-      toast.error("Vui lòng chọn sản phẩm");
+      showError("Vui lòng chọn sản phẩm");
       return;
     }
 
     const quantityValue = Number(quantity);
     if (!Number.isInteger(quantityValue) || quantityValue === 0) {
-      toast.error("Số lượng phải là số nguyên khác 0");
+      showError("Số lượng phải là số nguyên khác 0");
       return;
     }
 
     if ((type === "in" || type === "out") && quantityValue < 0) {
-      toast.error("Sử dụng số lượng dương cho nhập kho và xuất kho");
+      showError("Sử dụng số lượng dương cho nhập kho và xuất kho");
       return;
     }
 
     if (type === "in" && supplierId === "none") {
-      toast.error("Vui lòng chọn nhà cung cấp cho giao dịch nhập kho");
+      showError("Vui lòng chọn nhà cung cấp cho giao dịch nhập kho");
       return;
     }
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PaymentLinkQrDialog } from "@/components/payment-link-qr-dialog";
 import { PageHeader } from "@/components/page-header";
@@ -177,11 +177,11 @@ export function OrderCreatePosFeaturePage() {
         paymentUrl: payment.paymentUrl,
       });
       lastGatewayPaymentStatusRef.current = "pending";
-      toast.success(`Đã tạo ${order.orderNumber}. Mời khách quét QR để thanh toán.`);
+      showSuccess(`Đã tạo ${order.orderNumber}. Mời khách quét QR để thanh toán.`);
     },
     onError: (error, order) => {
       setGatewayPayment(null);
-      toast.error(`${getApiErrorMessage(error)}. Trevo sẽ mở chi tiết đơn để xử lý tiếp.`);
+      showError(`${getApiErrorMessage(error)}. Trevo sẽ mở chi tiết đơn để xử lý tiếp.`);
       navigate(`/orders/${order.id}`);
     },
   });
@@ -238,11 +238,11 @@ export function OrderCreatePosFeaturePage() {
         return;
       }
 
-      toast.success(`Đã tạo ${created.orderNumber}`);
+      showSuccess(`Đã tạo ${created.orderNumber}`);
       navigate(`/orders/${created.id}`);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -275,12 +275,12 @@ export function OrderCreatePosFeaturePage() {
     lastGatewayPaymentStatusRef.current = nextStatus;
 
     if (nextStatus === "paid") {
-      toast.success("Khách đã thanh toán thành công qua VNPAY.");
+      showSuccess("Khách đã thanh toán thành công qua VNPAY.");
       return;
     }
 
     if (nextStatus === "failed") {
-      toast.error("Giao dịch VNPAY không thành công. Có thể tạo lại QR mới nếu cần.");
+      showError("Giao dịch VNPAY không thành công. Có thể tạo lại QR mới nếu cần.");
     }
   }, [gatewayPaymentStatusQuery.data?.paymentStatus]);
 
@@ -362,7 +362,7 @@ export function OrderCreatePosFeaturePage() {
   const submitOrder = () => {
     // Guard 0 items — keyboard shortcut Ctrl+Enter có thể bypass button disabled.
     if (lines.length === 0) {
-      toast.error("Đơn hàng cần ít nhất 1 sản phẩm.");
+      showError("Đơn hàng cần ít nhất 1 sản phẩm.");
       return;
     }
 

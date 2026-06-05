@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { useApiContext } from "@/hooks/use-api-context";
 import {
   createCategory,
@@ -236,13 +236,13 @@ export function useProductLogic() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã tạo sản phẩm");
+      showSuccess("Đã tạo sản phẩm");
       setIsProductDialogOpen(false);
       setEditingProduct(null);
       await queryClient.invalidateQueries({ queryKey: baseKey });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -281,13 +281,13 @@ export function useProductLogic() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã cập nhật sản phẩm");
+      showSuccess("Đã cập nhật sản phẩm");
       setIsProductDialogOpen(false);
       setEditingProduct(null);
       await queryClient.invalidateQueries({ queryKey: baseKey });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -319,10 +319,10 @@ export function useProductLogic() {
       if (contextValue?.snapshots) {
         restoreQueries(contextValue.snapshots);
       }
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
     onSuccess: async (product) => {
-      toast.success(`Đã xoá ${product.name}`);
+      showSuccess(`Đã xoá ${product.name}`);
       setDeletingProduct(null);
       await queryClient.invalidateQueries({ queryKey: baseKey });
     },
@@ -372,10 +372,10 @@ export function useProductLogic() {
       if (contextValue?.snapshots) {
         restoreQueries(contextValue.snapshots);
       }
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
     onSuccess: async (_updatedProduct, product, contextValue) => {
-      toast.success(
+      showSuccess(
         contextValue?.nextActive
           ? `Đã kích hoạt ${product.name}`
           : `Đã tạm ngưng ${product.name}`
@@ -397,7 +397,7 @@ export function useProductLogic() {
       });
     },
     onSuccess: async (createdCategory) => {
-      toast.success("Đã tạo danh mục");
+      showSuccess("Đã tạo danh mục");
       setSelectedCategoryId(createdCategory.id);
       await Promise.all([
         queryClient.invalidateQueries({
@@ -407,7 +407,7 @@ export function useProductLogic() {
       ]);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -428,13 +428,13 @@ export function useProductLogic() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã tạo nhà cung cấp");
+      showSuccess("Đã tạo nhà cung cấp");
       await queryClient.invalidateQueries({
         queryKey: ["suppliers", context?.organizationId],
       });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -457,13 +457,13 @@ export function useProductLogic() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã cập nhật nhà cung cấp");
+      showSuccess("Đã cập nhật nhà cung cấp");
       await queryClient.invalidateQueries({
         queryKey: ["suppliers", context?.organizationId],
       });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -477,14 +477,14 @@ export function useProductLogic() {
       return supplier;
     },
     onSuccess: async (supplier) => {
-      toast.success(`Đã xoá ${supplier.name}`);
+      showSuccess(`Đã xoá ${supplier.name}`);
       await queryClient.invalidateQueries({
         queryKey: ["suppliers", context?.organizationId],
       });
       await queryClient.invalidateQueries({ queryKey: baseKey });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -503,7 +503,7 @@ export function useProductLogic() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã cập nhật danh mục");
+      showSuccess("Đã cập nhật danh mục");
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ["categories", context?.organizationId],
@@ -512,7 +512,7 @@ export function useProductLogic() {
       ]);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -526,7 +526,7 @@ export function useProductLogic() {
       return category;
     },
     onSuccess: async (category) => {
-      toast.success(`Đã xoá ${category.name}`);
+      showSuccess(`Đã xoá ${category.name}`);
       if (selectedCategoryId === category.id) {
         setSelectedCategoryId(undefined);
       }
@@ -538,7 +538,7 @@ export function useProductLogic() {
       ]);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 

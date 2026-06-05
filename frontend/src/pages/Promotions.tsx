@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState, type FormEvent } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgePercent, CalendarClock, Download, Edit3, Percent, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { z } from "zod";
-import { toast } from "sonner";
+import { showError, showSuccess, showInfo } from "@/lib/toast-helpers";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
@@ -16,7 +16,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SafeDialogContent } from "@/components/safe-dialog-content";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { Input } from "@/components/ui/input";
+import { IntegerInput } from "@/components/integer-input";
+import { CurrencyInput } from "@/components/currency-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -25,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useApiContext } from "@/hooks/use-api-context";
@@ -39,7 +43,7 @@ import {
   updatePromotion,
 } from "@/lib/api-client";
 import { buildExportFilename, exportToCsv } from "@/lib/export-csv";
-import { formatCurrency, formatDateTime } from "@/lib/order-ui";
+import { formatCurrency, formatDateOnly } from "@/lib/order-ui";
 
 const promotionFormSchema = z
   .object({
@@ -47,9 +51,9 @@ const promotionFormSchema = z
     name: z.string().trim().min(2, "Tên chương trình phải có ít nhất 2 ký tự."),
     description: z.string().trim().optional(),
     discountType: z.enum(["percentage", "fixed"]),
-    discountValue: z.number().positive("Giá trị khuyến mãi phải lớn hơn 0."),
-    minOrderSubtotal: z.number().min(0, "Giá trị tối thiểu không được âm."),
-    maxDiscountAmount: z.number().positive().nullable().optional(),
+    discountValue: z.number().int("Giá trị khuyến mãi phải là số nguyên.").positive("Giá trị khuyến mãi phải lớn hơn 0."),
+    minOrderSubtotal: z.number().int("Đơn tối thiểu phải là số nguyên VND.").min(0, "Giá trị tối thiểu không được âm."),
+    maxDiscountAmount: z.number().int("Giảm tối đa phải là số nguyên VND.").positive().nullable().optional(),
     startsAt: z.string().optional(),
     endsAt: z.string().optional(),
     usageLimit: z.number().int().positive().nullable().optional(),
@@ -102,7 +106,7 @@ function formatPromotionWindow(promotion: Promotion) {
   if (!promotion.startsAt || !promotion.endsAt) {
     return "Không giới hạn thời gian";
   }
-  return `${formatDateTime(promotion.startsAt)} -> ${formatDateTime(promotion.endsAt)}`;
+  return `${formatDateOnly(promotion.startsAt)} → ${formatDateOnly(promotion.endsAt)}`;
 }
 
 function resolvePromotionStatus(promotion: Promotion, at: Date = new Date()) {
@@ -151,20 +155,7 @@ function toDateTimeLocalValue(value?: string | null) {
   return adjusted.toISOString().slice(0, 16);
 }
 
-function PromotionsSkeleton() {
-  return (
-    <div className="space-y-4 py-4">
-      <Skeleton className="h-36 rounded-3xl" />
-      <div className="grid gap-4 md:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, index) => (
-          <Skeleton key={`promotion-stat-${index}`} className="h-28 rounded-2xl" />
-        ))}
-      </div>
-      <Skeleton className="h-24 rounded-2xl" />
-      <Skeleton className="h-[420px] rounded-2xl" />
-    </div>
-  );
-}
+const PromotionsSkeleton = () => <PageSkeleton variant="list" />;
 
 export default function PromotionsPage() {
   const queryClient = useQueryClient();
@@ -194,6 +185,7 @@ export default function PromotionsPage() {
   const [endsAt, setEndsAt] = useState("");
   const [usageLimit, setUsageLimit] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [initialSnapshot, setInitialSnapshot] = useState<string>("");
 
   const promotionsQuery = useQuery({
     queryKey: ["promotions", context?.organizationId, statusFilter],
@@ -226,13 +218,13 @@ export default function PromotionsPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã tạo mã khuyến mãi");
+      showSuccess("Đã tạo mã khuyến mãi");
       setIsDialogOpen(false);
       setFieldErrors({});
       await queryClient.invalidateQueries({ queryKey: ["promotions", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -256,13 +248,13 @@ export default function PromotionsPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã cập nhật mã khuyến mãi");
+      showSuccess("Đã cập nhật mã khuyến mãi");
       setIsDialogOpen(false);
       setFieldErrors({});
       await queryClient.invalidateQueries({ queryKey: ["promotions", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -274,12 +266,12 @@ export default function PromotionsPage() {
       return deletePromotion(context, promotionId);
     },
     onSuccess: async () => {
-      toast.success("Đã xóa mã khuyến mãi");
+      showSuccess("Đã xóa mã khuyến mãi");
       setDeletingPromotion(null);
       await queryClient.invalidateQueries({ queryKey: ["promotions", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -334,6 +326,21 @@ export default function PromotionsPage() {
   function openCreateDialog() {
     setEditingPromotion(null);
     resetForm();
+    setInitialSnapshot(
+      JSON.stringify({
+        code: "",
+        name: "",
+        description: "",
+        discountType: "percentage",
+        discountValue: "10",
+        minOrderSubtotal: "0",
+        maxDiscountAmount: "",
+        startsAt: "",
+        endsAt: "",
+        usageLimit: "",
+        isActive: true,
+      }),
+    );
     setIsDialogOpen(true);
   }
 
@@ -353,8 +360,43 @@ export default function PromotionsPage() {
     setUsageLimit(promotion.usageLimit != null ? String(promotion.usageLimit) : "");
     setIsActive(promotion.isActive);
     setFieldErrors({});
+    setInitialSnapshot(
+      JSON.stringify({
+        code: promotion.code,
+        name: promotion.name,
+        description: promotion.description ?? "",
+        discountType: promotion.discountType,
+        discountValue: String(promotion.discountValue),
+        minOrderSubtotal: String(promotion.minOrderSubtotal),
+        maxDiscountAmount:
+          promotion.maxDiscountAmount != null ? String(promotion.maxDiscountAmount) : "",
+        startsAt: toDateTimeLocalValue(promotion.startsAt),
+        endsAt: toDateTimeLocalValue(promotion.endsAt),
+        usageLimit: promotion.usageLimit != null ? String(promotion.usageLimit) : "",
+        isActive: promotion.isActive,
+      }),
+    );
     setIsDialogOpen(true);
   }
+
+  const currentPromotionSnapshot = JSON.stringify({
+    code,
+    name,
+    description,
+    discountType,
+    discountValue,
+    minOrderSubtotal,
+    maxDiscountAmount,
+    startsAt,
+    endsAt,
+    usageLimit,
+    isActive,
+  });
+  const isPromotionFormDirty =
+    isDialogOpen &&
+    initialSnapshot !== "" &&
+    currentPromotionSnapshot !== initialSnapshot;
+  useUnsavedChangesWarning(isPromotionFormDirty);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -424,7 +466,7 @@ export default function PromotionsPage() {
               variant="outline"
               onClick={() => {
                 if (filteredPromotions.length === 0) {
-                  toast.info("Chưa có mã khuyến mãi nào để xuất");
+                  showInfo("Chưa có mã khuyến mãi nào để xuất");
                   return;
                 }
                 exportToCsv(buildExportFilename("promotions"), filteredPromotions, [
@@ -437,7 +479,7 @@ export default function PromotionsPage() {
                   { header: "Lượt dùng", value: (promotion) => `${promotion.usedCount}/${promotion.usageLimit ?? "∞"}` },
                   { header: "Trạng thái", value: (promotion) => resolvePromotionStatus(promotion).label },
                 ]);
-                toast.success(`Đã xuất ${filteredPromotions.length} mã khuyến mãi`);
+                showSuccess(`Đã xuất ${filteredPromotions.length} mã khuyến mãi`);
               }}
             >
               <Download className="mr-2 size-4" />
@@ -618,7 +660,10 @@ export default function PromotionsPage() {
           }
         }}
       >
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+        <SafeDialogContent
+          isDirty={isPromotionFormDirty}
+          className="max-h-[92vh] overflow-y-auto sm:max-w-3xl"
+        >
           <DialogHeader>
             <DialogTitle>{editingPromotion ? "Sửa khuyến mãi" : "Tạo khuyến mãi"}</DialogTitle>
             <DialogDescription>
@@ -691,22 +736,20 @@ export default function PromotionsPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="promotion-min-order">Đơn tối thiểu</Label>
-                <Input
+                <CurrencyInput
                   id="promotion-min-order"
-                  type="number"
                   min={0}
-                  value={minOrderSubtotal}
-                  onChange={(event) => setMinOrderSubtotal(event.target.value)}
+                  value={minOrderSubtotal === "" ? "" : Number(minOrderSubtotal)}
+                  onChange={(v) => setMinOrderSubtotal(v === undefined ? "" : String(v))}
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="promotion-max-discount">Giảm tối đa</Label>
-                <Input
+                <CurrencyInput
                   id="promotion-max-discount"
-                  type="number"
                   min={0}
-                  value={maxDiscountAmount}
-                  onChange={(event) => setMaxDiscountAmount(event.target.value)}
+                  value={maxDiscountAmount === "" ? "" : Number(maxDiscountAmount)}
+                  onChange={(v) => setMaxDiscountAmount(v === undefined ? "" : String(v))}
                   placeholder="Bỏ trống nếu không giới hạn"
                 />
               </div>
@@ -731,12 +774,11 @@ export default function PromotionsPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="promotion-usage-limit">Giới hạn lượt dùng</Label>
-                <Input
+                <IntegerInput
                   id="promotion-usage-limit"
-                  type="number"
                   min={1}
-                  value={usageLimit}
-                  onChange={(event) => setUsageLimit(event.target.value)}
+                  value={usageLimit === "" ? "" : Number(usageLimit)}
+                  onChange={(v) => setUsageLimit(v === undefined ? "" : String(v))}
                   placeholder="Bỏ trống nếu không giới hạn"
                 />
               </div>
@@ -770,7 +812,7 @@ export default function PromotionsPage() {
               </Button>
             </DialogFooter>
           </form>
-        </DialogContent>
+        </SafeDialogContent>
       </Dialog>
 
       <Dialog open={Boolean(deletingPromotion)} onOpenChange={(open) => !open && setDeletingPromotion(null)}>

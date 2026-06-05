@@ -10,12 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SafeDialogContent } from "@/components/safe-dialog-content";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -64,6 +65,7 @@ export function DepartmentFormDialog({
   const [managerMemberId, setManagerMemberId] = useState("none");
   const [isActive, setIsActive] = useState(true);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [initialSnapshot, setInitialSnapshot] = useState<string>("");
 
   useEffect(() => {
     if (!open) {
@@ -77,7 +79,29 @@ export function DepartmentFormDialog({
     setManagerMemberId(department?.managerMemberId ?? "none");
     setIsActive(department?.isActive ?? true);
     setFieldErrors({});
+
+    setInitialSnapshot(
+      JSON.stringify({
+        name: department?.name ?? "",
+        code: department?.code ?? "",
+        description: department?.description ?? "",
+        parentDepartmentId: department?.parentDepartmentId ?? "none",
+        managerMemberId: department?.managerMemberId ?? "none",
+        isActive: department?.isActive ?? true,
+      }),
+    );
   }, [department, open]);
+
+  const currentSnapshot = JSON.stringify({
+    name,
+    code,
+    description,
+    parentDepartmentId,
+    managerMemberId,
+    isActive,
+  });
+  const isDirty = open && initialSnapshot !== "" && currentSnapshot !== initialSnapshot;
+  useUnsavedChangesWarning(isDirty);
 
   const availableDepartments = useMemo(
     () => departments.filter((item) => item.id !== department?.id),
@@ -117,7 +141,10 @@ export function DepartmentFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+      <SafeDialogContent
+        isDirty={isDirty}
+        className="max-h-[92vh] overflow-y-auto sm:max-w-2xl"
+      >
         <DialogHeader>
           <DialogTitle>{department ? "Sửa phòng ban" : "Tạo phòng ban"}</DialogTitle>
           <DialogDescription>
@@ -229,7 +256,7 @@ export function DepartmentFormDialog({
             )}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </SafeDialogContent>
     </Dialog>
   );
 }

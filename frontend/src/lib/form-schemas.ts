@@ -51,8 +51,8 @@ export const customerFormSchema = z.object({
   sourceChannel: optionalTrimmedText,
   preferredPaymentMethod: optionalTrimmedText,
   paymentTermsDays: z.number().int().min(0).nullable().optional(),
-  creditLimit: z.number().min(0).nullable().optional(),
-  currentDebt: z.number().min(0).nullable().optional(),
+  creditLimit: z.number().int("Hạn mức công nợ phải là số nguyên VND.").min(0).nullable().optional(),
+  currentDebt: z.number().int("Công nợ hiện tại phải là số nguyên VND.").min(0).nullable().optional(),
   loyaltyTier: optionalTrimmedText,
   loyaltyPoints: z.number().int().min(0).nullable().optional(),
 });
@@ -92,8 +92,8 @@ export const posOrderFormSchema = z
     assignedMemberId: z.string().trim().min(1, "Vui lòng chọn người phụ trách."),
     paymentMethod: z.string().trim().min(1, "Vui lòng chọn phương thức thanh toán."),
     paymentStatus: z.enum(["pending", "paid"]),
-    discountAmount: z.number().min(0, "Giảm giá không được âm."),
-    shippingFee: z.number().min(0, "Phí giao hàng không được âm."),
+    discountAmount: z.number().int("Giảm giá phải là số nguyên VND.").min(0, "Giảm giá không được âm."),
+    shippingFee: z.number().int("Phí giao hàng phải là số nguyên VND.").min(0, "Phí giao hàng không được âm."),
     notes: optionalTrimmedText,
     recipientName: optionalTrimmedText,
     recipientPhone: optionalTrimmedText,
@@ -105,7 +105,7 @@ export const posOrderFormSchema = z
         z.object({
           productId: z.string().trim().min(1),
           productName: z.string().trim().min(1),
-          unitPrice: z.number().min(0),
+          unitPrice: z.number().int("Đơn giá phải là số nguyên VND.").min(0),
           quantity: z.number().int().positive(),
         })
       )

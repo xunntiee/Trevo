@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, ShieldAlert, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { useApiContext } from "@/hooks/use-api-context";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
@@ -99,7 +99,7 @@ export function ApiKeysManager({
       });
     },
     onSuccess: async (data) => {
-      toast.success("Đã tạo API key");
+      showSuccess("Đã tạo API key");
       setRawKey(data.rawKey);
       setIsDialogOpen(false);
       setName("");
@@ -109,7 +109,7 @@ export function ApiKeysManager({
       await queryClient.invalidateQueries({ queryKey: ["api-keys", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -121,11 +121,11 @@ export function ApiKeysManager({
       return revokeApiKey(context, id);
     },
     onSuccess: async () => {
-      toast.success("Đã thu hồi API key");
+      showSuccess("Đã thu hồi API key");
       await queryClient.invalidateQueries({ queryKey: ["api-keys", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -152,7 +152,7 @@ export function ApiKeysManager({
       return;
     }
     await navigator.clipboard.writeText(rawKey);
-    toast.success("Đã sao chép API key");
+    showSuccess("Đã sao chép API key");
   };
 
   if (isPending || accessPending || keysQuery.isLoading) {

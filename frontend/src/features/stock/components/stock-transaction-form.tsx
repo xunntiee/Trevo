@@ -1,7 +1,7 @@
 import type { FormEventHandler } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { IntegerInput } from "@/components/integer-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -116,12 +116,11 @@ export function StockTransactionForm({
 
             <div className="space-y-2">
               <Label htmlFor="stock-quantity">Số lượng</Label>
-              <Input
+              <IntegerInput
                 id="stock-quantity"
-                type="number"
-                step={1}
-                value={quantity}
-                onChange={(event) => onQuantityChange(event.target.value)}
+                allowNegative={type === "adjustment"}
+                value={quantity === "" ? "" : Number(quantity)}
+                onChange={(v) => onQuantityChange(v === undefined ? "" : String(v))}
                 required
               />
             </div>

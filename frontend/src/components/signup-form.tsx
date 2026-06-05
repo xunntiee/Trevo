@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -42,11 +42,11 @@ export function SignupForm({
       });
 
       if (error) {
-        toast.error(error.message || "Đăng ký thất bại");
+        showError(error.message || "Đăng ký thất bại");
         return;
       }
 
-      toast.success("Tạo tài khoản thành công");
+      showSuccess("Tạo tài khoản thành công");
 
       const { data: invitations, error: invitationError } =
         await invitationApi.listUserInvitations();
@@ -64,7 +64,7 @@ export function SignupForm({
       navigate(hasPendingInvitations ? "/onboarding" : "/", { replace: true });
     } catch (err) {
       console.error(err);
-      toast.error(
+      showError(
         err instanceof Error
           ? err.message
           : "Không thể kết nối đến máy chủ đăng ký",

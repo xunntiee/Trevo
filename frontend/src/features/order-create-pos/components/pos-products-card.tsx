@@ -3,6 +3,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { IntegerInput } from "@/components/integer-input";
 import {
   Table,
   TableBody,
@@ -119,15 +120,11 @@ export function PosProductsCard({
                       >
                         <Minus className="size-3" />
                       </Button>
-                      <Input
+                      <IntegerInput
                         value={line.quantity}
-                        type="number"
                         min={1}
                         className="h-7 w-14 text-center"
-                        onChange={(event) => {
-                          const value = Number.parseInt(event.target.value, 10);
-                          onUpdateQty(line.productId, Number.isFinite(value) ? value : 1);
-                        }}
+                        onChange={(v) => onUpdateQty(line.productId, v ?? 1)}
                       />
                       <Button
                         type="button"

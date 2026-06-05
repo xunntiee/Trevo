@@ -1,28 +1,41 @@
 # Trevo
 
-He thong quan ly ban hang da to chuc cho cua hang va doanh nghiep nho, bao gom:
+Hệ thống quản lý bán hàng đa-tổ-chức (multi-organization) cho cửa hàng và doanh nghiệp nhỏ. Một tài khoản người dùng có thể quản lý nhiều cửa hàng độc lập (vd: 1 chủ sở hữu cửa hàng trà + thời trang + linh kiện điện tử) trong cùng một phiên đăng nhập.
 
-- xac thuc va phan quyen
-- san pham, danh muc, ton kho
-- khach hang, don hang, POS
-- loyalty points + tier tu dong theo don paid
-- public ordering
-- external API key integration
-- dashboard, bao cao, invoice in
-- email reset password, upload anh
-- health checks, metrics, Docker, load test
+**Tính năng**:
+- Xác thực + phân quyền (better-auth + job role + scope `all`/`own`)
+- Sản phẩm, danh mục, tồn kho với atomic stock decrement
+- Khách hàng, đơn hàng, POS với keyboard shortcuts
+- Loyalty points + tier (tự sync từ paid orders)
+- Public storefront theo `/{orgSlug}/order` slug
+- VNPay payment gateway (internal POS + public flow) với outbox pattern
+- External API key cho integration B2B
+- Dashboard analytics với daily metrics aggregate
+- Hoá đơn in (print-friendly), email reset password
+- Health checks, Prometheus metrics, Docker compose
 
 ## Stack
 
-- Backend: Express, TypeScript, Drizzle ORM, PostgreSQL, better-auth, Zod
-- Frontend: React 19, Vite, TanStack Query, Radix UI, Tailwind CSS
-- Database: PostgreSQL 15
-- Observability: Winston, Prometheus metrics, Redis-backed catalog cache
-- Docs: OpenAPI JSON + Swagger UI
-- Testing:
-  - Backend integration flows
-  - Backend unit tests with Jest
-  - Frontend unit tests with Vitest
+- **Backend**: Express, TypeScript, Drizzle ORM, PostgreSQL 15, better-auth, Zod
+- **Frontend**: React 19, Vite, TanStack Query, Radix UI, Tailwind CSS v4
+- **Queue**: BullMQ trên Redis (email, public-order cleanup, cashflow sync, metrics refresh, payment events)
+- **Cache**: Redis (catalog + dashboard)
+- **Observability**: Winston structured logs, Prometheus metrics, request IDs, Swagger UI
+- **Auth**: Better Auth với organization plugin (multi-tenant) + hooks (last-owner guard)
+- **Encoding**: Money = `bigint` (whole VND), structured fields = `jsonb`, business timezone `Asia/Ho_Chi_Minh`
+- **Testing**: Jest (backend unit), Vitest (frontend unit), integration smoke flows
+
+## Architecture highlights
+
+Patterns đáng chú ý đã triển khai (xem chi tiết ở [TREVO_AUDIT.md](TREVO_AUDIT.md)):
+
+- **Outbox pattern** cho payment callbacks — payment confirm chỉ atomic update payment + orders + insert `payment_events` row; side effects (income, loyalty) chạy ở worker với retry độc lập
+- **Soft stock reservation** cho public/gateway orders — pending order không stock-out cứng, chỉ INSERT `stock_reservations` với expires_at; consume khi paid, release khi timeout. Available stock = currentStock - SUM(active reservations)
+- **Daily aggregate table** (`order_daily_metrics`) — dashboard giảm từ ~26 query xuống ~3-6 query; refresh async qua BullMQ
+- **Atomic conditional UPDATE** cho concurrent state (promotion usedCount, loyalty redeem) — `UPDATE ... WHERE counter >= 1 RETURNING` chống race
+- **Timezone-aware aggregation** — `date(col AT TIME ZONE 'Asia/Ho_Chi_Minh')` ở mọi day-bucket, đảm bảo đơn 6h sáng VN không bị tính sang ngày trước
+- **Vietnamese unaccent search** — Postgres `unaccent` extension, helper `unaccentIlike` cho customer/product/order/supplier search
+- **Defense-in-depth org isolation** — middleware verify session user là member của `x-organization-id` trước mọi internal API call
 
 ## Ports
 

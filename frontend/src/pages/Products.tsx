@@ -1,5 +1,5 @@
 import { AlertCircle, Download } from "lucide-react";
-import { toast } from "sonner";
+import { showSuccess, showInfo } from "@/lib/toast-helpers";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
 import { Button } from "@/components/ui/button";
@@ -65,7 +65,7 @@ export default function ProductsPage() {
             variant="outline"
             onClick={() => {
               if (logic.products.length === 0) {
-                toast.info("Chưa có sản phẩm nào để xuất");
+                showInfo("Chưa có sản phẩm nào để xuất");
                 return;
               }
               exportToCsv(buildExportFilename("products"), logic.products, [
@@ -85,7 +85,7 @@ export default function ProductsPage() {
                 { header: "Đang bán", value: (p) => (p.isActive ? "Có" : "Không") },
                 { header: "Ngày tạo", value: (p) => p.createdAt, format: "datetime" },
               ]);
-              toast.success(`Đã xuất ${logic.products.length} sản phẩm`);
+              showSuccess(`Đã xuất ${logic.products.length} sản phẩm`);
             }}
           >
             <Download className="mr-2 size-4" />

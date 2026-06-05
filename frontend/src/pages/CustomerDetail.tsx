@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
@@ -13,18 +13,19 @@ import {
   getCustomerDetail,
   redeemCustomerLoyalty,
 } from "@/lib/api-client";
-import { formatCurrency, formatDateTime } from "@/lib/order-ui";
+import { formatCurrency, formatDateOnly, formatDateTime } from "@/lib/order-ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { SafeDialogContent } from "@/components/safe-dialog-content";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
+import { IntegerInput } from "@/components/integer-input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -132,6 +133,11 @@ export default function CustomerDetailPage() {
   const [redeemPoints, setRedeemPoints] = useState("");
   const [redeemNote, setRedeemNote] = useState("");
 
+  const isRedeemFormDirty =
+    isRedeemDialogOpen &&
+    (redeemPoints.trim().length > 0 || redeemNote.trim().length > 0);
+  useUnsavedChangesWarning(isRedeemFormDirty);
+
   const detailQuery = useQuery({
     queryKey: ["customer-detail", context?.organizationId, customerId],
     queryFn: async () => {
@@ -155,7 +161,7 @@ export default function CustomerDetailPage() {
       });
     },
     onSuccess: async (result) => {
-      toast.success(`Đã đổi ${Math.abs(result.loyaltyEntry.points)} điểm loyalty.`);
+      showSuccess(`Đã đổi ${Math.abs(result.loyaltyEntry.points)} điểm loyalty.`);
       setIsRedeemDialogOpen(false);
       setRedeemPoints("");
       setRedeemNote("");
@@ -169,7 +175,7 @@ export default function CustomerDetailPage() {
       ]);
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -212,12 +218,12 @@ export default function CustomerDetailPage() {
 
     const points = Number(redeemPoints);
     if (!Number.isFinite(points) || points <= 0) {
-      toast.error("Số điểm đổi phải lớn hơn 0.");
+      showError("Số điểm đổi phải lớn hơn 0.");
       return;
     }
 
     if (points > availablePoints) {
-      toast.error("Số điểm đổi vượt quá số điểm hiện có.");
+      showError("Số điểm đổi vượt quá số điểm hiện có.");
       return;
     }
 
@@ -296,7 +302,7 @@ export default function CustomerDetailPage() {
           <InfoItem label="Giá trị trọn đời" value={formatCurrency(stats.lifetimeValue)} />
           <InfoItem
             label="Lần mua gần nhất"
-            value={stats.lastOrderAt ? formatDateTime(stats.lastOrderAt) : "-"}
+            value={stats.lastOrderAt ? formatDateOnly(stats.lastOrderAt) : "-"}
           />
         </CardContent>
       </Card>
@@ -450,7 +456,7 @@ export default function CustomerDetailPage() {
           }
         }}
       >
-        <DialogContent className="sm:max-w-lg">
+        <SafeDialogContent isDirty={isRedeemFormDirty} className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Đổi điểm loyalty</DialogTitle>
             <DialogDescription>
@@ -470,13 +476,11 @@ export default function CustomerDetailPage() {
 
             <div className="space-y-2">
               <Label htmlFor="redeem-points">Số điểm đổi</Label>
-              <Input
+              <IntegerInput
                 id="redeem-points"
-                type="number"
                 min={1}
-                step={1}
-                value={redeemPoints}
-                onChange={(event) => setRedeemPoints(event.target.value)}
+                value={redeemPoints === "" ? "" : Number(redeemPoints)}
+                onChange={(v) => setRedeemPoints(v === undefined ? "" : String(v))}
                 placeholder="Nhập số điểm cần đổi"
               />
             </div>
@@ -506,7 +510,7 @@ export default function CustomerDetailPage() {
               </Button>
             </DialogFooter>
           </form>
-        </DialogContent>
+        </SafeDialogContent>
       </Dialog>
     </div>
   );

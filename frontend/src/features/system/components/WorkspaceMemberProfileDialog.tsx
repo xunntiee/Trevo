@@ -11,12 +11,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SafeDialogContent } from "@/components/safe-dialog-content";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -88,6 +89,7 @@ export function WorkspaceMemberProfileDialog({
   const [jobRoleId, setJobRoleId] = useState("none");
   const [joinedAt, setJoinedAt] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [initialSnapshot, setInitialSnapshot] = useState<string>("");
 
   useEffect(() => {
     if (!open) {
@@ -105,7 +107,37 @@ export function WorkspaceMemberProfileDialog({
     setJobRoleId(member?.jobRoleId ?? "none");
     setJoinedAt(toDateInputValue(member?.joinedAt));
     setFieldErrors({});
+
+    setInitialSnapshot(
+      JSON.stringify({
+        avatarUrl: member?.avatarUrl ?? "",
+        memberCode: member?.memberCode ?? "",
+        employeeCode: member?.employeeCode ?? "",
+        jobTitle: member?.jobTitle ?? "",
+        phone: member?.phone ?? "",
+        address: member?.address ?? "",
+        status: member?.status === "inactive" ? "inactive" : "active",
+        departmentId: member?.departmentId ?? "none",
+        jobRoleId: member?.jobRoleId ?? "none",
+        joinedAt: toDateInputValue(member?.joinedAt),
+      }),
+    );
   }, [member, open]);
+
+  const currentSnapshot = JSON.stringify({
+    avatarUrl,
+    memberCode,
+    employeeCode,
+    jobTitle,
+    phone,
+    address,
+    status,
+    departmentId,
+    jobRoleId,
+    joinedAt,
+  });
+  const isDirty = open && initialSnapshot !== "" && currentSnapshot !== initialSnapshot;
+  useUnsavedChangesWarning(isDirty);
 
   const sortedDepartments = useMemo(
     () => [...departments].sort((left, right) => left.name.localeCompare(right.name)),
@@ -149,7 +181,10 @@ export function WorkspaceMemberProfileDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+      <SafeDialogContent
+        isDirty={isDirty}
+        className="max-h-[92vh] overflow-y-auto sm:max-w-3xl"
+      >
         <DialogHeader>
           <DialogTitle>Sửa hồ sơ thành viên</DialogTitle>
           <DialogDescription>
@@ -323,7 +358,7 @@ export function WorkspaceMemberProfileDialog({
             )}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </SafeDialogContent>
     </Dialog>
   );
 }

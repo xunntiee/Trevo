@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState, type FormEvent } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Edit3, Eye, Plus, Search, Store, Trash2, Truck } from "lucide-react";
 import { z } from "zod";
-import { toast } from "sonner";
+import { showError, showSuccess, showInfo } from "@/lib/toast-helpers";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
@@ -17,9 +17,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SafeDialogContent } from "@/components/safe-dialog-content";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/page-skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useApiContext } from "@/hooks/use-api-context";
@@ -64,20 +67,7 @@ function getFieldErrors(error: z.ZodError) {
   return nextErrors;
 }
 
-function SuppliersSkeleton() {
-  return (
-    <div className="space-y-4 py-4">
-      <Skeleton className="h-36 rounded-3xl" />
-      <div className="grid gap-4 md:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, index) => (
-          <Skeleton key={`supplier-stat-${index}`} className="h-28 rounded-2xl" />
-        ))}
-      </div>
-      <Skeleton className="h-24 rounded-2xl" />
-      <Skeleton className="h-[420px] rounded-2xl" />
-    </div>
-  );
-}
+const SuppliersSkeleton = () => <PageSkeleton variant="list" />;
 
 function SupplierDetailSkeleton() {
   return (
@@ -125,6 +115,7 @@ export default function SuppliersPage() {
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
+  const [initialSnapshot, setInitialSnapshot] = useState<string>("");
 
   const suppliersQuery = useQuery({
     queryKey: ["suppliers", context?.organizationId],
@@ -164,13 +155,13 @@ export default function SuppliersPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã tạo nhà cung cấp");
+      showSuccess("Đã tạo nhà cung cấp");
       setIsDialogOpen(false);
       setFieldErrors({});
       await queryClient.invalidateQueries({ queryKey: ["suppliers", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -190,7 +181,7 @@ export default function SuppliersPage() {
       });
     },
     onSuccess: async () => {
-      toast.success("Đã cập nhật nhà cung cấp");
+      showSuccess("Đã cập nhật nhà cung cấp");
       setIsDialogOpen(false);
       setFieldErrors({});
       await queryClient.invalidateQueries({ queryKey: ["suppliers", context?.organizationId] });
@@ -201,7 +192,7 @@ export default function SuppliersPage() {
       }
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -213,7 +204,7 @@ export default function SuppliersPage() {
       return deleteSupplier(context, supplierId);
     },
     onSuccess: async () => {
-      toast.success("Đã xoá nhà cung cấp");
+      showSuccess("Đã xoá nhà cung cấp");
       if (deletingSupplier && deletingSupplier.id === selectedSupplierId) {
         setSelectedSupplierId(null);
       }
@@ -222,7 +213,7 @@ export default function SuppliersPage() {
       await queryClient.invalidateQueries({ queryKey: ["products", context?.organizationId] });
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      showError(getApiErrorMessage(error));
     },
   });
 
@@ -283,6 +274,17 @@ export default function SuppliersPage() {
   function openCreateDialog() {
     setEditingSupplier(null);
     resetForm();
+    setInitialSnapshot(
+      JSON.stringify({
+        code: "",
+        name: "",
+        contactPerson: "",
+        phone: "",
+        email: "",
+        address: "",
+        notes: "",
+      }),
+    );
     setIsDialogOpen(true);
   }
 
@@ -296,12 +298,38 @@ export default function SuppliersPage() {
     setAddress(supplier.address ?? "");
     setNotes(supplier.notes ?? "");
     setFieldErrors({});
+    setInitialSnapshot(
+      JSON.stringify({
+        code: supplier.code ?? "",
+        name: supplier.name,
+        contactPerson: supplier.contactPerson ?? "",
+        phone: supplier.phone ?? "",
+        email: supplier.email ?? "",
+        address: supplier.address ?? "",
+        notes: supplier.notes ?? "",
+      }),
+    );
     setIsDialogOpen(true);
   }
 
   function openDetail(supplier: Supplier) {
     setSelectedSupplierId(supplier.id);
   }
+
+  const currentSupplierSnapshot = JSON.stringify({
+    code,
+    name,
+    contactPerson,
+    phone,
+    email,
+    address,
+    notes,
+  });
+  const isSupplierFormDirty =
+    isDialogOpen &&
+    initialSnapshot !== "" &&
+    currentSupplierSnapshot !== initialSnapshot;
+  useUnsavedChangesWarning(isSupplierFormDirty);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -369,7 +397,7 @@ export default function SuppliersPage() {
               variant="outline"
               onClick={() => {
                 if (filteredSuppliers.length === 0) {
-                  toast.info("Chưa có nhà cung cấp nào để xuất");
+                  showInfo("Chưa có nhà cung cấp nào để xuất");
                   return;
                 }
                 exportToCsv(buildExportFilename("suppliers"), filteredSuppliers, [
@@ -382,7 +410,7 @@ export default function SuppliersPage() {
                   { header: "Sản phẩm đang gắn", value: (supplier) => supplier.activeProductCount },
                   { header: "Ghi chú", value: (supplier) => supplier.notes ?? "" },
                 ]);
-                toast.success(`Đã xuất ${filteredSuppliers.length} nhà cung cấp`);
+                showSuccess(`Đã xuất ${filteredSuppliers.length} nhà cung cấp`);
               }}
             >
               <Download className="mr-2 size-4" />
@@ -573,7 +601,10 @@ export default function SuppliersPage() {
           }
         }}
       >
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+        <SafeDialogContent
+          isDirty={isSupplierFormDirty}
+          className="max-h-[92vh] overflow-y-auto sm:max-w-2xl"
+        >
           <DialogHeader>
             <DialogTitle>{editingSupplier ? "Sửa nhà cung cấp" : "Thêm nhà cung cấp"}</DialogTitle>
             <DialogDescription>
@@ -668,7 +699,7 @@ export default function SuppliersPage() {
               </Button>
             </DialogFooter>
           </form>
-        </DialogContent>
+        </SafeDialogContent>
       </Dialog>
 
       <Dialog open={Boolean(deletingSupplier)} onOpenChange={(open) => !open && setDeletingSupplier(null)}>

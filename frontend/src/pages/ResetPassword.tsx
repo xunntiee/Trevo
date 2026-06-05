@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,11 +55,11 @@ export default function ResetPasswordPage() {
 
     const validationError = validatePassword(password);
     if (validationError) {
-      toast.error(validationError);
+      showError(validationError);
       return;
     }
     if (password !== confirm) {
-      toast.error("Mật khẩu nhập lại không khớp");
+      showError("Mật khẩu nhập lại không khớp");
       return;
     }
 
@@ -70,7 +70,7 @@ export default function ResetPasswordPage() {
         newPassword: password,
       });
       if (error) {
-        toast.error(error.message || "Đặt lại mật khẩu thất bại. Liên kết có thể đã hết hạn.");
+        showError(error.message || "Đặt lại mật khẩu thất bại. Liên kết có thể đã hết hạn.");
         return;
       }
 
@@ -80,11 +80,11 @@ export default function ResetPasswordPage() {
         // Session may already be revoked on the server; ignore sign-out errors here.
       }
 
-      toast.success("Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.");
+      showSuccess("Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.");
       navigate("/login", { replace: true });
     } catch (err) {
       console.error(err);
-      toast.error("Có lỗi xảy ra. Vui lòng thử lại.");
+      showError("Có lỗi xảy ra. Vui lòng thử lại.");
     } finally {
       setLoading(false);
     }

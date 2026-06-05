@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Copy, ExternalLink, Printer, ReceiptText } from "lucide-react";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import {
   Dialog,
   DialogContent,
@@ -65,9 +65,9 @@ export function PaymentLinkQrDialog(props: PaymentLinkQrDialogProps) {
 
     try {
       await navigator.clipboard.writeText(paymentUrl);
-      toast.success("Đã sao chép liên kết thanh toán.");
+      showSuccess("Đã sao chép liên kết thanh toán.");
     } catch {
-      toast.error("Không sao chép được liên kết thanh toán.");
+      showError("Không sao chép được liên kết thanh toán.");
     }
   };
 

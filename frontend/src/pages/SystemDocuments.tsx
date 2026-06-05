@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
+import { showSuccess } from "@/lib/toast-helpers";
 import { runtimeApiBaseUrl } from "@/lib/runtime-base-url";
 
 export default function SystemDocumentsPage() {
@@ -17,7 +17,7 @@ export default function SystemDocumentsPage() {
 
   const copyValue = async (value: string, label: string) => {
     await navigator.clipboard.writeText(value);
-    toast.success(`Đã sao chép ${label}`);
+    showSuccess(`Đã sao chép ${label}`);
   };
 
   return (

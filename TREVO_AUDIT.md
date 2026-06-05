@@ -1,5 +1,112 @@
 # Trevo — Technical & Functional Audit
 
+> **Note**: Phần audit gốc bên dưới được giữ nguyên để tham khảo. Section "Implementation Progress" ngay sau đây tổng hợp **34 task** đã thực hiện kể từ audit, có thể dùng làm phụ lục báo cáo.
+
+---
+
+## Implementation Progress — 34 task đã hoàn thành
+
+### Critical fixes (Phần 1 — Senior architect view)
+
+| # | Task | Loại | Files chính |
+| --- | --- | --- | --- |
+| 1 | Money columns: `doublePrecision` → `bigint` (whole VND), validators thêm `.int()` | Migration 0013 + schema + 5 validators | `db/schema.ts`, validators |
+| 2 | TEXT-stored JSON → `jsonb` (audit_logs, organization.metadata, jobRoles.permissions, payment_transactions.*Payload, orders.deliveryInfo) | Migration 0012 + 6 cột | `db/schema.ts` |
+| 3 | `require-org-context` middleware: verify session user là member của org (defense-in-depth) | Middleware hardening | `middlewares/require-org-context.middleware.ts` |
+| 4 | Split `order.service.ts` (1670 LOC → 1024 LOC) + extract `lib/payment-providers/vnpay.gateway.ts` shared | Refactor | `modules/order/order.payment.service.ts` (mới), `lib/payment-providers/vnpay.gateway.ts` (mới) |
+| 5 | `order_daily_metrics` aggregate table — dashboard ~26 query xuống ~3-6 query | Migration 0014 + refresh service | `lib/order-daily-metrics.ts` |
+| 6 | Atomic conditional UPDATE cho promotion `usedCount` — chống race condition | Concurrency fix | `modules/order/order.service.ts` |
+| 7 | Last-owner guard via better-auth `beforeRemoveMember` + `beforeUpdateMemberRole` hooks | Auth hook | `lib/auth.ts` |
+| 8 | Timezone-aware aggregation (`AT TIME ZONE 'Asia/Ho_Chi_Minh'`) | SQL helper | `lib/sql-helpers.ts` + dashboard.service.ts + order-daily-metrics.ts |
+| 9 | Async refresh metrics qua BullMQ với jobId dedup + Prometheus counter | Queue + observability | `jobs/client.ts`, `jobs/worker.ts`, `lib/metrics.ts` |
+| 10 | **Task A** — Outbox pattern cho payment callbacks (payment_events table, async worker process side effects) | Migration 0016 + lib + worker | `lib/payment-events.ts`, `db/schema.ts`, `jobs/worker.ts` |
+| 11 | **Task B** — Stock reservation cho pending public orders (soft reservation, không stock-out cho đến khi paid) | Migration 0017 + lib | `lib/stock-reservation.ts`, `db/schema.ts`, public-order.service.ts, public-order.payment.service.ts |
+
+### Functional bugs (Phần 2 — QA view)
+
+| # | Bug | Fix |
+| --- | --- | --- |
+| B1 | Double-submit payment init tạo 2 payment_transactions | Dedup window 5s — return URL tx vừa init thay vì replace |
+| B2 | Refund-of-refunded tạo expense 2 lần | `paymentStatusTransitions` map: `refunded` là terminal |
+| B5 | Customer xoá → orders ref null | Order detail không filter `isNull(deletedAt)` + UI render "(đã xóa)" badge |
+| B6 | Stock đi âm khi cancel | Verified — guard `hasOutbound && !hasInbound` đã đúng |
+| B7 | Promotion engine accept `at` quá khứ → bypass expired check | Safety net reject `at` > 1 giờ trước now |
+| B8 | Empty cart submit qua Ctrl+Enter keyboard shortcut | Frontend guard trong `submitOrder` + double-submit check |
+| B9 | Loyalty redeem race condition | Atomic `UPDATE customers SET points = points - X WHERE points >= X RETURNING` |
+| B10 | Email enumeration via forgot password | Verified — better-auth + Trevo callback đã đúng (same response, timing simulate, rate limit) |
+
+### Edge cases (Phần 3 — Polish)
+
+| # | Vấn đề | Fix |
+| --- | --- | --- |
+| B11 | Search tiếng Việt không dấu | Migration 0018 enable `unaccent` extension, helper `unaccentIlike()` apply cho 5 services |
+| B12 | Currency overflow trong table cell | Component `<MoneyCell>` với truncate + tooltip |
+| B14 | Promotion code case sensitive | `order.validation.ts` thêm `.transform(normalizePromotionCode)` |
+| B16 | Pagination instability | Secondary sort `asc(id)` thêm vào 4 list queries |
+| B17 | Image upload không check dimension | Install `image-size`, reject ảnh > 4096px |
+| B19 | Phone field không validate format | `vnPhoneSchema` + `optionalVnPhoneSchema` (regex VN), apply 7 validation files |
+
+### UX improvements
+
+| # | Việc | Output |
+| --- | --- | --- |
+| U1 | Cảnh báo khi rời form chưa lưu | Hook `useUnsavedChangesWarning(isDirty)` |
+| U2 | Toast dedup tránh spam | Helpers `showError/showSuccess/showInfo/showWarning` với id auto-hash |
+| U6 | Input số nguyên chặn input invalid | Component `<IntegerInput>` |
+| U7 | Date format thống nhất | `formatDateOnly` + `formatDateInputValue` + `formatDateTime` với timezone explicit |
+| U9 | Status pill có icon (chống colorblind) | StatusPill thêm icon lucide-react theo status |
+| U10 | Breadcrumb navigation | Component `<PageBreadcrumb>` apply 4 detail pages |
+| U11 | Modal đóng khi click outside dirty form | Component `<SafeDialogContent isDirty>` confirm trước khi đóng |
+| U14 | Sidebar persist collapsed state | Read cookie ở `useState` init thay vì hardcoded `defaultOpen=true` |
+
+### UX migration widely (Nhóm A — apply helpers toàn codebase)
+
+| Sub-task | Việc | Số chỗ |
+| --- | --- | --- |
+| A1 | `<Input type="number">` → `<IntegerInput>` | 19 inputs, 8 files |
+| A2 | `toast.error/success/...` → `showError/showSuccess/...` | **144 calls, 24 files** |
+| A3 | `useUnsavedChangesWarning` + `<SafeDialogContent>` cho form dialogs | 9 file dialogs |
+| A4 | `formatDateTime` → `formatDateOnly` cho field date-only | 7 chỗ |
+
+### Encoding + i18n
+
+- Quét + fix toàn bộ chuỗi tiếng Việt không dấu (~50 files), ngoại trừ VNPay protocol literals và URL slug placeholders
+- Verify mojibake = 0 toàn project bằng `node` đọc UTF-8
+
+### NEXIS demo data scripts
+
+- Modular `scripts/nexis/` (đã xoá sau khi data đã trong DB) — reset + 25 sản phẩm + 15 khách + 70 internal orders + 12 public orders + 4 suppliers + 7 PO + 4 promotions + 8 expenses + refresh metrics
+
+### Tổng kết technical debt đã trả
+
+**Schema migrations đã apply** (8 mới so với audit gốc):
+- 0012 — jsonb columns
+- 0013 — money to bigint  
+- 0014 — order_daily_metrics
+- 0015 — invitation_fields (đã có sẵn lúc audit)
+- 0016 — payment_events outbox
+- 0017 — stock_reservations
+- 0018 — unaccent extension
+
+**Patterns mới đã đặt nền tảng**:
+- Outbox pattern cho atomic state + async side effects
+- Soft reservation (vs hard stock-out) cho pending orders
+- Daily aggregate table với async refresh
+- Atomic conditional UPDATE cho concurrent state changes
+- Business timezone-aware aggregation
+- Unaccent search Vietnamese
+- BullMQ queues: email, public-order-cleanup, cashflow-sync, metrics-refresh, payment-events
+
+**Verify cuối**:
+- Backend `tsc --noEmit` clean
+- Frontend `tsc -b` clean
+- Backend Jest: 6 suites, 21 tests pass
+- Frontend Vitest: 4/4 pass
+
+---
+
+## Audit gốc (giữ nguyên để tham khảo)
+
 Scope reviewed: `backend/src/{app.ts, routes, modules/*, lib/*, db/schema.ts, config/env.ts}`, `frontend/src/{App.tsx, pages, lib, features}`, `docker-compose.yml`, `docs/{architecture,roadmap,phase-d-business-roadmap}.md`, package manifests, migration set. Stats: backend ~30 modules; biggest files are [order.service.ts (1670 LOC)](backend/src/modules/order/order.service.ts), [public-order.service.ts (1553 LOC)](backend/src/modules/public-order/public-order.service.ts), [Dashboard.tsx (956 LOC)](frontend/src/pages/Dashboard.tsx), [OrderCreatePos.tsx (982 LOC)](frontend/src/pages/OrderCreatePos.tsx), [Stock.tsx (853 LOC)](frontend/src/pages/Stock.tsx), [schema.ts (763 LOC)](backend/src/db/schema.ts).
 
 ## 1. Overall Architecture Assessment
