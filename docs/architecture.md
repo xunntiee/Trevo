@@ -182,7 +182,7 @@ Section này mô tả các pattern đã được triển khai sau audit gốc (x
 
 ### 1. Outbox pattern cho payment callbacks
 
-Vấn đề: VNPay confirm payment cần update payment + orders + income + loyalty trong 1 transaction. Nếu side effect (income/loyalty) fail → toàn bộ rollback → khách đã trả tiền nhưng order vẫn `pending`.
+Vấn đề: payment confirm cần update payment + orders + income + loyalty trong 1 transaction. Nếu side effect (income/loyalty) fail → toàn bộ rollback → khách đã trả tiền nhưng order vẫn `pending`.
 
 Giải pháp:
 - Bảng `payment_events` (migration 0016) làm outbox
@@ -198,7 +198,7 @@ Code: `backend/src/lib/payment-events.ts`, `backend/src/jobs/worker.ts`.
 
 ### 2. Soft stock reservation cho pending orders
 
-Vấn đề: Public order tạo lúc 10:00, khách 15 phút trả tiền VNPay. Nếu trừ `currentStock` ngay → khách walk-in 10:05 thấy hết hàng → mất sale. Nếu timeout, restore stock tạo cặp stock-tx out/in ảo trong audit log.
+Vấn đề: Public order tạo lúc 10:00, khách 15 phút sau mới chuyển khoản/hoàn tất thanh toán. Nếu trừ `currentStock` ngay → khách walk-in 10:05 thấy hết hàng → mất sale. Nếu timeout, restore stock tạo cặp stock-tx out/in ảo trong audit log.
 
 Giải pháp:
 - Bảng `stock_reservations` (migration 0017) với `expires_at`, `consumed_at`, `released_at`

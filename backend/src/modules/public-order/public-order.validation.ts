@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { vnPhoneSchema } from "../../lib/validators";
 
-export const publicPaymentProviderSchema = z.enum(["vnpay"]);
+export const publicPaymentProviderSchema = z.enum(["sepay"]);
 
 export const orgSlugParamsSchema = z.object({
   orgSlug: z.string().trim().min(1),

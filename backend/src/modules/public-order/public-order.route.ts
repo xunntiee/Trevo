@@ -7,8 +7,7 @@ import {
   getPublicOrderStatusController,
   initPublicPaymentWithProviderController,
   listPublicProductsController,
-  vnpayIpnController,
-  vnpayReturnController,
+  sepayWebhookController,
 } from "./public-order.controller";
 import {
   createPublicOrderBodySchema,
@@ -50,7 +49,6 @@ publicOrderRouter.post(
   validateRequest({ body: demoPaymentCallbackBodySchema }),
   asyncHandler(demoPaymentCallbackController)
 );
-publicOrderRouter.get("/payments/vnpay-return", asyncHandler(vnpayReturnController));
-publicOrderRouter.get("/payments/vnpay-ipn", asyncHandler(vnpayIpnController));
+publicOrderRouter.post("/payments/sepay-webhook", asyncHandler(sepayWebhookController));
 
 export default publicOrderRouter;

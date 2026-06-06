@@ -44,6 +44,12 @@ import {
 import { startBackgroundWorkers, stopBackgroundWorkers } from "../jobs/worker";
 import { expireStalePublicOrdersService } from "../modules/public-order/public-order.service";
 
+env.SEPAY_BANK_CODE ||= "MBBank";
+env.SEPAY_BANK_ACCOUNT ||= "0123456789";
+env.SEPAY_ACCOUNT_NAME ||= "TREVO TEST";
+env.SEPAY_QR_TEMPLATE ||= "compact";
+env.SEPAY_WEBHOOK_API_KEY ||= "sepay-test-webhook-key";
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -1075,7 +1081,7 @@ async function flow4_PublicOrderAndPayment() {
     .set({
       metadata: JSON.stringify({
         payment: {
-          provider: "vnpay",
+          provider: "sepay",
         },
       }),
     })

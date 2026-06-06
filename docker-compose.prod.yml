@@ -73,12 +73,11 @@ services:
       TRUSTED_ORIGINS: https://${APP_DOMAIN:-app.example.com},https://${API_DOMAIN:-api.example.com}
       PUBLIC_PAYMENT_SECRET: ${PUBLIC_PAYMENT_SECRET:-replace_with_long_random_public_payment_secret}
       EXTERNAL_API_RATE_LIMIT: 120
-      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-your_vnpay_sandbox_tmn_code}
-      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-your_vnpay_sandbox_hash_secret}
-      VNPAY_PAYMENT_URL: ${VNPAY_PAYMENT_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
-      VNPAY_RETURN_URL: https://${API_DOMAIN:-api.example.com}/api/public/payments/vnpay-return
-      VNPAY_ORDER_TYPE: ${VNPAY_ORDER_TYPE:-other}
-      VNPAY_LOCALE: ${VNPAY_LOCALE:-vn}
+      SEPAY_BANK_CODE: ${SEPAY_BANK_CODE:-MBBank}
+      SEPAY_BANK_ACCOUNT: ${SEPAY_BANK_ACCOUNT:-0123456789}
+      SEPAY_ACCOUNT_NAME: ${SEPAY_ACCOUNT_NAME:-TREVO PRODUCTION}
+      SEPAY_QR_TEMPLATE: ${SEPAY_QR_TEMPLATE:-compact}
+      SEPAY_WEBHOOK_API_KEY: ${SEPAY_WEBHOOK_API_KEY:-replace_with_real_sepay_webhook_key}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-10}
       AUTH_RATE_LIMIT_WINDOW_MINUTES: ${AUTH_RATE_LIMIT_WINDOW_MINUTES:-15}

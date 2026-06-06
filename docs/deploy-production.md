@@ -44,8 +44,10 @@ At minimum, replace:
 - `SMTP_USER`
 - `SMTP_PASS`
 - `EMAIL_FROM`
-- `VNPAY_TMN_CODE`
-- `VNPAY_HASH_SECRET`
+- `SEPAY_BANK_CODE`
+- `SEPAY_BANK_ACCOUNT`
+- `SEPAY_ACCOUNT_NAME`
+- `SEPAY_WEBHOOK_API_KEY`
 
 Important:
 
@@ -128,7 +130,7 @@ Then test:
 1. login
 2. forgot password with real SMTP
 3. public order
-4. VNPay callback
+4. SePay webhook confirmation
 5. POS order
 
 ## 6. Backups

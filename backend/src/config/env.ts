@@ -61,15 +61,11 @@ const envSchema = z.object({
   SENTRY_ENVIRONMENT: z.string().optional(),
   SENTRY_RELEASE: z.string().optional(),
   SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0),
-  VNPAY_TMN_CODE: z.string().trim().optional(),
-  VNPAY_HASH_SECRET: z.string().trim().optional(),
-  VNPAY_PAYMENT_URL: z
-    .string()
-    .url()
-    .default("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"),
-  VNPAY_RETURN_URL: z.string().url().optional(),
-  VNPAY_ORDER_TYPE: z.string().trim().default("other"),
-  VNPAY_LOCALE: z.enum(["vn", "en"]).default("vn"),
+  SEPAY_BANK_CODE: z.string().trim().optional(),
+  SEPAY_BANK_ACCOUNT: z.string().trim().optional(),
+  SEPAY_ACCOUNT_NAME: z.string().trim().optional(),
+  SEPAY_QR_TEMPLATE: z.string().trim().default("compact"),
+  SEPAY_WEBHOOK_API_KEY: z.string().trim().optional(),
 
   // SMTP configuration — leave empty to use console transport (logs emails to stdout)
   SMTP_HOST: z.string().optional(),

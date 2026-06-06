@@ -8,9 +8,8 @@ import {
 } from "../../lib/catalog-cache";
 import { confirmKnownPaymentByTokenService } from "../../lib/payment-confirm";
 import {
-  handleVnpayIpnService,
-  handleVnpayReturnService,
-} from "../../lib/payment-providers/vnpay-callback.service";
+  handleSepayWebhookService,
+} from "../../lib/payment-providers/sepay-webhook.service";
 import {
   createPublicOrderService,
   getPublicOrderStatusService,
@@ -90,16 +89,10 @@ export const demoPaymentCallbackController: RequestHandler = async (req, res) =>
   sendSuccess(res, data);
 };
 
-export const vnpayReturnController: RequestHandler = async (req, res) => {
-  const redirectUrl = await handleVnpayReturnService(
-    req.query as Record<string, string | string[] | undefined>
-  );
-  res.redirect(302, redirectUrl);
-};
-
-export const vnpayIpnController: RequestHandler = async (req, res) => {
-  const data = await handleVnpayIpnService(
-    req.query as Record<string, string | string[] | undefined>
-  );
+export const sepayWebhookController: RequestHandler = async (req, res) => {
+  const data = await handleSepayWebhookService({
+    headers: req.headers as Record<string, unknown>,
+    body: req.body as Record<string, unknown>,
+  });
   res.status(200).json(data);
 };

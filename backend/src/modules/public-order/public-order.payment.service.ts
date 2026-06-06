@@ -19,9 +19,10 @@ import { enqueueProcessPaymentEventJob } from "../../jobs/client";
 import { buildPaymentToken, verifyPaymentToken } from "../../lib/payment-token";
 import { type PublicPaymentProvider } from "../../lib/organization-metadata";
 import {
-  buildVnpayRedirectUrl,
+  buildSepayQrImageUrl,
   generateProviderTransactionId,
-} from "../../lib/payment-providers/vnpay.gateway";
+  getSepayConfig,
+} from "../../lib/payment-providers/sepay";
 import {
   failPendingPublicPaymentTransactionsTx,
   getOrganizationBySlug,
@@ -29,7 +30,7 @@ import {
   lockPublicOrderTx,
   PAYMENT_TOKEN_TTL_MS,
   restorePublicOrderStockIfNeededTx,
-  VNPAY_PAYMENT_PROVIDER,
+  SEPAY_PAYMENT_PROVIDER,
 } from "./public-order.shared";
 
 type PaymentCallbackStatus = "paid" | "failed";
@@ -40,11 +41,16 @@ type PublicPaymentInitResponse = {
   total: number;
   paymentStatus: string;
   provider: PublicPaymentProvider;
-  paymentAction: "redirect_url";
+  paymentAction: "qr_code";
   paymentToken: string;
   providerTransactionId: string;
   expiresInSeconds: number;
   paymentUrl: string;
+  paymentQrUrl: string;
+  transferContent: string;
+  bankCode: string;
+  bankAccount: string;
+  accountName: string | null;
 };
 
 function getPaymentSecret() {
@@ -52,7 +58,7 @@ function getPaymentSecret() {
 }
 
 function resolvePublicPaymentProvider(preferredProvider?: PublicPaymentProvider) {
-  return preferredProvider ?? VNPAY_PAYMENT_PROVIDER;
+  return preferredProvider ?? SEPAY_PAYMENT_PROVIDER;
 }
 
 function buildPublicPaymentInitResponse(input: {
@@ -64,10 +70,14 @@ function buildPublicPaymentInitResponse(input: {
   providerTransactionId: string;
   provider: PublicPaymentProvider;
   paymentUrl: string;
+  paymentQrUrl: string;
+  transferContent: string;
 }): PublicPaymentInitResponse {
   if (!input.paymentUrl) {
-    throw new HttpError(500, "Không tạo được URL thanh toán VNPAY.");
+    throw new HttpError(500, "Không tạo được mã thanh toán SePay.");
   }
+
+  const sepayConfig = getSepayConfig();
 
   return {
     orderId: input.orderId,
@@ -75,11 +85,16 @@ function buildPublicPaymentInitResponse(input: {
     total: input.total,
     paymentStatus: input.paymentStatus,
     provider: input.provider,
-    paymentAction: "redirect_url",
+    paymentAction: "qr_code",
     paymentToken: input.paymentToken,
     providerTransactionId: input.providerTransactionId,
     expiresInSeconds: Math.floor(PAYMENT_TOKEN_TTL_MS / 1000),
     paymentUrl: input.paymentUrl,
+    paymentQrUrl: input.paymentQrUrl,
+    transferContent: input.transferContent,
+    bankCode: sepayConfig.bankCode,
+    bankAccount: sepayConfig.bankAccount,
+    accountName: sepayConfig.accountName ?? null,
   };
 }
 
@@ -87,7 +102,7 @@ export async function initPublicPaymentService(
   orgSlug: string,
   orderId: string,
   preferredProvider?: PublicPaymentProvider,
-  clientIp?: string
+  _clientIp?: string
 ) {
   const org = await getOrganizationBySlug(orgSlug);
   const paymentProvider = resolvePublicPaymentProvider(preferredProvider);
@@ -141,14 +156,12 @@ export async function initPublicPaymentService(
     );
 
     if (activePendingTx?.paymentToken) {
-      const paymentUrl = buildVnpayRedirectUrl({
-        flow: "public",
-        providerTransactionId: activePendingTx.providerTransactionId,
-        orderNumber: lockedOrder.orderNumber,
-        total: lockedOrder.total,
-        clientIp,
-        expireMinutes: env.PUBLIC_ORDER_TIMEOUT_MINUTES,
+      const transferContent = activePendingTx.providerTransactionId;
+      const paymentQrUrl = buildSepayQrImageUrl({
+        amount: lockedOrder.total,
+        transferContent,
       });
+      const paymentUrl = paymentQrUrl;
 
       return buildPublicPaymentInitResponse({
         orderId: lockedOrder.id,
@@ -159,6 +172,8 @@ export async function initPublicPaymentService(
         paymentToken: activePendingTx.paymentToken,
         providerTransactionId: activePendingTx.providerTransactionId,
         paymentUrl,
+        paymentQrUrl,
+        transferContent,
       });
     }
 
@@ -183,14 +198,12 @@ export async function initPublicPaymentService(
       },
       getPaymentSecret()
     );
-    const paymentUrl = buildVnpayRedirectUrl({
-      flow: "public",
-      providerTransactionId,
-      orderNumber: lockedOrder.orderNumber,
-      total: lockedOrder.total,
-      clientIp,
-      expireMinutes: env.PUBLIC_ORDER_TIMEOUT_MINUTES,
+    const transferContent = providerTransactionId;
+    const paymentQrUrl = buildSepayQrImageUrl({
+      amount: lockedOrder.total,
+      transferContent,
     });
+    const paymentUrl = paymentQrUrl;
 
     await tx.insert(paymentTransactions).values({
       id: randomUUID(),
@@ -209,6 +222,8 @@ export async function initPublicPaymentService(
         providerTransactionId,
         expiresInSeconds: Math.floor(PAYMENT_TOKEN_TTL_MS / 1000),
         paymentUrl,
+        paymentQrUrl,
+        transferContent,
       },
       callbackPayload: null,
       initiatedAt: now,
@@ -227,6 +242,8 @@ export async function initPublicPaymentService(
       paymentToken,
       providerTransactionId,
       paymentUrl,
+      paymentQrUrl,
+      transferContent,
     });
   });
 }

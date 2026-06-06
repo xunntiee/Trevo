@@ -13,7 +13,7 @@ into a product with richer retail workflows.
 | Supplier management | implemented v1 | `suppliers` table, CRUD page, supplier detail, stock-in by supplier, purchase order draft/receive/cancel, product-to-supplier linkage | no payable workflow, no supplier invoice reconciliation, no supplier analytics/reporting | medium-high | deepen current feature |
 | Multi-currency + exchange rate | scaffold only | DB already has payment transaction `currency`; organization metadata has `currencyCode` and `locale` fields | currency formatting is still hardcoded to `VND` in many UI helpers; no exchange rate source; no per-order currency handling | high | roadmap only for now |
 | i18n vi/en | not started | organization metadata has `locale` field | no translation library, no message catalogs, no route-level language switch, no locale-aware copy management | medium-high | roadmap only for now |
-| Real payment gateway | implemented v1 | VNPay sandbox integration exists for public order and internal POS gateway flow, with callback verification and payment transaction tracking | no production credential rollout, no reconciliation workflow, no retry/settlement handling, no MoMo/ZaloPay | high | harden later if needed |
+| Real payment gateway | implemented v1 | SePay QR integration exists for public order and internal POS payment flow, with webhook verification and payment transaction tracking | no production reconciliation workflow, no retry/settlement handling, no multi-provider abstraction beyond SePay | high | harden later if needed |
 | VAT e-invoice | not started | print invoice page already exists and organization metadata supports invoice prefix and legal info | no tax-provider integration, no digital signing, no XML/export pipeline, no legal compliance workflow | very high | roadmap only for now |
 | Mobile app | not started | responsive web UI already works on mobile browsers for core screens | no React Native app, no mobile auth/session strategy, no offline-first sync for cashier workflow | high | roadmap only for now |
 
@@ -66,12 +66,12 @@ Trevo already has supplier v1:
 
 ### 4. Gateway is real now
 
-Trevo already has VNPay v1:
+Trevo already has SePay v1:
 
 - public order payment initialization
-- callback verification
+- webhook verification
 - internal POS gateway payment initialization
-- QR/link handoff from POS to gateway
+- QR handoff from POS to payment flow
 
 This is enough for sandbox demonstration, but not enough for full operational
 reconciliation.
@@ -119,7 +119,7 @@ But the application still behaves as a VND-first single-currency app.
 
 - no production reconciliation workflow
 - no settlement / payout tracking
-- no multi-provider abstraction beyond VNPay
+- no multi-provider abstraction beyond SePay
 - no tax invoice provider integration
 - no compliance workflow for official electronic invoice issuance
 

@@ -65,8 +65,7 @@ export default function SystemSettingsPage() {
   const frontendBaseUrl = window.location.origin.replace(/\/$/, "");
   const publicOrderUrl = organization?.slug ? `${frontendBaseUrl}/${organization.slug}/order` : "";
   const publicApiBaseUrl = `${runtimeApiBaseUrl.replace(/\/$/, "")}/api/public`;
-  const paymentReturnUrl = `${publicApiBaseUrl}/payments/vnpay-return`;
-  const paymentIpnUrl = `${publicApiBaseUrl}/payments/vnpay-ipn`;
+  const paymentWebhookUrl = `${publicApiBaseUrl}/payments/sepay-webhook`;
 
   const toggleDriveConnection = () => {
     updateMutation.mutate({
@@ -92,7 +91,7 @@ export default function SystemSettingsPage() {
       <PageHeader
         eyebrow="Hệ thống"
         title="Tích hợp và cài đặt thanh toán"
-        description="Trevo hiện chỉ giữ một luồng thanh toán công khai duy nhất là VNPAY sandbox để tránh trùng lặp giữa chuyển khoản và cổng thanh toán."
+        description="Trevo hiện dùng SePay QR + webhook cho public order và thanh toán gateway tại POS, giúp triển khai nhanh và phù hợp shop nhỏ."
       />
 
       <ApiKeysManager
@@ -132,7 +131,7 @@ export default function SystemSettingsPage() {
         <CardHeader>
           <CardTitle className="text-base">Trang đặt hàng công khai</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Đây là link khách hàng tự vào để tạo public order và đi qua luồng VNPAY sandbox.
+            Đây là link khách hàng tự vào để tạo public order và thanh toán qua QR SePay.
           </p>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -164,14 +163,14 @@ export default function SystemSettingsPage() {
 
       <Card className="border-amber-200 bg-amber-50/30 shadow-sm shadow-black/[0.02] dark:border-amber-800/50 dark:bg-amber-950/10">
         <CardHeader className="space-y-3">
-          <CardTitle className="text-base">Cấu hình VNPAY</CardTitle>
+          <CardTitle className="text-base">Cấu hình SePay</CardTitle>
           <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <div>
-              <p className="font-medium">Bank transfer đã được loại bỏ</p>
+              <p className="font-medium">Thanh toán công khai đang dùng SePay</p>
               <p className="mt-0.5 text-xs">
-                Public order và thanh toán công khai giờ chỉ còn VNPAY sandbox. Để thanh toán live,
-                cần cấu hình VNPAY_TMN_CODE, VNPAY_HASH_SECRET và public URL cho backend.
+                Public order và POS gateway sẽ tạo QR SePay. Để thanh toán live, cần cấu hình
+                SEPAY_BANK_CODE, SEPAY_BANK_ACCOUNT và webhook URL công khai cho backend.
               </p>
             </div>
           </div>
@@ -179,39 +178,23 @@ export default function SystemSettingsPage() {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label>Phương thức thanh toán công khai</Label>
-            <Input value="VNPAY sandbox" readOnly />
+            <Input value="SePay QR + webhook" readOnly />
             <p className="text-xs text-muted-foreground">
-              Trevo sẽ redirect khách sang VNPAY và đổi trạng thái đơn hàng qua return/IPN.
+              Trevo hiển thị QR chuyển khoản và đổi trạng thái đơn hàng khi SePay webhook báo giao dịch thành công.
             </p>
           </div>
 
           <div className="rounded-2xl border border-border/70 bg-muted/15 p-4">
             <div className="flex items-center gap-2 text-sm font-medium">
               <Webhook className="size-4" />
-              VNPAY return URL
+              SePay webhook URL
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              Browser của khách sẽ quay về URL này sau khi thanh toán xong trên VNPAY sandbox.
+              SePay sẽ gọi server-to-server vào URL này để Trevo xác nhận giao dịch và cập nhật paymentStatus.
             </p>
             <div className="mt-3 flex gap-2">
-              <Input value={paymentReturnUrl} readOnly />
-              <Button variant="outline" size="icon" onClick={() => copyText(paymentReturnUrl)}>
-                <Copy className="size-4" />
-              </Button>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-border/70 bg-muted/15 p-4">
-            <div className="flex items-center gap-2 text-sm font-medium">
-              <Webhook className="size-4" />
-              VNPAY IPN URL
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              VNPAY sẽ gọi server-to-server vào URL này để Trevo cập nhật paymentStatus chính xác.
-            </p>
-            <div className="mt-3 flex gap-2">
-              <Input value={paymentIpnUrl} readOnly />
-              <Button variant="outline" size="icon" onClick={() => copyText(paymentIpnUrl)}>
+              <Input value={paymentWebhookUrl} readOnly />
+              <Button variant="outline" size="icon" onClick={() => copyText(paymentWebhookUrl)}>
                 <Copy className="size-4" />
               </Button>
             </div>

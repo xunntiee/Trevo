@@ -13,9 +13,10 @@ import {
 import { enqueueProcessPaymentEventJob } from "../../jobs/client";
 import { buildPaymentToken, verifyPaymentToken } from "../../lib/payment-token";
 import {
-  buildVnpayRedirectUrl,
+  buildSepayQrImageUrl,
   generateProviderTransactionId,
-} from "../../lib/payment-providers/vnpay.gateway";
+  getSepayConfig,
+} from "../../lib/payment-providers/sepay";
 
 type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 type PaymentCallbackStatus = "paid" | "failed";
@@ -32,12 +33,17 @@ type GatewayPaymentInitResponse = {
   orderNumber: string;
   total: number;
   paymentStatus: string;
-  provider: "vnpay";
-  paymentAction: "redirect_url";
+  provider: "sepay";
+  paymentAction: "qr_code";
   paymentToken: string;
   providerTransactionId: string;
   expiresInSeconds: number;
   paymentUrl: string;
+  paymentQrUrl: string;
+  transferContent: string;
+  bankCode: string;
+  bankAccount: string;
+  accountName: string | null;
 };
 
 type PaymentRedirectContext = {
@@ -46,7 +52,7 @@ type PaymentRedirectContext = {
   paymentStatus: PaymentStatus;
 };
 
-const INTERNAL_PAYMENT_PROVIDER = "vnpay" as const;
+const INTERNAL_PAYMENT_PROVIDER = "sepay" as const;
 const INTERNAL_ORDER_PAYMENT_TIMEOUT_MINUTES = env.PUBLIC_ORDER_TIMEOUT_MINUTES;
 const INTERNAL_ORDER_PAYMENT_TTL_MS =
   INTERNAL_ORDER_PAYMENT_TIMEOUT_MINUTES * 60 * 1000;
@@ -89,10 +95,14 @@ function buildGatewayPaymentInitResponse(input: {
   paymentToken: string;
   providerTransactionId: string;
   paymentUrl: string;
+  paymentQrUrl: string;
+  transferContent: string;
 }): GatewayPaymentInitResponse {
   if (!input.paymentUrl) {
-    throw new HttpError(500, "Không tạo được URL thanh toán VNPAY.");
+    throw new HttpError(500, "Không tạo được mã thanh toán SePay.");
   }
+
+  const sepayConfig = getSepayConfig();
 
   return {
     orderId: input.orderId,
@@ -100,11 +110,16 @@ function buildGatewayPaymentInitResponse(input: {
     total: input.total,
     paymentStatus: input.paymentStatus,
     provider: INTERNAL_PAYMENT_PROVIDER,
-    paymentAction: "redirect_url",
+    paymentAction: "qr_code",
     paymentToken: input.paymentToken,
     providerTransactionId: input.providerTransactionId,
     expiresInSeconds: Math.floor(INTERNAL_ORDER_PAYMENT_TTL_MS / 1000),
     paymentUrl: input.paymentUrl,
+    paymentQrUrl: input.paymentQrUrl,
+    transferContent: input.transferContent,
+    bankCode: sepayConfig.bankCode,
+    bankAccount: sepayConfig.bankAccount,
+    accountName: sepayConfig.accountName ?? null,
   };
 }
 
@@ -261,7 +276,7 @@ export async function initOrderGatewayPaymentService(
       const ageMs = now.getTime() - new Date(pendingPaymentTx.initiatedAt).getTime();
       if (ageMs < 5_000) {
         const existingPayload = pendingPaymentTx.requestPayload as
-          | { paymentUrl?: string }
+          | { paymentUrl?: string; paymentQrUrl?: string; transferContent?: string }
           | null;
         if (existingPayload?.paymentUrl) {
           return buildGatewayPaymentInitResponse({
@@ -272,6 +287,9 @@ export async function initOrderGatewayPaymentService(
             paymentToken: pendingPaymentTx.paymentToken,
             providerTransactionId: pendingPaymentTx.providerTransactionId,
             paymentUrl: existingPayload.paymentUrl,
+            paymentQrUrl: existingPayload.paymentQrUrl ?? existingPayload.paymentUrl,
+            transferContent:
+              existingPayload.transferContent ?? pendingPaymentTx.providerTransactionId,
           });
         }
       }
@@ -295,14 +313,12 @@ export async function initOrderGatewayPaymentService(
       },
       getPaymentSecret()
     );
-    const paymentUrl = buildVnpayRedirectUrl({
-      flow: "internal",
-      providerTransactionId,
-      orderNumber: lockedOrder.orderNumber,
-      total: lockedOrder.total,
-      clientIp: input.clientIp,
-      expireMinutes: INTERNAL_ORDER_PAYMENT_TIMEOUT_MINUTES,
+    const transferContent = providerTransactionId;
+    const paymentQrUrl = buildSepayQrImageUrl({
+      amount: lockedOrder.total,
+      transferContent,
     });
+    const paymentUrl = paymentQrUrl;
 
     await tx.insert(paymentTransactions).values({
       id: randomUUID(),
@@ -317,6 +333,8 @@ export async function initOrderGatewayPaymentService(
       requestPayload: {
         source: "internal_gateway_init",
         paymentUrl,
+        paymentQrUrl,
+        transferContent,
       },
       initiatedAt: now,
       createdAt: now,
@@ -345,6 +363,8 @@ export async function initOrderGatewayPaymentService(
       paymentToken,
       providerTransactionId,
       paymentUrl,
+      paymentQrUrl,
+      transferContent,
     });
   });
 }

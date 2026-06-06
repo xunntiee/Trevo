@@ -423,7 +423,7 @@ export type PublicStoreProducts = {
     name: string;
     slug: string | null;
     logo: string | null;
-    paymentProvider: "vnpay";
+    paymentProvider: "sepay";
   };
   products: Array<{
     id: string;
@@ -470,12 +470,17 @@ export type PublicPaymentInit = {
   orderNumber: string;
   total: number;
   paymentStatus: string;
-  provider: "vnpay";
-  paymentAction: "redirect_url";
+  provider: "sepay";
+  paymentAction: "qr_code";
   paymentToken: string;
   providerTransactionId: string;
   expiresInSeconds: number;
   paymentUrl: string;
+  paymentQrUrl: string;
+  transferContent: string;
+  bankCode: string;
+  bankAccount: string;
+  accountName: string | null;
 };
 
 export type OrderGatewayPaymentInit = {
@@ -483,12 +488,17 @@ export type OrderGatewayPaymentInit = {
   orderNumber: string;
   total: number;
   paymentStatus: string;
-  provider: "vnpay";
-  paymentAction: "redirect_url";
+  provider: "sepay";
+  paymentAction: "qr_code";
   paymentToken: string;
   providerTransactionId: string;
   expiresInSeconds: number;
   paymentUrl: string;
+  paymentQrUrl: string;
+  transferContent: string;
+  bankCode: string;
+  bankAccount: string;
+  accountName: string | null;
 };
 
 export type StockTransactionsResponse = {

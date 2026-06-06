@@ -8,7 +8,7 @@ Hệ thống quản lý bán hàng đa-tổ-chức (multi-organization) cho cử
 - Khách hàng, đơn hàng, POS với keyboard shortcuts
 - Loyalty points + tier (tự sync từ paid orders)
 - Public storefront theo `/{orgSlug}/order` slug
-- VNPay payment gateway (internal POS + public flow) với outbox pattern
+- SePay QR payment flow (internal POS + public flow) với outbox pattern
 - External API key cho integration B2B
 - Dashboard analytics với daily metrics aggregate
 - Hoá đơn in (print-friendly), email reset password

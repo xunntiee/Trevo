@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ShoppingBag, Wallet } from "lucide-react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { showError, showSuccess } from "@/lib/toast-helpers";
 import { EmptyState } from "@/components/empty-state";
 import { SmartImage } from "@/components/smart-image";
@@ -22,6 +22,7 @@ import {
   initPublicPayment,
   listPublicStoreProducts,
 } from "@/lib/api-client";
+import type { PublicPaymentInit } from "@/lib/api-client.core";
 import { publicOrderFormSchema } from "@/lib/form-schemas";
 import { calculateOrderTotal, formatCurrency } from "@/lib/order-ui";
 
@@ -49,12 +50,11 @@ function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: s
 }
 
 function getPaymentButtonLabel() {
-  return "Thanh toán qua VNPAY";
+  return "Thanh toán qua SePay";
 }
 export default function PublicOrderPage() {
   const { orgSlug, orderId } = useParams();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -63,34 +63,12 @@ export default function PublicOrderPage() {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [trackingOrderId, setTrackingOrderId] = useState(orderId ?? "");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [paymentSession, setPaymentSession] = useState<PublicPaymentInit | null>(null);
 
   useEffect(() => {
     setTrackingOrderId(orderId ?? "");
+    setPaymentSession(null);
   }, [orderId]);
-
-  useEffect(() => {
-    const paymentProvider = searchParams.get("paymentProvider");
-    const paymentStatus = searchParams.get("paymentStatus");
-    const paymentMessage = searchParams.get("paymentMessage");
-
-    if (!paymentProvider || !paymentStatus) {
-      return;
-    }
-
-    if (paymentStatus === "paid") {
-      showSuccess(paymentMessage ?? "Thanh toán thành công.");
-    } else {
-      showError(paymentMessage ?? "Thanh toán không thành công.");
-    }
-
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.delete("paymentProvider");
-    nextParams.delete("paymentStatus");
-    nextParams.delete("paymentMessage");
-    nextParams.delete("responseCode");
-    nextParams.delete("transactionStatus");
-    setSearchParams(nextParams, { replace: true });
-  }, [searchParams, setSearchParams]);
 
   const productsQuery = useQuery({
     queryKey: ["public-products", orgSlug],
@@ -141,6 +119,7 @@ export default function PublicOrderPage() {
     },
     onSuccess: (created) => {
       showSuccess("Đã đặt hàng thành công");
+      setPaymentSession(null);
       setTrackingOrderId(created.id);
       navigate(`/${orgSlug}/order/${created.id}`, { replace: true });
     },
@@ -175,12 +154,13 @@ export default function PublicOrderPage() {
       return initPublicPayment(orgSlug, trackingOrderId);
     },
     onSuccess: (paymentInit) => {
-      if (!paymentInit.paymentUrl) {
-        showError("Không tạo được liên kết thanh toán VNPAY.");
+      if (!paymentInit.paymentQrUrl) {
+        showError("Không tạo được mã thanh toán SePay.");
         return;
       }
 
-      window.location.assign(paymentInit.paymentUrl);
+      setPaymentSession(paymentInit);
+      showSuccess("Đã tạo mã QR SePay. Khách có thể quét và chuyển khoản ngay.");
     },
     onError: (error) => {
       showError(getApiErrorMessage(error));
@@ -260,7 +240,7 @@ export default function PublicOrderPage() {
               <p className="text-muted-foreground">Sản phẩm</p>
               <p className="mt-1 text-2xl font-semibold">{productsQuery.data?.products.length ?? 0}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Thanh toán: VNPAY
+                Thanh toán: SePay
               </p>
             </div>
           </div>
@@ -502,8 +482,61 @@ export default function PublicOrderPage() {
                           : getPaymentButtonLabel()}
                       </Button>
                     ) : null}
-
-
+                    {paymentSession ? (
+                      <div className="space-y-3 rounded-2xl border border-border/70 bg-muted/10 p-4">
+                        <div className="space-y-1">
+                          <p className="text-sm font-medium">QR chuyển khoản SePay</p>
+                          <p className="text-xs text-muted-foreground">
+                            Khách quét QR hoặc chuyển khoản đúng nội dung, Trevo sẽ tự cập nhật khi webhook báo thành công.
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-white p-3">
+                          <img
+                            src={paymentSession.paymentQrUrl}
+                            alt="Mã QR SePay"
+                            className="mx-auto size-64 object-contain"
+                          />
+                        </div>
+                        <div className="space-y-1 text-sm text-muted-foreground">
+                          <p>Ngân hàng: {paymentSession.bankCode}</p>
+                          <p>Số tài khoản: {paymentSession.bankAccount}</p>
+                          {paymentSession.accountName ? (
+                            <p>Chủ tài khoản: {paymentSession.accountName}</p>
+                          ) : null}
+                          <p>
+                            Nội dung:{" "}
+                            <span className="font-medium text-foreground">
+                              {paymentSession.transferContent}
+                            </span>
+                          </p>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            className="flex-1"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(paymentSession.transferContent);
+                                showSuccess("Đã sao chép nội dung chuyển khoản.");
+                              } catch {
+                                showError("Không sao chép được nội dung chuyển khoản.");
+                              }
+                            }}
+                          >
+                            Sao chép nội dung
+                          </Button>
+                          <Button
+                            variant="outline"
+                            className="flex-1"
+                            onClick={() =>
+                              window.open(paymentSession.paymentUrl, "_blank", "noopener,noreferrer")
+                            }
+                          >
+                            Mở ảnh QR
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
                   </>
                 )}
               </CardContent>
@@ -514,8 +547,3 @@ export default function PublicOrderPage() {
     </div>
   );
 }
-
-
-
-
-

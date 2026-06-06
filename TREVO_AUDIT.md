@@ -13,7 +13,7 @@
 | 1 | Money columns: `doublePrecision` → `bigint` (whole VND), validators thêm `.int()` | Migration 0013 + schema + 5 validators | `db/schema.ts`, validators |
 | 2 | TEXT-stored JSON → `jsonb` (audit_logs, organization.metadata, jobRoles.permissions, payment_transactions.*Payload, orders.deliveryInfo) | Migration 0012 + 6 cột | `db/schema.ts` |
 | 3 | `require-org-context` middleware: verify session user là member của org (defense-in-depth) | Middleware hardening | `middlewares/require-org-context.middleware.ts` |
-| 4 | Split `order.service.ts` (1670 LOC → 1024 LOC) + extract `lib/payment-providers/vnpay.gateway.ts` shared | Refactor | `modules/order/order.payment.service.ts` (mới), `lib/payment-providers/vnpay.gateway.ts` (mới) |
+| 4 | Split `order.service.ts` (1670 LOC → 1024 LOC) + extract shared payment-provider module | Refactor | `modules/order/order.payment.service.ts` (mới), `lib/payment-providers/*` |
 | 5 | `order_daily_metrics` aggregate table — dashboard ~26 query xuống ~3-6 query | Migration 0014 + refresh service | `lib/order-daily-metrics.ts` |
 | 6 | Atomic conditional UPDATE cho promotion `usedCount` — chống race condition | Concurrency fix | `modules/order/order.service.ts` |
 | 7 | Last-owner guard via better-auth `beforeRemoveMember` + `beforeUpdateMemberRole` hooks | Auth hook | `lib/auth.ts` |
@@ -70,7 +70,7 @@
 
 ### Encoding + i18n
 
-- Quét + fix toàn bộ chuỗi tiếng Việt không dấu (~50 files), ngoại trừ VNPay protocol literals và URL slug placeholders
+- Quét + fix toàn bộ chuỗi tiếng Việt không dấu (~50 files), ngoại trừ một số protocol literals và URL slug placeholders
 - Verify mojibake = 0 toàn project bằng `node` đọc UTF-8
 
 ### NEXIS demo data scripts
@@ -138,7 +138,7 @@ Where it stops being ERP-shaped:
 | Products / Catalog | rich product, categories, single supplier FK, pricing fields, promo window | Variants, attributes, BOM, kits, multiple UoM, multi-supplier | **No variants, no BOM, no UoM conversion** |
 | Inventory | single-warehouse current_stock, in/out/adjustment, atomic decrement | Multi-warehouse + locations, transfers, lots/serials, batches, valuations (FIFO/AVG) | **Critical missing piece** |
 | Purchasing | PO draft/receive/cancel, supplier FK | RFQ → PO → GRN → Vendor Bill → Payment, 3-way match | No bills, no 3-way match, no payment reconciliation |
-| Sales / POS | Internal POS, public storefront-by-slug, VNPay sandbox | Quote → Sales Order → Delivery → Invoice → Payment | Order conflates Quote/SO/Invoice into one entity |
+| Sales / POS | Internal POS, public storefront-by-slug, SePay QR flow | Quote → Sales Order → Delivery → Invoice → Payment | Order conflates Quote/SO/Invoice into one entity |
 | Customers / CRM | Customer master, debt/credit fields, loyalty points + tiers, assignment | Leads, opportunities, pipelines, activities, comms log | **No CRM funnel — just a customer list** |
 | Accounting | flat `incomes`/`expenses` tables synced from orders + stock-in | Chart of accounts, journal entries, double-entry, AR/AP aging, period close | **Not present** — `currentDebt`/`creditLimit` are decorative |
 | Tax | `taxCode`, `taxTotal` columns | Tax rules, tax groups, tax reports, e-invoice | `taxTotal` is hardcoded to `0` in `order.service.ts` |
@@ -147,7 +147,7 @@ Where it stops being ERP-shaped:
 | Reporting | Dashboard service (5 queries), revenue report page | Configurable reports + scheduled exports + drilldown | One hand-rolled dashboard |
 | Documents | Upload to local disk, image URLs on products | Document management, attachments per record, versioning | Single product image, no per-record attachments |
 | Notifications | password-reset email only | Templates, triggers, channels (email/SMS/webhook), in-app | Effectively absent |
-| Integrations | API-key external API, VNPay v1 | Webhooks out, OAuth, scheduled syncs, queue | Pull-only |
+| Integrations | API-key external API, SePay v1 | Webhooks out, OAuth, scheduled syncs, queue | Pull-only |
 | i18n | Vietnamese hardcoded | Per-org locale, message catalogs, currency formatting | Not started (roadmap) |
 
 **Bottom line on completeness:** Trevo is roughly a "sales + light inventory + cashflow tracker." Calling it Mini ERP requires at minimum: multi-location inventory, double-entry accounting backbone, separate quote/order/invoice lifecycle, and an AR/AP aging view.
@@ -175,20 +175,20 @@ Where it stops being ERP-shaped:
 - The dashboard sums millions of order rows in JS as `Number()` — the same problem doubles up.
 - Comparisons (`paymentStatus = 'paid'`, totals on invoices) can disagree by epsilon.
 
-**Fix:** migrate to `numeric(14,2)` (PostgreSQL `DECIMAL`) for every money column, or store integer minor units (VND has no fractional unit anyway → just `integer` or `bigint`). For VND specifically, **integer (bigint)** is the cleanest choice and matches what VNPay actually requires (it expects amount × 100 as integer).
+**Fix:** migrate to `numeric(14,2)` (PostgreSQL `DECIMAL`) for every money column, or store integer minor units (VND has no fractional unit anyway → just `integer` or `bigint`). For VND specifically, **integer (bigint)** is the cleanest choice and matches QR-transfer/payment-provider style flows cleanly.
 
 ### 4.2 `order.service.ts` is 1670 LOC and does too much
 
-[order.service.ts](backend/src/modules/order/order.service.ts) currently handles: list/create/get/update orders, status transitions, VNPay redirect URL build, payment-token issuance, payment callback by token AND by providerTxId, internal-payment cleanup, income upsert, loyalty sync trigger, audit logging, delivery info serialization, member assignment validation.
+[order.service.ts](backend/src/modules/order/order.service.ts) currently handles: list/create/get/update orders, status transitions, payment handoff build, payment-token issuance, payment callback by token AND by providerTxId, internal-payment cleanup, income upsert, loyalty sync trigger, audit logging, delivery info serialization, member assignment validation.
 
 Split into:
 - `order.service.ts` — CRUD + status machine only
-- `order.payment.service.ts` — VNPay init / callback / token (currently lines 919-1443)
+- `order.payment.service.ts` — payment init / callback / token (currently lines 919-1443)
 - `order.delivery.ts` — recipient info builders
 - `order.income.ts` — `createIncomeIfMissingTx` and friends (currently lines 354-399)
 - Reuse the same payment service from public-order to kill duplication (see 4.3).
 
-### 4.3 Internal + public order have parallel VNPay code paths
+### 4.3 Internal + public order have parallel payment-provider code paths
 
 `public-order.service.ts` (1553 LOC) and `order.service.ts` (1670 LOC) both have:
 - `getVnpayConfig()` ([order.service.ts:174](backend/src/modules/order/order.service.ts:174) vs [public-order.service.ts:94](backend/src/modules/public-order/public-order.service.ts:94)) — duplicated
@@ -196,7 +196,7 @@ Split into:
 - Lock-then-finalize transaction patterns
 - Payment-token issue/verify wrappers
 
-Two services should not both own VNPay knowledge. Extract `lib/payment-providers/vnpay.service.ts` that exposes `init(orderRef)` / `confirm(callback)`, and let both order types call it polymorphically.
+Two services should not both own payment-provider knowledge. Extract a shared `lib/payment-providers/*.service.ts` module that exposes `init(orderRef)` / `confirm(callback)` and let both order types call it polymorphically.
 
 The schema-level `isPublicOrder` boolean ([schema.ts:553](backend/src/db/schema.ts:553)) sprinkled through every order query is the real smell — you'd be better off either with a single unified order pipeline (preferred) or a separate `public_orders` table (cleaner but more migration work).
 
@@ -286,9 +286,9 @@ Concrete additions, ordered by ERP impact:
 13. **i18n + currency** — `react-i18next` + `Intl.NumberFormat(locale, {currency})`. Roadmap already lists; do it before features double in number of strings.
 14. **Bundle analyzer + manual chunks.** With pages this large, Vite chunk warnings are almost guaranteed at build time. Add `rollup-plugin-visualizer` and configure manualChunks in [vite.config.ts](frontend/vite.config.ts).
 15. **Frontend e2e tests** — Playwright on the five flows the integration tests already cover (login → order → pay → invoice). The two 1380+1457 LOC integration files are valuable; mirror at the UI layer.
-16. **OpenTelemetry traces** — `prom-client` covers metrics, but a single trace from POS click → VNPay redirect → callback → loyalty sync would save days of payment debugging.
+16. **OpenTelemetry traces** — `prom-client` covers metrics, but a single trace from POS click → payment handoff → webhook confirm → loyalty sync would save days of payment debugging.
 17. **Stricter request validation on `x-organization-id`** — confirm the middleware verifies the *current session user* is a member of the claimed org on every request. (Quick check needed in [require-org-context.middleware.ts](backend/src/middlewares/require-org-context.middleware.ts).)
-18. **Outbox pattern for VNPay callbacks** — write the callback into a table, then process it. Currently the callback both writes the payment row and triggers loyalty/income synchronously — failures mid-way leave inconsistent state even with the transaction.
+18. **Outbox pattern for payment callbacks** — write the callback into a table, then process it. Currently the callback both writes the payment row and triggers loyalty/income synchronously — failures mid-way leave inconsistent state even with the transaction.
 
 ## 7. Performance & Scalability
 
@@ -302,7 +302,7 @@ Concrete bottlenecks visible in code:
 6. **`Math.random()` for order-number suffixes** ([order.service.ts:166](backend/src/modules/order/order.service.ts:166)) — collisions are rare but possible; the unique constraint on `(org_id, order_number)` means a colliding insert will throw 500. Use `crypto.randomUUID()` and slice, or a counter-backed sequence per org.
 7. **Frontend page bundles** — the four 800+ LOC page files mean the first interactive paint after login pays for the full Dashboard module. Lazy-load Dashboard subsections (chart, top-customers, top-products, stock-watchlist) as separate chunks.
 8. **`audit_logs` grows linearly with traffic and has no retention policy.** Add a partition-by-month or a scheduled archive-to-cold-storage job before it crosses 10M rows.
-9. **`payment_transactions.requestPayload/callbackPayload` are TEXT** — fine until you need to "find all VNPay payments where response code = 24." Move to `jsonb` (see 4.5).
+9. **`payment_transactions.requestPayload/callbackPayload` are TEXT** — fine until you need to query provider-specific webhook fields at scale. Move to `jsonb` (see 4.5).
 10. **No connection pooling tuning visible.** The default `postgres` (postgres.js) client has reasonable defaults; under load test you'll want to set `max` explicitly. Check what your loadtest report shows; consider exposing the setting via `env.ts`.
 11. **In-process public-order cleanup tick** ([public-order.cleanup.ts](backend/src/modules/public-order/public-order.cleanup.ts)) — if you ever run more than one backend instance, every replica runs cleanup. Move to a queue job with a leader lock or a single cron worker.
 
@@ -312,7 +312,7 @@ Concrete bottlenecks visible in code:
 | --- | --- | --- | --- |
 | 1 | **Migrate money columns to `bigint` (VND minor unit) or `numeric(14,2)`.** Update services to stop coercing to JS `Number`. | Float money is a silent data-integrity bug that gets worse over time and is hard to fix later. | M (1 migration + DTO updates + ~50 sites) |
 | 2 | **Add daily aggregate table + use it for dashboard.** | Cuts the highest-cost page from 26 queries to ~3 and makes the app demoable at realistic data sizes. | M |
-| 3 | **Split [order.service.ts](backend/src/modules/order/order.service.ts) and extract a shared VNPay/payment-provider service.** | Removes the largest correctness risk in the codebase (duplicate payment logic) and unblocks adding MoMo/ZaloPay. | M-L |
+| 3 | **Split [order.service.ts](backend/src/modules/order/order.service.ts) and extract a shared payment-provider service.** | Removes the largest correctness risk in the codebase (duplicate payment logic) and unblocks adding future providers like MoMo/ZaloPay. | M-L |
 | 4 | **Add multi-warehouse inventory (`locations` + `stock_levels` keyed by product+location).** | The single largest ERP-readiness gap. Unblocks transfers, multi-store demos, batch/lot later. | L |
 | 5 | **Introduce a minimal double-entry GL (accounts + journal_entries + lines) and have order-paid / stock-in post to it.** Keep `incomes/expenses` as a denormalized read-view if you want; make GL the source of truth. | Turns the app from "sales tracker" into something defensible as ERP. Unlocks AR/AP aging, P&L, period close. | L |
 | 6 | **Decompose the 4 frontend page files >800 LOC** into `features/<page>/` mirroring `features/products/`. Start with `OrderCreatePos.tsx`. | Cuts review pain, unlocks unit tests, reduces re-render scope. | M (mechanical) |

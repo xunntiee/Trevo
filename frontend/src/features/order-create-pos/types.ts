@@ -12,6 +12,11 @@ export type PosGatewayPaymentState = {
   orderNumber: string;
   total: number;
   paymentUrl: string | null;
+  paymentQrUrl: string | null;
+  transferContent: string | null;
+  bankCode: string | null;
+  bankAccount: string | null;
+  accountName: string | null;
 };
 
 export type PromotionPreview =

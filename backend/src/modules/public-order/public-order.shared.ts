@@ -14,7 +14,7 @@ export type PublicOrderTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const PUBLIC_ORDER_TIMEOUT_MS =
   env.PUBLIC_ORDER_TIMEOUT_MINUTES * 60 * 1000;
 export const PAYMENT_TOKEN_TTL_MS = PUBLIC_ORDER_TIMEOUT_MS;
-export const VNPAY_PAYMENT_PROVIDER: PublicPaymentProvider = "vnpay";
+export const SEPAY_PAYMENT_PROVIDER: PublicPaymentProvider = "sepay";
 export const PUBLIC_ORDER_TIMEOUT_CANCEL_REASON = "payment_timeout";
 
 export class PublicOrderCleanupConflictError extends Error {}

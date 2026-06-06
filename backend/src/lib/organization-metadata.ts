@@ -1,14 +1,14 @@
 import { z } from "zod";
 
-export const publicPaymentProviderSchema = z.enum(["vnpay"]);
+export const publicPaymentProviderSchema = z.enum(["sepay"]);
 
 const organizationMetadataSchema = z.object({
   payment: z
     .object({
-      provider: publicPaymentProviderSchema.default("vnpay"),
+      provider: publicPaymentProviderSchema.default("sepay"),
     })
     .default({
-      provider: "vnpay",
+      provider: "sepay",
     }),
 });
 

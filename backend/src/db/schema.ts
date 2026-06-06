@@ -814,7 +814,7 @@ export const stockReservations = pgTable(
   ]
 );
 
-// Outbox pattern cho payment callback: VNPay confirm chỉ update payment +
+// Outbox pattern cho payment callback: payment confirm chỉ update payment +
 // orders + INSERT 1 row event ở đây. Worker async đọc event → execute side
 // effects (income, loyalty) với retry độc lập. Đảm bảo payment status không
 // bao giờ lệch với reality (trừ tiền khách rồi nhưng order pending).

@@ -26,7 +26,7 @@ import {
   PUBLIC_ORDER_TIMEOUT_MS,
   PublicOrderCleanupConflictError,
   restorePublicOrderStockIfNeededTx,
-  VNPAY_PAYMENT_PROVIDER,
+  SEPAY_PAYMENT_PROVIDER,
   failPendingPublicPaymentTransactionsTx,
 } from "./public-order.shared";
 
@@ -121,7 +121,7 @@ export async function listPublicProductsService(orgSlug: string) {
       name: org.name,
       slug: org.slug,
       logo: org.logo,
-      paymentProvider: VNPAY_PAYMENT_PROVIDER,
+      paymentProvider: SEPAY_PAYMENT_PROVIDER,
     },
     products: mappedProducts,
   };
@@ -262,7 +262,7 @@ export async function createPublicOrderService(input: CreatePublicOrderInput) {
       }))
     );
 
-    // Reservation thay vì stock-out: order chỉ "giữ chỗ" cho đến khi VNPay
+    // Reservation thay vì stock-out: order chỉ "giữ chỗ" cho đến khi SePay
     // confirm. Khách walk-in vẫn thấy stock thật (POS query subtract reservation).
     const expiresAt = new Date(now.getTime() + PUBLIC_ORDER_TIMEOUT_MS);
     await createReservationsTx(tx, {

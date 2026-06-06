@@ -175,9 +175,14 @@ export function OrderCreatePosFeaturePage() {
         orderNumber: order.orderNumber,
         total: order.total,
         paymentUrl: payment.paymentUrl,
+        paymentQrUrl: payment.paymentQrUrl,
+        transferContent: payment.transferContent,
+        bankCode: payment.bankCode,
+        bankAccount: payment.bankAccount,
+        accountName: payment.accountName,
       });
       lastGatewayPaymentStatusRef.current = "pending";
-      showSuccess(`Đã tạo ${order.orderNumber}. Mời khách quét QR để thanh toán.`);
+      showSuccess(`Đã tạo ${order.orderNumber}. Mời khách quét QR SePay để thanh toán.`);
     },
     onError: (error, order) => {
       setGatewayPayment(null);
@@ -229,6 +234,11 @@ export function OrderCreatePosFeaturePage() {
           orderNumber: created.orderNumber,
           total: created.total,
           paymentUrl: null,
+          paymentQrUrl: null,
+          transferContent: null,
+          bankCode: null,
+          bankAccount: null,
+          accountName: null,
         });
         initGatewayPaymentMutation.mutate({
           id: created.id,
@@ -275,12 +285,12 @@ export function OrderCreatePosFeaturePage() {
     lastGatewayPaymentStatusRef.current = nextStatus;
 
     if (nextStatus === "paid") {
-      showSuccess("Khách đã thanh toán thành công qua VNPAY.");
+      showSuccess("Khách đã thanh toán thành công qua SePay.");
       return;
     }
 
     if (nextStatus === "failed") {
-      showError("Giao dịch VNPAY không thành công. Có thể tạo lại QR mới nếu cần.");
+      showError("Giao dịch SePay không thành công. Có thể tạo lại QR mới nếu cần.");
     }
   }, [gatewayPaymentStatusQuery.data?.paymentStatus]);
 
@@ -554,6 +564,11 @@ export function OrderCreatePosFeaturePage() {
         orderNumber={gatewayPayment?.orderNumber ?? null}
         total={gatewayPayment?.total ?? 0}
         paymentUrl={gatewayPayment?.paymentUrl ?? null}
+        paymentQrUrl={gatewayPayment?.paymentQrUrl ?? null}
+        transferContent={gatewayPayment?.transferContent ?? null}
+        bankCode={gatewayPayment?.bankCode ?? null}
+        bankAccount={gatewayPayment?.bankAccount ?? null}
+        accountName={gatewayPayment?.accountName ?? null}
         paymentStatus={
           (gatewayPaymentStatusQuery.data?.paymentStatus as PosGatewayPaymentStatus | undefined) ??
           "pending"

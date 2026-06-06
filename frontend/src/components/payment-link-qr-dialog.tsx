@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 import { Copy, ExternalLink, Printer, ReceiptText } from "lucide-react";
 import { showError, showSuccess } from "@/lib/toast-helpers";
 import {
@@ -20,54 +18,43 @@ type PaymentLinkQrDialogProps = {
   orderNumber: string | null;
   total: number;
   paymentUrl: string | null;
+  paymentQrUrl: string | null;
+  transferContent: string | null;
+  bankCode: string | null;
+  bankAccount: string | null;
+  accountName: string | null;
   paymentStatus: "pending" | "paid" | "failed" | "refunded" | null;
   isPolling: boolean;
   onClose: () => void;
 };
 
 export function PaymentLinkQrDialog(props: PaymentLinkQrDialogProps) {
-  const { open, paymentUrl, paymentStatus, orderId, orderNumber, total, isPolling, onClose } = props;
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    if (!open || !paymentUrl) {
-      setQrDataUrl(null);
-      return;
-    }
-
-    QRCode.toDataURL(paymentUrl, {
-      width: 320,
-      margin: 1,
-      errorCorrectionLevel: "M",
-    })
-      .then((dataUrl) => {
-        if (!cancelled) {
-          setQrDataUrl(dataUrl);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setQrDataUrl(null);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [open, paymentUrl]);
+  const {
+    open,
+    paymentUrl,
+    paymentQrUrl,
+    transferContent,
+    bankCode,
+    bankAccount,
+    accountName,
+    paymentStatus,
+    orderId,
+    orderNumber,
+    total,
+    isPolling,
+    onClose,
+  } = props;
 
   const handleCopy = async () => {
-    if (!paymentUrl) {
+    if (!transferContent) {
       return;
     }
 
     try {
-      await navigator.clipboard.writeText(paymentUrl);
-      showSuccess("Đã sao chép liên kết thanh toán.");
+      await navigator.clipboard.writeText(transferContent);
+      showSuccess("Đã sao chép nội dung chuyển khoản.");
     } catch {
-      showError("Không sao chép được liên kết thanh toán.");
+      showError("Không sao chép được nội dung chuyển khoản.");
     }
   };
 
@@ -102,18 +89,18 @@ export function PaymentLinkQrDialog(props: PaymentLinkQrDialogProps) {
     <Dialog open={open} onOpenChange={(nextOpen) => (!nextOpen ? onClose() : undefined)}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Thanh toán VNPAY cho đơn POS</DialogTitle>
+          <DialogTitle>Thanh toán SePay cho đơn POS</DialogTitle>
           <DialogDescription>
-            Quét QR bằng điện thoại của khách hoặc mở liên kết thanh toán nếu thiết bị quét không mở được QR.
+            Quét QR chuyển khoản bằng điện thoại của khách. Trevo sẽ tự cập nhật đơn khi SePay webhook báo giao dịch thành công.
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-6 md:grid-cols-[320px_1fr]">
           <div className="rounded-2xl border border-border bg-muted/20 p-4">
-            {qrDataUrl ? (
+            {paymentQrUrl ? (
               <img
-                src={qrDataUrl}
-                alt="Mã QR liên kết thanh toán VNPAY"
+                src={paymentQrUrl}
+                alt="Mã QR thanh toán SePay"
                 className="mx-auto size-[288px] rounded-xl bg-white p-3"
               />
             ) : (
@@ -136,19 +123,38 @@ export function PaymentLinkQrDialog(props: PaymentLinkQrDialogProps) {
                   : isFailed
                     ? "Thanh toán thất bại. Có thể đóng và tạo lại QR mới."
                     : isPolling
-                      ? "Đang chờ callback từ VNPAY. POS sẽ tự cập nhật khi khách thanh toán xong."
-                      : "Đang chờ khách quét QR và thanh toán."}
+                      ? "Đang chờ webhook từ SePay. POS sẽ tự cập nhật khi khách thanh toán xong."
+                      : "Đang chờ khách quét QR và chuyển khoản."}
               </p>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-card p-4 text-sm">
+              <p className="font-medium">Thông tin chuyển khoản</p>
+              <div className="mt-2 space-y-1 text-muted-foreground">
+                <p>Ngân hàng: {bankCode ?? "--"}</p>
+                <p>Số tài khoản: {bankAccount ?? "--"}</p>
+                {accountName ? <p>Chủ tài khoản: {accountName}</p> : null}
+                <p>
+                  Nội dung:{" "}
+                  <span className="font-medium text-foreground">{transferContent ?? "--"}</span>
+                </p>
+              </div>
             </div>
 
             <div className="space-y-2">
               <Button type="button" className="w-full" onClick={handleOpenPayment} disabled={!paymentUrl}>
                 <ExternalLink className="mr-2 size-4" />
-                Mở trang thanh toán
+                Mở ảnh QR
               </Button>
-              <Button type="button" variant="outline" className="w-full" onClick={handleCopy} disabled={!paymentUrl}>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={handleCopy}
+                disabled={!transferContent}
+              >
                 <Copy className="mr-2 size-4" />
-                Sao chép liên kết thanh toán
+                Sao chép nội dung chuyển khoản
               </Button>
             </div>
           </div>

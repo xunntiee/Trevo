@@ -118,7 +118,7 @@ External API key:
 2. Add products.
 3. Enter customer/recipient details.
 4. Submit order.
-5. Start VNPay sandbox payment or review the payment handoff flow.
+5. Start SePay QR payment or review the transfer handoff flow.
 
 ### Flow 4: external API
 List products:

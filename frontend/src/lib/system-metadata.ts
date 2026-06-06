@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const publicPaymentProviderSchema = z.enum(["vnpay"]);
+const publicPaymentProviderSchema = z.enum(["sepay"]);
 
 const organizationMetadataSchema = z.object({
   legalName: z.string().default(""),
@@ -22,10 +22,10 @@ const organizationMetadataSchema = z.object({
   invoicePrefix: z.string().default("INV"),
   payment: z
     .object({
-      provider: publicPaymentProviderSchema.default("vnpay"),
+      provider: publicPaymentProviderSchema.default("sepay"),
     })
     .default({
-      provider: "vnpay",
+      provider: "sepay",
     }),
   integrations: z
     .object({

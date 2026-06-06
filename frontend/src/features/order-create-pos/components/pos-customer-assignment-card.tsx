@@ -62,9 +62,9 @@ export function PosCustomerAssignmentCard({
           )}
           {paymentMethod === "gateway" ? (
             <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-              <p className="font-medium">Gateway POS sẽ mở QR VNPAY sau khi tạo đơn</p>
+              <p className="font-medium">Gateway POS sẽ mở QR SePay sau khi tạo đơn</p>
               <p className="mt-1">
-                Trevo sẽ tạo đơn nội bộ trước, sau đó hiện mã QR và liên kết thanh toán VNPAY để
+                Trevo sẽ tạo đơn nội bộ trước, sau đó hiện mã QR và thông tin chuyển khoản SePay để
                 khách quét ngay tại quầy.
               </p>
               <p className="mt-1">
