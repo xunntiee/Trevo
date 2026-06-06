@@ -2,48 +2,42 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Quản trị " as Owner
+actor "Quản trị" as Owner
 
-' Danh sách các Use Case
-usecase "Đăng nhập" as L
+usecase "Đăng nhập" as Login
 
-usecase "Xem danh sách danh mục" as C1
-usecase "Xem chi tiết danh mục" as C2
-usecase "Thêm danh mục" as C3
-usecase "Sửa danh mục" as C4
-usecase "Xóa danh mục" as C5
+usecase "Quản lý danh mục" as ManageCategory
+usecase "Danh sách danh mục" as ListCategory
+usecase "Xem chi tiết danh mục" as ViewCategoryDetail
+usecase "Thêm danh mục" as CreateCategory
+usecase "Sửa danh mục" as UpdateCategory
+usecase "Xóa danh mục" as DeleteCategory
 
-usecase "Xem danh sách sản phẩm" as P1
-usecase "Xem chi tiết sản phẩm" as P2
-usecase "Thêm sản phẩm" as P3
-usecase "Sửa sản phẩm" as P4
-usecase "Xóa sản phẩm" as P5
-usecase "Tìm kiếm / lọc sản phẩm" as P6
+usecase "Quản lý sản phẩm" as ManageProduct
+usecase "Danh sách sản phẩm" as ListProduct
+usecase "Xem chi tiết sản phẩm" as ViewProductDetail
+usecase "Thêm sản phẩm" as CreateProduct
+usecase "Sửa sản phẩm" as UpdateProduct
+usecase "Xóa sản phẩm" as DeleteProduct
+usecase "Tìm kiếm và lọc sản phẩm" as SearchProduct
 
-' Các hành động cụ thể của Owner
-Owner -- C1
-Owner -- C2
-Owner -- C3
-Owner -- C4
-Owner -- C5
-Owner -- P1
-Owner -- P2
-Owner -- P3
-Owner -- P4
-Owner -- P5
-Owner -- P6
+Owner -- ManageCategory
+Owner -- ManageProduct
 
-' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập
-C1 ..> L : <<include>>
-C2 ..> L : <<include>>
-C3 ..> L : <<include>>
-C4 ..> L : <<include>>
-C5 ..> L : <<include>>
-P1 ..> L : <<include>>
-P2 ..> L : <<include>>
-P3 ..> L : <<include>>
-P4 ..> L : <<include>>
-P5 ..> L : <<include>>
-P6 ..> L : <<include>>
+ManageCategory ..> Login : <<include>>
+ManageProduct ..> Login : <<include>>
+
+ListCategory ..> ManageCategory : <<extend>>
+ViewCategoryDetail ..> ManageCategory : <<extend>>
+CreateCategory ..> ManageCategory : <<extend>>
+UpdateCategory ..> ManageCategory : <<extend>>
+DeleteCategory ..> ManageCategory : <<extend>>
+
+ListProduct ..> ManageProduct : <<extend>>
+ViewProductDetail ..> ManageProduct : <<extend>>
+CreateProduct ..> ManageProduct : <<extend>>
+UpdateProduct ..> ManageProduct : <<extend>>
+DeleteProduct ..> ManageProduct : <<extend>>
+SearchProduct ..> ManageProduct : <<extend>>
 
 @enduml

@@ -2,35 +2,29 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Quản trị g" as Owner
+actor "Quản trị" as Owner
 
-' Danh sách các Use Case
-usecase "Đăng nhập" as L
-usecase "Xem danh sách khách hàng" as C1
-usecase "Tìm kiếm / lọc khách hàng" as C2
-usecase "Thêm khách hàng" as C3
-usecase "Cập nhật khách hàng" as C4
-usecase "Xóa khách hàng" as C5
-usecase "Xem chi tiết khách hàng" as C6
-usecase "Xem đơn hàng gần đây" as C7
+usecase "Đăng nhập" as Login
+usecase "Quản lý khách hàng" as ManageCustomer
+usecase "Danh sách khách hàng" as ListCustomer
+usecase "Tìm kiếm và lọc khách hàng" as SearchCustomer
+usecase "Thêm khách hàng" as CreateCustomer
+usecase "Cập nhật khách hàng" as UpdateCustomer
+usecase "Xóa khách hàng" as DeleteCustomer
+usecase "Xem chi tiết khách hàng" as ViewCustomerDetail
+usecase "Xem đơn hàng gần đây" as ViewRecentCustomerOrders
 
-' Các hành động cụ thể của Owner
-Owner -- C1
-Owner -- C2
-Owner -- C3
-Owner -- C4
-Owner -- C5
-Owner -- C6
+Owner -- ManageCustomer
 
-' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập
-C1 ..> L : <<include>>
-C2 ..> L : <<include>>
-C3 ..> L : <<include>>
-C4 ..> L : <<include>>
-C5 ..> L : <<include>>
-C6 ..> L : <<include>>
+ManageCustomer ..> Login : <<include>>
 
-' Xem đơn hàng gần đây là một phần của xem chi tiết khách hàng
-C6 ..> C7 : <<include>>
+ListCustomer ..> ManageCustomer : <<extend>>
+SearchCustomer ..> ManageCustomer : <<extend>>
+CreateCustomer ..> ManageCustomer : <<extend>>
+UpdateCustomer ..> ManageCustomer : <<extend>>
+DeleteCustomer ..> ManageCustomer : <<extend>>
+ViewCustomerDetail ..> ManageCustomer : <<extend>>
+
+ViewCustomerDetail ..> ViewRecentCustomerOrders : <<include>>
 
 @enduml

@@ -4,47 +4,43 @@ skinparam actorStyle stickman
 
 actor "Quản trị" as Owner
 
-' Danh sách các Use Case
-usecase "Đăng nhập" as L
-usecase "Xem và lọc đơn hàng" as O1
-usecase "Tạo đơn hàng POS" as O2
-usecase "Chọn sản phẩm" as O3
-usecase "Chọn khách hàng / khách vãng lai" as O4
-usecase "Phân công nhân viên phụ trách" as O5
-usecase "Nhập thông tin giao hàng" as O6
-usecase "Xem chi tiết đơn hàng" as O7
-usecase "Cập nhật trạng thái đơn hàng" as O8
-usecase "Bắt đầu giao hàng" as O9
-usecase "Xác nhận đã giao" as O10
-usecase "Xác nhận đã thanh toán" as O11
-usecase "Hủy đơn hàng" as O12
-usecase "Trả hàng" as O13
-usecase "In hóa đơn" as O14
+usecase "Đăng nhập" as Login
+usecase "Quản lý đơn hàng" as ManageOrder
+usecase "Xem và lọc đơn hàng" as ListOrder
+usecase "Tạo đơn hàng POS" as CreatePosOrder
+usecase "Chọn sản phẩm" as PickProduct
+usecase "Chọn khách hàng hoặc khách vãng lai" as PickCustomer
+usecase "Phân công nhân viên phụ trách" as AssignMember
+usecase "Nhập thông tin giao hàng" as FillDeliveryInfo
+usecase "Xem chi tiết đơn hàng" as ViewOrderDetail
+usecase "Cập nhật trạng thái đơn hàng" as UpdateOrderStatus
+usecase "Bắt đầu giao hàng" as StartDelivery
+usecase "Xác nhận đã giao" as ConfirmDelivered
+usecase "Xác nhận đã thanh toán" as ConfirmPaid
+usecase "Hủy đơn hàng" as CancelOrder
+usecase "Trả hàng" as ReturnOrder
+usecase "In hóa đơn" as PrintInvoice
 
-' Các hành động cụ thể của Owner
-Owner -- O1
-Owner -- O2
-Owner -- O7
-Owner -- O8
+Owner -- ManageOrder
 
-' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập
-O1 ..> L : <<include>>
-O2 ..> L : <<include>>
-O7 ..> L : <<include>>
-O8 ..> L : <<include>>
+ManageOrder ..> Login : <<include>>
 
-' Tạo đơn hàng POS bắt buộc phải thực hiện các bước sau
-O2 ..> O3 : <<include>>
-O2 ..> O4 : <<include>>
-O2 ..> O5 : <<include>>
-O2 ..> O6 : <<include>>
+ListOrder ..> ManageOrder : <<extend>>
+CreatePosOrder ..> ManageOrder : <<extend>>
+ViewOrderDetail ..> ManageOrder : <<extend>>
+UpdateOrderStatus ..> ManageOrder : <<extend>>
 
-' Các trạng thái cập nhật tuỳ chọn (extend)
-O9 ..> O8 : <<extend>>
-O10 ..> O8 : <<extend>>
-O11 ..> O8 : <<extend>>
-O12 ..> O8 : <<extend>>
-O13 ..> O8 : <<extend>>
-O14 ..> O7 : <<extend>>
+CreatePosOrder ..> PickProduct : <<include>>
+CreatePosOrder ..> PickCustomer : <<include>>
+CreatePosOrder ..> AssignMember : <<include>>
+CreatePosOrder ..> FillDeliveryInfo : <<include>>
+
+StartDelivery ..> UpdateOrderStatus : <<extend>>
+ConfirmDelivered ..> UpdateOrderStatus : <<extend>>
+ConfirmPaid ..> UpdateOrderStatus : <<extend>>
+CancelOrder ..> UpdateOrderStatus : <<extend>>
+ReturnOrder ..> UpdateOrderStatus : <<extend>>
+
+PrintInvoice ..> ViewOrderDetail : <<extend>>
 
 @enduml

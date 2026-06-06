@@ -4,32 +4,24 @@ skinparam actorStyle stickman
 
 actor "Quản trị" as Owner
 
-' Danh sách các Use Case
+usecase "Đăng nhập" as Login
+usecase "Quản lý workspace và thành viên" as ManageWorkspace
+usecase "Tạo không gian làm việc" as CreateWorkspace
+usecase "Chọn tổ chức hoạt động" as SelectActiveOrg
+usecase "Cập nhật thông tin tổ chức" as UpdateOrganization
+usecase "Xem danh sách thành viên" as ListMembers
+usecase "Mời thành viên" as InviteMember
+usecase "Phân quyền thành viên" as ManageMemberRole
 
-usecase "Đăng nhập" as L
-usecase "Tạo không gian làm việc" as U3
-usecase "Chọn tổ chức hoạt động" as U4
-usecase "Cập nhật thông tin tổ chức" as U5
-usecase "Xem danh sách thành viên" as U7
-usecase "Mời thành viên" as U8
-usecase "Phân quyền thành viên" as U9
+Owner -- ManageWorkspace
 
-' Các hành động cụ thể của Owner (Đã đổi thành đường thẳng --)
+ManageWorkspace ..> Login : <<include>>
 
-Owner -- L
-Owner -- U3
-Owner -- U4
-Owner -- U5
-Owner -- U7
-Owner -- U8
-Owner -- U9
-
-' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập (Giữ nguyên nét đứt mũi tên)
-U3 ..> L : <<include>>
-U4 ..> L : <<include>>
-U5 ..> L : <<include>>
-U7 ..> L : <<include>>
-U8 ..> L : <<include>>
-U9 ..> L : <<include>>
+CreateWorkspace ..> ManageWorkspace : <<extend>>
+SelectActiveOrg ..> ManageWorkspace : <<extend>>
+UpdateOrganization ..> ManageWorkspace : <<extend>>
+ListMembers ..> ManageWorkspace : <<extend>>
+InviteMember ..> ManageWorkspace : <<extend>>
+ManageMemberRole ..> ManageWorkspace : <<extend>>
 
 @enduml

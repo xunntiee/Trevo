@@ -2,28 +2,24 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Quản trị " as Owner
+actor "Quản trị" as Owner
 
-' Danh sách các Use Case
-usecase "Đăng nhập" as L
-usecase "Xem KPI thu/chi/lợi nhuận" as D1
-usecase "Xem xu hướng doanh thu" as D2
-usecase "Xem sản phẩm bán chạy" as D3
-usecase "Xem khách hàng tiêu biểu" as D4
-usecase "Lọc theo khoảng thời gian" as D5
+usecase "Đăng nhập" as Login
+usecase "Theo dõi dashboard" as ViewDashboard
+usecase "Xem KPI thu chi lợi nhuận" as ViewKpi
+usecase "Xem xu hướng doanh thu" as ViewRevenueTrend
+usecase "Xem sản phẩm bán chạy" as ViewTopProducts
+usecase "Xem khách hàng tiêu biểu" as ViewTopCustomers
+usecase "Lọc theo khoảng thời gian" as FilterByPeriod
 
-' Các hành động cụ thể của Owner
-Owner -- D1
-Owner -- D2
-Owner -- D3
-Owner -- D4
-Owner -- D5
+Owner -- ViewDashboard
 
-' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập
-D1 ..> L : <<include>>
-D2 ..> L : <<include>>
-D3 ..> L : <<include>>
-D4 ..> L : <<include>>
-D5 ..> L : <<include>>
+ViewDashboard ..> Login : <<include>>
+
+ViewKpi ..> ViewDashboard : <<extend>>
+ViewRevenueTrend ..> ViewDashboard : <<extend>>
+ViewTopProducts ..> ViewDashboard : <<extend>>
+ViewTopCustomers ..> ViewDashboard : <<extend>>
+FilterByPeriod ..> ViewDashboard : <<extend>>
 
 @enduml

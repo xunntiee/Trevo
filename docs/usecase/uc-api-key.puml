@@ -2,38 +2,34 @@
 left to right direction
 skinparam actorStyle stickman
 
-actor "Quản trị " as Owner
+actor "Quản trị" as Owner
 actor "Hệ thống ngoài" as External
 
-' Danh sách các Use Case
-usecase "Đăng nhập" as L
-usecase "Tạo API key" as K1
-usecase "Xem danh sách API key" as K2
-usecase "Cập nhật API key" as K3
-usecase "Thu hồi API key" as K4
+usecase "Đăng nhập" as Login
+usecase "Quản lý API key" as ManageApiKey
+usecase "Danh sách API key" as ListApiKey
+usecase "Tạo API key" as CreateApiKey
+usecase "Cập nhật API key" as UpdateApiKey
+usecase "Thu hồi API key" as RevokeApiKey
 
-usecase "Xác thực bằng API key" as E1
-usecase "Xem sản phẩm qua API" as E2
-usecase "Tạo đơn hàng qua API" as E3
+usecase "Xác thực API key" as VerifyApiKey
+usecase "Khai thác API ngoài" as UseExternalApi
+usecase "Xem sản phẩm qua API" as ViewProductsApi
+usecase "Tạo đơn hàng qua API" as CreateOrderApi
 
-' Các hành động cụ thể của Owner
-Owner --> K1
-Owner --> K2
-Owner --> K3
-Owner --> K4
+Owner -- ManageApiKey
+External --> UseExternalApi
 
-' Mối quan hệ phụ thuộc: Yêu cầu đăng nhập
-K1 ..> L : <<include>>
-K2 ..> L : <<include>>
-K3 ..> L : <<include>>
-K4 ..> L : <<include>>
+ManageApiKey ..> Login : <<include>>
 
-' Các hành động của Hệ thống ngoài
-External --> E2
-External --> E3
+ListApiKey ..> ManageApiKey : <<extend>>
+CreateApiKey ..> ManageApiKey : <<extend>>
+UpdateApiKey ..> ManageApiKey : <<extend>>
+RevokeApiKey ..> ManageApiKey : <<extend>>
 
-' Mối quan hệ phụ thuộc: Yêu cầu xác thực API key
-E2 ..> E1 : <<include>>
-E3 ..> E1 : <<include>>
+UseExternalApi ..> VerifyApiKey : <<include>>
+
+ViewProductsApi ..> UseExternalApi : <<extend>>
+CreateOrderApi ..> UseExternalApi : <<extend>>
 
 @enduml
