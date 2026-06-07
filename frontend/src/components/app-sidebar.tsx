@@ -2,7 +2,6 @@ import * as React from "react";
 import {
   BadgePercent,
   Boxes,
-  BookText,
   Building2,
   ContactRound,
   GalleryVerticalEnd,
