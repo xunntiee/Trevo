@@ -25,6 +25,7 @@ import { HttpError } from "../../lib/http-error";
 import { unaccentIlike } from "../../lib/sql-helpers";
 import { ensureSupplierBelongsOrg } from "../supplier/supplier.service";
 import { createStockTransactionsTx } from "../stock/stock.shared";
+import { safeRefreshOrderDailyMetrics } from "../../lib/order-daily-metrics";
 
 type PurchaseOrderStatus = "draft" | "received" | "cancelled";
 
@@ -526,6 +527,11 @@ export async function receivePurchaseOrderService(
       },
       createdAt: receivedAt,
     });
+  });
+
+  await safeRefreshOrderDailyMetrics({
+    organizationId,
+    date: receivedAt,
   });
 
   await invalidateStockCatalogCaches(organizationId);
