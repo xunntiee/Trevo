@@ -17,11 +17,9 @@ import {
 } from "lucide-react";
 import { NavMain, type NavHub } from "@/components/nav-main";
 import { TeamSwitcher } from "@/components/team-switcher";
-import { NavUser } from "@/components/nav-user";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarHeader,
   SidebarRail,
 } from "@/components/ui/sidebar";
@@ -30,16 +28,7 @@ import { authClient } from "@/lib/auth-client";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: orgs } = authClient.useListOrganizations();
-  const { data: session } = authClient.useSession();
   const { can } = useWorkspaceAccess();
-
-  const user = session?.user
-    ? {
-        name: session.user.name,
-        email: session.user.email,
-        avatar: session.user.image || "",
-      }
-    : { name: "", email: "", avatar: "" };
 
   const canViewDashboard =
     can("order", "view") &&
@@ -82,7 +71,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         ...(canViewCustomers
           ? [{ title: "Khách hàng", url: "/customers", icon: ContactRound }]
           : []),
-          ...(canViewPromotions
+        ...(canViewPromotions
           ? [{ title: "Khuyến mãi", url: "/promotions", icon: BadgePercent }]
           : []),
       ],
@@ -91,17 +80,24 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: "Sản phẩm và Kho",
       icon: Boxes,
       children: [
-        ...(canViewCatalog ? [{ title: "Sản phẩm", url: "/products", icon: Boxes }] : []),
-        ...(canViewSuppliers ? [{ title: "Nhà cung cấp", url: "/suppliers", icon: Store }] : []),
-        ...(canViewStock ? [{ title: "Phiếu nhập", url: "/purchase-orders", icon: Truck }] : []),
-        
-        ...(canViewStock ? [{ title: "Kho", url: "/stocks", icon: PackageSearch }] : []),
+        ...(canViewCatalog
+          ? [{ title: "Sản phẩm", url: "/products", icon: Boxes }]
+          : []),
+        ...(canViewSuppliers
+          ? [{ title: "Nhà cung cấp", url: "/suppliers", icon: Store }]
+          : []),
+        ...(canViewStock
+          ? [{ title: "Phiếu nhập", url: "/purchase-orders", icon: Truck }]
+          : []),
+        ...(canViewStock
+          ? [{ title: "Kho", url: "/stocks", icon: PackageSearch }]
+          : []),
       ],
     },
     {
       title: "Dòng tiền",
       icon: Wallet,
-      url: "/cashflow", 
+      url: "/cashflow",
     },
     {
       title: "Quản trị hệ thống",
@@ -123,14 +119,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     ? orgs.map((org) => ({
         id: org.id,
         name: org.name,
-        logo: GalleryVerticalEnd,
+        logoUrl: org.logo,
+        icon: GalleryVerticalEnd,
         plan: "Không gian làm việc",
       }))
     : [
         {
           id: "trevo",
           name: "Trevo",
-          logo: GalleryVerticalEnd,
+          logoUrl: null,
+          icon: GalleryVerticalEnd,
           plan: "Không gian làm việc",
         },
       ];
@@ -143,9 +141,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarContent>
         <NavMain hubs={hubs} />
       </SidebarContent>
-      <SidebarFooter>
-        <NavUser user={user} />
-      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );

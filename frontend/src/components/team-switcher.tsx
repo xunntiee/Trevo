@@ -28,20 +28,80 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
 
-export function TeamSwitcher({
-  teams,
+type TeamOption = {
+  id: string;
+  name: string;
+  logoUrl?: string | null;
+  icon: React.ElementType;
+  plan: string;
+};
+
+function WorkspaceLogo({
+  name,
+  logoUrl,
+  icon: Icon,
+  className,
+  iconClassName,
 }: {
-  teams: {
-    id: string;
-    name: string;
-    logo: React.ElementType;
-    plan: string;
-  }[];
+  name: string;
+  logoUrl?: string | null;
+  icon: React.ElementType;
+  className?: string;
+  iconClassName?: string;
 }) {
+  const [imageFailed, setImageFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    setImageFailed(false);
+  }, [logoUrl]);
+
+  if (logoUrl && !imageFailed) {
+    return (
+      <div className={cn("overflow-hidden rounded-lg border bg-background", className)}>
+        <img
+          src={logoUrl}
+          alt={name}
+          className="h-full w-full object-cover"
+          referrerPolicy="no-referrer"
+          onError={() => setImageFailed(true)}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground",
+        className,
+      )}
+    >
+      <Icon className={cn("size-4", iconClassName)} />
+    </div>
+  );
+}
+
+export function TeamSwitcher({ teams }: { teams: TeamOption[] }) {
   const { isMobile } = useSidebar();
   const { data: activeOrg } = authClient.useActiveOrganization();
-  const activeTeam = teams.find((team) => team.id === activeOrg?.id) ?? teams[0];
+  const fallbackTeam = teams.find((team) => team.id === activeOrg?.id) ?? teams[0];
+  const activeTeam = React.useMemo(() => {
+    if (!fallbackTeam) {
+      return null;
+    }
+
+    if (!activeOrg) {
+      return fallbackTeam;
+    }
+
+    return {
+      ...fallbackTeam,
+      name: activeOrg.name ?? fallbackTeam.name,
+      logoUrl: activeOrg.logo ?? fallbackTeam.logoUrl,
+    };
+  }, [activeOrg, fallbackTeam]);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [orgName, setOrgName] = React.useState("");
   const [orgSlug, setOrgSlug] = React.useState("");
@@ -111,9 +171,12 @@ export function TeamSwitcher({
                 size="lg"
                 className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
               >
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  <activeTeam.logo className="size-4" />
-                </div>
+                <WorkspaceLogo
+                  name={activeTeam.name}
+                  logoUrl={activeTeam.logoUrl}
+                  icon={activeTeam.icon}
+                  className="size-8"
+                />
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">{activeTeam.name}</span>
                   <span className="truncate text-xs">{activeTeam.plan}</span>
@@ -134,15 +197,19 @@ export function TeamSwitcher({
                 <DropdownMenuItem
                   key={team.id}
                   onClick={() => {
-                    authClient.organization.setActive({
+                    void authClient.organization.setActive({
                       organizationId: team.id,
                     });
                   }}
                   className="gap-2 p-2"
                 >
-                  <div className="flex size-6 items-center justify-center rounded-sm border">
-                    <team.logo className="size-4 shrink-0" />
-                  </div>
+                  <WorkspaceLogo
+                    name={team.name}
+                    logoUrl={team.logoUrl}
+                    icon={team.icon}
+                    className="size-6 rounded-sm"
+                    iconClassName="size-3.5 shrink-0"
+                  />
                   <span className="flex-1">{team.name}</span>
                   <DropdownMenuShortcut>Cmd {index + 1}</DropdownMenuShortcut>
                 </DropdownMenuItem>

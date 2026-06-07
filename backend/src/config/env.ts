@@ -23,20 +23,6 @@ function splitCsv(value: string) {
     .filter((item) => item.length > 0);
 }
 
-function emptyStringToUndefined(value: unknown) {
-  if (typeof value !== "string") {
-    return value;
-  }
-
-  const trimmed = value.trim();
-  return trimmed.length === 0 ? undefined : trimmed;
-}
-
-const optionalUrl = z.preprocess(
-  emptyStringToUndefined,
-  z.string().url().optional(),
-);
-
 const defaultLocalBackendPort = Number(process.env.BACKEND_PORT ?? "14000");
 const defaultLocalFrontendPort = Number(process.env.FRONTEND_PORT ?? "17617");
 const defaultLocalAppBaseUrl = `http://localhost:${defaultLocalBackendPort}`;
@@ -72,11 +58,11 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional(),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   AUTH_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().positive().default(15),
-  REDIS_URL: optionalUrl,
+  REDIS_URL: z.string().url().optional(),
   CACHE_PUBLIC_PRODUCTS_TTL_SECONDS: z.coerce.number().int().positive().default(120),
   CACHE_EXTERNAL_PRODUCTS_TTL_SECONDS: z.coerce.number().int().positive().default(60),
   CACHE_EXTERNAL_CATEGORIES_TTL_SECONDS: z.coerce.number().int().positive().default(300),
-  SENTRY_DSN: optionalUrl,
+  SENTRY_DSN: z.string().url().optional(),
   SENTRY_ENVIRONMENT: z.string().optional(),
   SENTRY_RELEASE: z.string().optional(),
   SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0),
@@ -97,15 +83,12 @@ const envSchema = z.object({
     .optional(),
   EMAIL_FROM: z.string().default("Trevo <no-reply@trevo.local>"),
   // Optional override for the local Mailpit web UI URL (used in startup log only).
-  MAILPIT_UI_URL: optionalUrl,
+  MAILPIT_UI_URL: z.string().url().optional(),
 
   // File upload
   UPLOAD_DIR: z.string().default("uploads"),
   UPLOAD_MAX_SIZE_MB: z.coerce.number().int().positive().default(5),
-  UPLOAD_PUBLIC_BASE_URL: z.preprocess(
-    emptyStringToUndefined,
-    z.string().optional(),
-  ),
+  UPLOAD_PUBLIC_BASE_URL: z.string().optional(),
 
   // Frontend URL for building links in emails
   FRONTEND_BASE_URL: z.string().url().default(defaultLocalFrontendBaseUrl),
