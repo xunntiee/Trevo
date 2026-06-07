@@ -58,11 +58,11 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).optional(),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   AUTH_RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().positive().default(15),
-  REDIS_URL: z.string().url().optional(),
+  REDIS_URL: z.preprocess((val) => (val === "" ? undefined : val), z.string().url().optional()),
   CACHE_PUBLIC_PRODUCTS_TTL_SECONDS: z.coerce.number().int().positive().default(120),
   CACHE_EXTERNAL_PRODUCTS_TTL_SECONDS: z.coerce.number().int().positive().default(60),
   CACHE_EXTERNAL_CATEGORIES_TTL_SECONDS: z.coerce.number().int().positive().default(300),
-  SENTRY_DSN: z.string().url().optional(),
+  SENTRY_DSN: z.preprocess((val) => (val === "" ? undefined : val), z.string().url().optional()),
   SENTRY_ENVIRONMENT: z.string().optional(),
   SENTRY_RELEASE: z.string().optional(),
   SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0),
@@ -83,7 +83,7 @@ const envSchema = z.object({
     .optional(),
   EMAIL_FROM: z.string().default("Trevo <no-reply@trevo.local>"),
   // Optional override for the local Mailpit web UI URL (used in startup log only).
-  MAILPIT_UI_URL: z.string().url().optional(),
+  MAILPIT_UI_URL: z.preprocess((val) => (val === "" ? undefined : val), z.string().url().optional()),
 
   // File upload
   UPLOAD_DIR: z.string().default("uploads"),
