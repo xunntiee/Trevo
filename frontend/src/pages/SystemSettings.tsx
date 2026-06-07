@@ -139,7 +139,7 @@ export default function SystemSettingsPage() {
   };
 
   return (
-    <div className="space-y-4 py-4">
+    <div className="py-4 space-y-4">
       <PageBreadcrumb
         items={[
           { label: "Cai dat", to: "/settings/organization" },
@@ -228,17 +228,6 @@ export default function SystemSettingsPage() {
       <Card className="border-amber-200 bg-amber-50/30 shadow-sm shadow-black/[0.02] dark:border-amber-800/50 dark:bg-amber-950/10">
         <CardHeader className="space-y-3">
           <CardTitle className="text-base">Cau hinh SePay theo workspace</CardTitle>
-          <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            <div>
-              <p className="font-medium">Moi workspace co the dung tai khoan ngan hang rieng</p>
-              <p className="mt-0.5 text-xs">
-                Neu de trong cac truong ben duoi, Trevo se fallback sang bien moi truong deploy.
-                Tuy nhien, de dung multi-org dung nghia, ban nen cau hinh ngan hang va webhook
-                secret theo tung workspace.
-              </p>
-            </div>
-          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
@@ -342,7 +331,7 @@ export default function SystemSettingsPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-border/70 bg-muted/15 p-4">
+          <div className="p-4 border rounded-2xl border-border/70 bg-muted/15">
             <div className="flex items-center gap-2 text-sm font-medium">
               <Webhook className="size-4" />
               SePay webhook URL theo workspace
@@ -351,7 +340,7 @@ export default function SystemSettingsPage() {
               SePay se goi server-to-server vao URL nay de Trevo xac nhan giao dich va cap nhat
               paymentStatus cho dung organization.
             </p>
-            <div className="mt-3 flex gap-2">
+            <div className="flex gap-2 mt-3">
               <Input value={paymentWebhookUrl} readOnly />
               <Button variant="outline" size="icon" onClick={() => copyText(paymentWebhookUrl)}>
                 <Copy className="size-4" />
