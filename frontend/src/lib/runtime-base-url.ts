@@ -1,12 +1,14 @@
+const DEFAULT_LOCAL_BACKEND_PORT = "14000";
+
 function resolveDefaultApiBaseUrl() {
   if (typeof window === "undefined") {
-    return "http://localhost:4400";
+    return `http://localhost:${DEFAULT_LOCAL_BACKEND_PORT}`;
   }
 
   const { protocol, hostname } = window.location;
 
   if (hostname === "localhost" || hostname === "127.0.0.1") {
-    return `${protocol}//${hostname}:4400`;
+    return `${protocol}//${hostname}:${DEFAULT_LOCAL_BACKEND_PORT}`;
   }
 
   if (hostname.startsWith("app.")) {

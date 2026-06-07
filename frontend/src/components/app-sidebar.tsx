@@ -108,7 +108,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: "Quản trị hệ thống",
       icon: ShieldCheck,
       children: [
-        { title: "Tài liệu", url: "/settings/documents", icon: BookText },
         ...(canViewSystemOrganization
           ? [{ title: "Tổ chức", url: "/settings/organization", icon: Building2 }]
           : []),

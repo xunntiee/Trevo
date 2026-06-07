@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { env } from "../../config/env";
 import { db } from "../../db";
-import { orders, paymentTransactions } from "../../db/schema";
+import { orders, organization, paymentTransactions } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { HttpError } from "../../lib/http-error";
 import { safeRefreshOrderDailyMetrics } from "../../lib/order-daily-metrics";
@@ -12,6 +12,7 @@ import {
 } from "../../lib/payment-events";
 import { enqueueProcessPaymentEventJob } from "../../jobs/client";
 import { buildPaymentToken, verifyPaymentToken } from "../../lib/payment-token";
+import { type OrganizationMetadata } from "../../lib/organization-metadata";
 import {
   buildSepayQrImageUrl,
   generateProviderTransactionId,
@@ -97,12 +98,15 @@ function buildGatewayPaymentInitResponse(input: {
   paymentUrl: string;
   paymentQrUrl: string;
   transferContent: string;
+  organizationMetadata?: OrganizationMetadata | unknown;
 }): GatewayPaymentInitResponse {
   if (!input.paymentUrl) {
     throw new HttpError(500, "Không tạo được mã thanh toán SePay.");
   }
 
-  const sepayConfig = getSepayConfig();
+  const sepayConfig = getSepayConfig({
+    organizationMetadata: input.organizationMetadata,
+  });
 
   return {
     orderId: input.orderId,
@@ -248,6 +252,18 @@ export async function initOrderGatewayPaymentService(
     throw new HttpError(400, "Order has already been paid");
   }
 
+  const organizationRecord = await db.query.organization.findFirst({
+    where: eq(organization.id, input.organizationId),
+    columns: {
+      id: true,
+      metadata: true,
+    },
+  });
+
+  if (!organizationRecord) {
+    throw new HttpError(404, "Organization not found");
+  }
+
   const now = new Date();
 
   return db.transaction(async (tx) => {
@@ -290,6 +306,7 @@ export async function initOrderGatewayPaymentService(
             paymentQrUrl: existingPayload.paymentQrUrl ?? existingPayload.paymentUrl,
             transferContent:
               existingPayload.transferContent ?? pendingPaymentTx.providerTransactionId,
+            organizationMetadata: organizationRecord.metadata,
           });
         }
       }
@@ -317,6 +334,7 @@ export async function initOrderGatewayPaymentService(
     const paymentQrUrl = buildSepayQrImageUrl({
       amount: lockedOrder.total,
       transferContent,
+      organizationMetadata: organizationRecord.metadata,
     });
     const paymentUrl = paymentQrUrl;
 
@@ -365,6 +383,7 @@ export async function initOrderGatewayPaymentService(
       paymentUrl,
       paymentQrUrl,
       transferContent,
+      organizationMetadata: organizationRecord.metadata,
     });
   });
 }

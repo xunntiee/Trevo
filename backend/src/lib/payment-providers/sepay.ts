@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { env } from "../../config/env";
 import { HttpError } from "../http-error";
+import { parseOrganizationMetadata } from "../organization-metadata";
 
 export type SepayConfig = {
   bankCode: string;
@@ -10,20 +11,29 @@ export type SepayConfig = {
   webhookApiKey?: string;
 };
 
-export function getSepayConfig(): SepayConfig {
-  if (!env.SEPAY_BANK_CODE || !env.SEPAY_BANK_ACCOUNT) {
+export function getSepayConfig(input?: {
+  organizationMetadata?: unknown;
+}): SepayConfig {
+  const paymentConfig = parseOrganizationMetadata(input?.organizationMetadata).payment;
+  const bankCode = paymentConfig.bankCode || env.SEPAY_BANK_CODE;
+  const bankAccount = paymentConfig.bankAccount || env.SEPAY_BANK_ACCOUNT;
+  const accountName = paymentConfig.accountName || env.SEPAY_ACCOUNT_NAME;
+  const qrTemplate = paymentConfig.qrTemplate || env.SEPAY_QR_TEMPLATE;
+  const webhookApiKey = paymentConfig.webhookSecret || env.SEPAY_WEBHOOK_API_KEY;
+
+  if (!bankCode || !bankAccount) {
     throw new HttpError(
       400,
-      "SePay chưa được cấu hình. Vui lòng thiết lập SEPAY_BANK_CODE và SEPAY_BANK_ACCOUNT."
+      "SePay chua duoc cau hinh. Vui long thiet lap tai khoan nhan tien cho workspace hoac cau hinh SEPAY_BANK_CODE va SEPAY_BANK_ACCOUNT."
     );
   }
 
   return {
-    bankCode: env.SEPAY_BANK_CODE,
-    bankAccount: env.SEPAY_BANK_ACCOUNT,
-    accountName: env.SEPAY_ACCOUNT_NAME,
-    qrTemplate: env.SEPAY_QR_TEMPLATE,
-    webhookApiKey: env.SEPAY_WEBHOOK_API_KEY,
+    bankCode,
+    bankAccount,
+    accountName,
+    qrTemplate,
+    webhookApiKey,
   };
 }
 
@@ -35,8 +45,11 @@ export function generateProviderTransactionId() {
 export function buildSepayQrImageUrl(input: {
   amount: number;
   transferContent: string;
+  organizationMetadata?: unknown;
 }) {
-  const config = getSepayConfig();
+  const config = getSepayConfig({
+    organizationMetadata: input.organizationMetadata,
+  });
   const url = new URL("https://qr.sepay.vn/img");
   url.searchParams.set("bank", config.bankCode);
   url.searchParams.set("acc", config.bankAccount);
@@ -49,8 +62,15 @@ export function buildSepayQrImageUrl(input: {
   return url.toString();
 }
 
-export function verifySepayWebhook(headers: Record<string, unknown>) {
-  const config = getSepayConfig();
+export function verifySepayWebhook(
+  headers: Record<string, unknown>,
+  input?: {
+    organizationMetadata?: unknown;
+  }
+) {
+  const config = getSepayConfig({
+    organizationMetadata: input?.organizationMetadata,
+  });
   if (!config.webhookApiKey) {
     return true;
   }

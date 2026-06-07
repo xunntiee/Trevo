@@ -1,7 +1,11 @@
+import { eq } from "drizzle-orm";
+import { db } from "../../db";
+import { organization } from "../../db/schema";
 import { HttpError } from "../http-error";
 import { confirmKnownPaymentByProviderTransactionService } from "../payment-confirm";
 import {
   extractSepayProviderTransactionId,
+  getSepayConfig,
   parseSepayTransferAmount,
   verifySepayWebhook,
 } from "./sepay";
@@ -14,14 +18,50 @@ type SepayWebhookPayload = {
   content?: string;
   code?: string;
   referenceCode?: string;
+  accountNumber?: string;
 };
 
 export async function handleSepayWebhookService(input: {
   headers: Record<string, unknown>;
   body: SepayWebhookPayload;
+  organizationId?: string;
 }) {
-  if (!verifySepayWebhook(input.headers)) {
-    throw new HttpError(401, "SePay webhook không hợp lệ.");
+  const organizationRecord = input.organizationId
+    ? await db.query.organization.findFirst({
+        where: eq(organization.id, input.organizationId),
+        columns: {
+          id: true,
+          metadata: true,
+        },
+      })
+    : null;
+
+  if (input.organizationId && !organizationRecord) {
+    throw new HttpError(404, "Workspace khong ton tai.");
+  }
+
+  if (
+    !verifySepayWebhook(input.headers, {
+      organizationMetadata: organizationRecord?.metadata,
+    })
+  ) {
+    throw new HttpError(401, "SePay webhook khong hop le.");
+  }
+
+  const sepayConfig = getSepayConfig({
+    organizationMetadata: organizationRecord?.metadata,
+  });
+
+  if (
+    typeof input.body.accountNumber === "string" &&
+    input.body.accountNumber.trim().length > 0 &&
+    input.body.accountNumber.trim() !== sepayConfig.bankAccount
+  ) {
+    return {
+      success: true,
+      ignored: true,
+      reason: "bank_account_mismatch",
+    };
   }
 
   const providerTransactionId = extractSepayProviderTransactionId({
@@ -48,7 +88,7 @@ export async function handleSepayWebhookService(input: {
 
   const transferAmount = parseSepayTransferAmount(input.body.transferAmount);
   if (!Number.isFinite(transferAmount) || transferAmount <= 0) {
-    throw new HttpError(400, "Số tiền từ SePay không hợp lệ.");
+    throw new HttpError(400, "So tien tu SePay khong hop le.");
   }
 
   try {
@@ -56,6 +96,7 @@ export async function handleSepayWebhookService(input: {
       provider: "sepay",
       providerTransactionId,
       status: "paid",
+      expectedOrganizationId: organizationRecord?.id,
       callbackPayload: {
         source: "sepay_webhook",
         payload: input.body,

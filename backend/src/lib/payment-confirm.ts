@@ -73,13 +73,20 @@ export async function confirmKnownPaymentByProviderTransactionService(input: {
   status: PaymentCallbackStatus;
   provider?: PublicPaymentProvider;
   callbackPayload?: unknown;
+  expectedOrganizationId?: string;
 }) {
   const provider = input.provider ?? "sepay";
+  const paymentFilters = [
+    eq(paymentTransactions.providerTransactionId, input.providerTransactionId),
+    eq(paymentTransactions.provider, provider),
+  ];
+
+  if (input.expectedOrganizationId) {
+    paymentFilters.push(eq(paymentTransactions.organizationId, input.expectedOrganizationId));
+  }
+
   const paymentTx = await db.query.paymentTransactions.findFirst({
-    where: and(
-      eq(paymentTransactions.providerTransactionId, input.providerTransactionId),
-      eq(paymentTransactions.provider, provider)
-    ),
+    where: and(...paymentFilters),
     columns: {
       organizationId: true,
       orderId: true,

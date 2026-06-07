@@ -44,10 +44,10 @@ At minimum, replace:
 - `SMTP_USER`
 - `SMTP_PASS`
 - `EMAIL_FROM`
-- `SEPAY_BANK_CODE`
-- `SEPAY_BANK_ACCOUNT`
-- `SEPAY_ACCOUNT_NAME`
-- `SEPAY_WEBHOOK_API_KEY`
+- `SEPAY_BANK_CODE` optional fallback
+- `SEPAY_BANK_ACCOUNT` optional fallback
+- `SEPAY_ACCOUNT_NAME` optional fallback
+- `SEPAY_WEBHOOK_API_KEY` optional fallback
 
 Important:
 
@@ -55,6 +55,8 @@ Important:
 - do not keep `ngrok`
 - do not use Mailpit in production
 - use a real SMTP provider
+- prefer configuring SePay bank account + webhook secret per workspace in
+  `System Settings` after the first owner signs in
 
 ## 4. Bring up the production stack
 

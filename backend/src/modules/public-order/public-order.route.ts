@@ -13,6 +13,7 @@ import {
   createPublicOrderBodySchema,
   demoPaymentCallbackBodySchema,
   initPublicPaymentBodySchema,
+  organizationIdParamsSchema,
   orgSlugParamsSchema,
   publicOrderParamsSchema,
 } from "./public-order.validation";
@@ -48,6 +49,11 @@ publicOrderRouter.post(
   "/payments/mock-callback",
   validateRequest({ body: demoPaymentCallbackBodySchema }),
   asyncHandler(demoPaymentCallbackController)
+);
+publicOrderRouter.post(
+  "/payments/sepay-webhook/:organizationId",
+  validateRequest({ params: organizationIdParamsSchema }),
+  asyncHandler(sepayWebhookController)
 );
 publicOrderRouter.post("/payments/sepay-webhook", asyncHandler(sepayWebhookController));
 

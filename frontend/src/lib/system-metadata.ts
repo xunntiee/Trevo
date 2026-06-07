@@ -1,6 +1,13 @@
 import { z } from "zod";
 
 const publicPaymentProviderSchema = z.enum(["sepay"]);
+const sepayPaymentConfigSchema = z.object({
+  bankCode: z.string().default(""),
+  bankAccount: z.string().default(""),
+  accountName: z.string().default(""),
+  qrTemplate: z.string().default("compact"),
+  webhookSecret: z.string().default(""),
+});
 
 const organizationMetadataSchema = z.object({
   legalName: z.string().default(""),
@@ -23,9 +30,15 @@ const organizationMetadataSchema = z.object({
   payment: z
     .object({
       provider: publicPaymentProviderSchema.default("sepay"),
+      ...sepayPaymentConfigSchema.shape,
     })
     .default({
       provider: "sepay",
+      bankCode: "",
+      bankAccount: "",
+      accountName: "",
+      qrTemplate: "compact",
+      webhookSecret: "",
     }),
   integrations: z
     .object({
@@ -37,6 +50,7 @@ const organizationMetadataSchema = z.object({
 });
 
 export type OrganizationMetadata = z.infer<typeof organizationMetadataSchema>;
+export type SepayPaymentConfig = z.infer<typeof sepayPaymentConfigSchema>;
 
 export function parseOrganizationMetadata(raw: unknown): OrganizationMetadata {
   const normalizedRaw =

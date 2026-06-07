@@ -23,14 +23,19 @@ function splitCsv(value: string) {
     .filter((item) => item.length > 0);
 }
 
+const defaultLocalBackendPort = Number(process.env.BACKEND_PORT ?? "14000");
+const defaultLocalFrontendPort = Number(process.env.FRONTEND_PORT ?? "17617");
+const defaultLocalAppBaseUrl = `http://localhost:${defaultLocalBackendPort}`;
+const defaultLocalFrontendBaseUrl = `http://127.0.0.1:${defaultLocalFrontendPort}`;
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .optional()
     .default("development"),
-  PORT: z.coerce.number().int().positive().default(4400),
+  PORT: z.coerce.number().int().positive().default(defaultLocalBackendPort),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
-  APP_BASE_URL: z.string().url().default("http://localhost:4400"),
+  APP_BASE_URL: z.string().url().default(defaultLocalAppBaseUrl),
   BETTER_AUTH_SECRET: z.string().optional(),
   CORS_ORIGINS: z
     .string()
@@ -86,7 +91,7 @@ const envSchema = z.object({
   UPLOAD_PUBLIC_BASE_URL: z.string().optional(),
 
   // Frontend URL for building links in emails
-  FRONTEND_BASE_URL: z.string().url().default("http://127.0.0.1:6517"),
+  FRONTEND_BASE_URL: z.string().url().default(defaultLocalFrontendBaseUrl),
 
   // Timezone dùng cho mọi day-bucket aggregation (dashboard, daily metrics).
   // Postgres server thường ở UTC; user VN ở UTC+7. Nếu không set TZ explicit,

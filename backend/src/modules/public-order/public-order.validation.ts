@@ -7,6 +7,10 @@ export const orgSlugParamsSchema = z.object({
   orgSlug: z.string().trim().min(1),
 });
 
+export const organizationIdParamsSchema = z.object({
+  organizationId: z.string().trim().min(1),
+});
+
 export const publicOrderParamsSchema = z.object({
   orgSlug: z.string().trim().min(1),
   orderId: z.string().trim().min(1),

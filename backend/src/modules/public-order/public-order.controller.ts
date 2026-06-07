@@ -93,6 +93,7 @@ export const sepayWebhookController: RequestHandler = async (req, res) => {
   const data = await handleSepayWebhookService({
     headers: req.headers as Record<string, unknown>,
     body: req.body as Record<string, unknown>,
+    organizationId: req.params.organizationId,
   });
   res.status(200).json(data);
 };

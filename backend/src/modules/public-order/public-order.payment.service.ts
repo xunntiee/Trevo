@@ -17,7 +17,10 @@ import {
 import { createStockTransactionsTx } from "../stock/stock.shared";
 import { enqueueProcessPaymentEventJob } from "../../jobs/client";
 import { buildPaymentToken, verifyPaymentToken } from "../../lib/payment-token";
-import { type PublicPaymentProvider } from "../../lib/organization-metadata";
+import {
+  type OrganizationMetadata,
+  type PublicPaymentProvider,
+} from "../../lib/organization-metadata";
 import {
   buildSepayQrImageUrl,
   generateProviderTransactionId,
@@ -72,12 +75,15 @@ function buildPublicPaymentInitResponse(input: {
   paymentUrl: string;
   paymentQrUrl: string;
   transferContent: string;
+  organizationMetadata?: OrganizationMetadata | unknown;
 }): PublicPaymentInitResponse {
   if (!input.paymentUrl) {
     throw new HttpError(500, "Không tạo được mã thanh toán SePay.");
   }
 
-  const sepayConfig = getSepayConfig();
+  const sepayConfig = getSepayConfig({
+    organizationMetadata: input.organizationMetadata,
+  });
 
   return {
     orderId: input.orderId,
@@ -160,6 +166,7 @@ export async function initPublicPaymentService(
       const paymentQrUrl = buildSepayQrImageUrl({
         amount: lockedOrder.total,
         transferContent,
+        organizationMetadata: org.metadata,
       });
       const paymentUrl = paymentQrUrl;
 
@@ -174,6 +181,7 @@ export async function initPublicPaymentService(
         paymentUrl,
         paymentQrUrl,
         transferContent,
+        organizationMetadata: org.metadata,
       });
     }
 
@@ -202,6 +210,7 @@ export async function initPublicPaymentService(
     const paymentQrUrl = buildSepayQrImageUrl({
       amount: lockedOrder.total,
       transferContent,
+      organizationMetadata: org.metadata,
     });
     const paymentUrl = paymentQrUrl;
 
@@ -244,6 +253,7 @@ export async function initPublicPaymentService(
       paymentUrl,
       paymentQrUrl,
       transferContent,
+      organizationMetadata: org.metadata,
     });
   });
 }
