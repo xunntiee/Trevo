@@ -34,7 +34,11 @@ import {
 } from "@/lib/api-client";
 import { organizationInfoFormSchema } from "@/lib/form-schemas";
 import { formatDateOnly } from "@/lib/order-ui";
-import { mergeOrganizationMetadata, parseOrganizationMetadata } from "@/lib/system-metadata";
+import {
+  mergeOrganizationMetadata,
+  normalizeStorefrontOrigins,
+  parseOrganizationMetadata,
+} from "@/lib/system-metadata";
 import { ConfirmActionDialog } from "@/features/system/components/ConfirmActionDialog";
 import { DepartmentFormDialog } from "@/features/system/components/DepartmentFormDialog";
 import { JobRoleFormDialog } from "@/features/system/components/JobRoleFormDialog";
@@ -44,6 +48,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -276,6 +281,7 @@ export default function SystemOrganizationPage() {
     coverImageUrl: "",
     brandColor: "",
     storefrontHeadline: "",
+    publicStorefrontOrigins: "",
     orderPrefix: "OD",
     invoicePrefix: "INV",
   });
@@ -316,6 +322,7 @@ export default function SystemOrganizationPage() {
       coverImageUrl: metadata.coverImageUrl,
       brandColor: metadata.brandColor,
       storefrontHeadline: metadata.storefrontHeadline,
+      publicStorefrontOrigins: metadata.publicStorefrontOrigins.join("\n"),
       orderPrefix: metadata.orderPrefix,
       invoicePrefix: metadata.invoicePrefix,
     });
@@ -387,6 +394,9 @@ export default function SystemOrganizationPage() {
             coverImageUrl: form.coverImageUrl.trim(),
             brandColor: form.brandColor.trim(),
             storefrontHeadline: form.storefrontHeadline.trim(),
+            publicStorefrontOrigins: normalizeStorefrontOrigins(
+              form.publicStorefrontOrigins.split(/[\n,]+/).map((item) => item.trim()),
+            ),
             orderPrefix: form.orderPrefix.trim(),
             invoicePrefix: form.invoicePrefix.trim(),
           }),
@@ -876,6 +886,31 @@ export default function SystemOrganizationPage() {
                     onChange={(event) => setForm((current) => ({ ...current, storefrontHeadline: event.target.value }))}
                     placeholder="Thông điệp ngắn cho trang đặt hàng công khai"
                   />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="org-public-storefront-origins">
+                    Origin storefront công khai
+                  </Label>
+                  <Textarea
+                    id="org-public-storefront-origins"
+                    value={form.publicStorefrontOrigins}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        publicStorefrontOrigins: event.target.value,
+                      }))
+                    }
+                    placeholder={"https://tea-station.example.com\nhttp://localhost:3000"}
+                    rows={4}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Mỗi dòng hoặc mỗi mục phân tách bằng dấu phẩy là một origin hợp lệ cho frontend
+                    public được phép gọi API công khai của org này.
+                  </p>
+                  {fieldErrors.publicStorefrontOrigins ? (
+                    <p className="text-xs text-destructive">{fieldErrors.publicStorefrontOrigins}</p>
+                  ) : null}
                 </div>
 
                 <div className="flex justify-end">

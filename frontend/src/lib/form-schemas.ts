@@ -13,14 +13,18 @@ const optionalTrimmedText = z
 
 const ipv4Pattern =
   /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+const delimitedEntriesPattern = /[\n,]+/;
 
-function validateCsvEntries(value: string | undefined, predicate: (entry: string) => boolean) {
+function validateDelimitedEntries(
+  value: string | undefined,
+  predicate: (entry: string) => boolean,
+) {
   if (!value) {
     return true;
   }
 
   return value
-    .split(",")
+    .split(delimitedEntriesPattern)
     .map((item) => item.trim())
     .filter(Boolean)
     .every(predicate);
@@ -65,7 +69,10 @@ export const apiKeyFormSchema = z.object({
     .optional()
     .refine(
       (value) =>
-        validateCsvEntries(value, (entry) => entry === "localhost" || ipv4Pattern.test(entry)),
+        validateDelimitedEntries(
+          value,
+          (entry) => entry === "localhost" || ipv4Pattern.test(entry),
+        ),
       "IP cho phép phải là danh sách IPv4 hoặc localhost, cách nhau bằng dấu phẩy."
     ),
   allowedOrigins: z
@@ -74,7 +81,7 @@ export const apiKeyFormSchema = z.object({
     .optional()
     .refine(
       (value) =>
-        validateCsvEntries(value, (entry) => {
+        validateDelimitedEntries(value, (entry) => {
           try {
             const parsed = new URL(entry);
             return parsed.protocol === "http:" || parsed.protocol === "https:";
@@ -210,6 +217,22 @@ export const organizationInfoFormSchema = z.object({
       "Màu thương hiệu phải là mã hex hợp lệ."
     ),
   storefrontHeadline: z.string().trim().optional(),
+  publicStorefrontOrigins: z
+    .string()
+    .trim()
+    .optional()
+    .refine(
+      (value) =>
+        validateDelimitedEntries(value, (entry) => {
+          try {
+            const parsed = new URL(entry);
+            return parsed.protocol === "http:" || parsed.protocol === "https:";
+          } catch {
+            return false;
+          }
+        }),
+      "Danh sách origin storefront công khai phải là các URL http/https hợp lệ, phân tách bằng dấu phẩy hoặc xuống dòng."
+    ),
   orderPrefix: z.string().trim().min(2, "Tiền tố đơn hàng là bắt buộc."),
   invoicePrefix: z.string().trim().min(2, "Tiền tố hoá đơn là bắt buộc."),
 });
@@ -288,4 +311,3 @@ export const workspaceMemberProfileFormSchema = z.object({
       "Ngày gia nhập không hợp lệ."
     ),
 });
-

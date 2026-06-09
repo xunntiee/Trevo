@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const publicPaymentProviderSchema = z.enum(["sepay"]);
+const storefrontOriginsSchema = z.array(z.string()).default([]);
 const sepayPaymentConfigSchema = z.object({
   bankCode: z.string().default(""),
   bankAccount: z.string().default(""),
@@ -25,6 +26,7 @@ const organizationMetadataSchema = z.object({
   coverImageUrl: z.string().default(""),
   brandColor: z.string().default(""),
   storefrontHeadline: z.string().default(""),
+  publicStorefrontOrigins: storefrontOriginsSchema,
   orderPrefix: z.string().default("OD"),
   invoicePrefix: z.string().default("INV"),
   payment: z
@@ -52,6 +54,29 @@ const organizationMetadataSchema = z.object({
 export type OrganizationMetadata = z.infer<typeof organizationMetadataSchema>;
 export type SepayPaymentConfig = z.infer<typeof sepayPaymentConfigSchema>;
 
+export function normalizeOrigin(value: string) {
+  try {
+    const parsed = new URL(value.trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+
+    return parsed.origin.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeStorefrontOrigins(value: string[]) {
+  return [
+    ...new Set(
+      value
+        .map((item) => normalizeOrigin(item))
+        .filter((origin): origin is string => Boolean(origin)),
+    ),
+  ];
+}
+
 export function parseOrganizationMetadata(raw: unknown): OrganizationMetadata {
   const normalizedRaw =
     typeof raw === "string"
@@ -66,7 +91,10 @@ export function parseOrganizationMetadata(raw: unknown): OrganizationMetadata {
 
   const parsed = organizationMetadataSchema.safeParse(normalizedRaw);
   if (parsed.success) {
-    return parsed.data;
+    return {
+      ...parsed.data,
+      publicStorefrontOrigins: normalizeStorefrontOrigins(parsed.data.publicStorefrontOrigins),
+    };
   }
 
   return organizationMetadataSchema.parse({});
@@ -84,6 +112,9 @@ export function mergeOrganizationMetadata(
       ...current.payment,
       ...(patch.payment ?? {}),
     },
+    publicStorefrontOrigins: normalizeStorefrontOrigins(
+      patch.publicStorefrontOrigins ?? current.publicStorefrontOrigins,
+    ),
     integrations: {
       ...current.integrations,
       ...(patch.integrations ?? {}),

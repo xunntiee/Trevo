@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const publicPaymentProviderSchema = z.enum(["sepay"]);
+const storefrontOriginsSchema = z.array(z.string()).default([]);
 
 const sepayPaymentConfigSchema = z.object({
   bankCode: z.string().default(""),
@@ -11,6 +12,7 @@ const sepayPaymentConfigSchema = z.object({
 });
 
 const organizationMetadataSchema = z.object({
+  publicStorefrontOrigins: storefrontOriginsSchema,
   payment: z
     .object({
       provider: publicPaymentProviderSchema.default("sepay"),
@@ -29,6 +31,34 @@ const organizationMetadataSchema = z.object({
 export type PublicPaymentProvider = z.infer<typeof publicPaymentProviderSchema>;
 export type SepayPaymentConfig = z.infer<typeof sepayPaymentConfigSchema>;
 export type OrganizationMetadata = z.infer<typeof organizationMetadataSchema>;
+export type StorefrontOrigins = z.infer<typeof storefrontOriginsSchema>;
+
+export function normalizeOrigin(value: string) {
+  try {
+    const parsed = new URL(value.trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+
+    return parsed.origin.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeStorefrontOrigins(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return [
+    ...new Set(
+      value
+        .map((item) => normalizeOrigin(String(item)))
+        .filter((origin): origin is string => Boolean(origin)),
+    ),
+  ];
+}
 
 export function parseOrganizationMetadata(raw: unknown): OrganizationMetadata {
   // The metadata column is now jsonb, so Drizzle already returns a parsed value.
@@ -47,7 +77,10 @@ export function parseOrganizationMetadata(raw: unknown): OrganizationMetadata {
 
   const parsed = organizationMetadataSchema.safeParse(normalizedRaw);
   if (parsed.success) {
-    return parsed.data;
+    return {
+      ...parsed.data,
+      publicStorefrontOrigins: normalizeStorefrontOrigins(parsed.data.publicStorefrontOrigins),
+    };
   }
 
   return organizationMetadataSchema.parse({});

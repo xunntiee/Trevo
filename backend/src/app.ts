@@ -15,6 +15,8 @@ import {
   metricsMiddleware,
   prometheusContentType,
 } from "./lib/metrics";
+import { normalizeOrigin } from "./lib/organization-metadata";
+import { isOriginAllowedForPublicStorefront } from "./lib/public-storefront-origin";
 import { authRateLimitMiddleware } from "./middlewares/auth-rate-limit.middleware";
 import { externalApiAuthMiddleware } from "./middlewares/external-api-auth.middleware";
 import { externalRateLimitMiddleware } from "./middlewares/external-rate-limit.middleware";
@@ -30,6 +32,7 @@ import v1Router from "./routes/v1.router";
 export const app = express();
 
 const HEALTHCHECK_TIMEOUT_MS = 2_000;
+const staticCorsOrigins = new Set(env.corsOrigins.map((value) => normalizeOrigin(value)).filter(Boolean));
 
 async function withHealthTimeout<T>(label: string, run: () => Promise<T>) {
   return Promise.race([
@@ -128,10 +131,33 @@ app.use(requestLoggerMiddleware);
 app.use(metricsMiddleware);
 
 app.use(
-  cors({
-    origin: env.corsOrigins,
-    credentials: true,
-    maxAge: 3600,
+  cors((req, callback) => {
+    const requestOrigin = req.header("origin");
+    if (!requestOrigin) {
+      callback(null, { origin: false, credentials: true, maxAge: 3600 });
+      return;
+    }
+
+    const normalizedOrigin = normalizeOrigin(requestOrigin);
+    if (normalizedOrigin && staticCorsOrigins.has(normalizedOrigin)) {
+      callback(null, { origin: requestOrigin, credentials: true, maxAge: 3600 });
+      return;
+    }
+
+    if (!req.path.startsWith("/api/public/")) {
+      callback(null, { origin: false, credentials: true, maxAge: 3600 });
+      return;
+    }
+
+    void isOriginAllowedForPublicStorefront(req.path, requestOrigin)
+      .then((allowed) => {
+        callback(null, {
+          origin: allowed ? requestOrigin : false,
+          credentials: true,
+          maxAge: 3600,
+        });
+      })
+      .catch((error) => callback(error as Error));
   }),
 );
 
