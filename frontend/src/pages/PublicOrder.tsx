@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ShoppingBag, Wallet } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { showError, showSuccess } from "@/lib/toast-helpers";
 import { EmptyState } from "@/components/empty-state";
 import { SmartImage } from "@/components/smart-image";
@@ -55,6 +55,7 @@ function getPaymentButtonLabel() {
 export default function PublicOrderPage() {
   const { orgSlug, orderId } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -69,6 +70,42 @@ export default function PublicOrderPage() {
     setTrackingOrderId(orderId ?? "");
     setPaymentSession(null);
   }, [orderId]);
+
+  useEffect(() => {
+    const parsedQuantities: Record<string, number> = {};
+
+    // 1. Parse ?products=id1:qty1,id2:qty2
+    const productsParam = searchParams.get("products");
+    if (productsParam) {
+      const pairs = productsParam.split(",");
+      for (const pair of pairs) {
+        const [id, qtyStr] = pair.split(":");
+        if (id) {
+          const qty = parseInt(qtyStr || "1", 10);
+          if (qty > 0) {
+            parsedQuantities[id] = qty;
+          }
+        }
+      }
+    }
+
+    // 2. Parse direct query params like ?[productId]=qty
+    searchParams.forEach((value, key) => {
+      if (key !== "products") {
+        const qty = parseInt(value || "1", 10);
+        if (qty > 0) {
+          parsedQuantities[key] = qty;
+        }
+      }
+    });
+
+    if (Object.keys(parsedQuantities).length > 0) {
+      setQuantities((prev) => ({
+        ...prev,
+        ...parsedQuantities,
+      }));
+    }
+  }, [searchParams]);
 
   const productsQuery = useQuery({
     queryKey: ["public-products", orgSlug],
