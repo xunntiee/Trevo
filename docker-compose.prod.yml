@@ -122,8 +122,14 @@ services:
       - "443:443"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/external:/etc/caddy/external:ro
       - trevo-caddy-data:/data
       - trevo-caddy-config:/config
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - default
+      - edge
     restart: unless-stopped
 
 volumes:
@@ -131,3 +137,8 @@ volumes:
   trevo-prod-uploads:
   trevo-caddy-data:
   trevo-caddy-config:
+
+networks:
+  edge:
+    name: trevo-edge
+    external: true

@@ -85,6 +85,10 @@ The production stack includes:
 For external storefront deployment, see
 [`external-integrations.md`](./external-integrations.md).
 
+If you want Trevo Caddy to route extra hostnames for separate apps on the same
+VM, place those routes under `deploy/external/*.caddy` and make sure the target
+containers join the shared Docker network `trevo-edge`.
+
 ## 4b. Release pipeline via GitHub Actions
 
 Trevo now includes a separate release workflow:

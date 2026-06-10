@@ -1,0 +1,2 @@
+# Optional external storefront routes live in this directory.
+# Keep Trevo core domains in the main Caddyfile and place extra hostnames here.

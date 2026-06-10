@@ -87,7 +87,20 @@ deployments separate:
 - Trevo compose runs `postgres`, `redis`, `backend`, `frontend`, and `caddy`.
 - Each external app has its own compose/env file.
 - Reverse-proxy routing for external app domains should live in an edge proxy
-  config or the external app deployment, not in Trevo core env.
+  config or an external Caddy include, not in Trevo backend env.
 
 For a quick demo, colocating everything can work, but it should be treated as
 temporary deployment glue rather than Trevo architecture.
+
+### Shared Edge Network Pattern
+
+Trevo ships an optional Caddy include directory:
+
+- `deploy/external/*.caddy`
+
+And its `caddy` service joins an external Docker network:
+
+- `trevo-edge`
+
+An external app can join the same network and be reverse-proxied without being
+added to Trevo `.env.production` or `docker-compose.prod.yml`.
