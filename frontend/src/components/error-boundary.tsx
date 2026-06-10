@@ -11,6 +11,17 @@ type State = {
   error: Error | null;
 };
 
+const CHUNK_RELOAD_KEY = "trevo:chunk-reload-attempted";
+
+function isDynamicImportError(error: Error) {
+  const message = error.message.toLowerCase();
+  return (
+    message.includes("failed to fetch dynamically imported module")
+    || message.includes("error loading dynamically imported module")
+    || message.includes("importing a module script failed")
+  );
+}
+
 export class ErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
     super(props);
@@ -23,6 +34,21 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("ErrorBoundary caught:", error, info.componentStack);
+
+    if (typeof window === "undefined" || !isDynamicImportError(error)) {
+      return;
+    }
+
+    try {
+      const alreadyRetried = window.sessionStorage.getItem(CHUNK_RELOAD_KEY) === "1";
+      if (!alreadyRetried) {
+        window.sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
+        window.location.reload();
+        return;
+      }
+    } catch {
+      // Ignore sessionStorage issues and fall back to the error UI.
+    }
   }
 
   render() {

@@ -18,10 +18,10 @@ RUN npm run build
 FROM node:22-alpine
 
 WORKDIR /app
-RUN npm install -g serve
 
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/serve-static.mjs ./serve-static.mjs
 
 EXPOSE 7617
 
-CMD ["serve", "-s", "dist", "-l", "7617"]
+CMD ["node", "./serve-static.mjs"]

@@ -6,6 +6,13 @@ import App from "./App.tsx";
 import { ThemeProvider } from "./components/theme-provider.tsx";
 
 const queryClient = new QueryClient();
+const CHUNK_RELOAD_KEY = "trevo:chunk-reload-attempted";
+
+try {
+  window.sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+} catch {
+  // Ignore sessionStorage issues during bootstrap.
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
