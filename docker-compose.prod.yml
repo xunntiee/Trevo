@@ -69,8 +69,8 @@ services:
       SMTP_USER: ${SMTP_USER:-replace_with_smtp_username}
       SMTP_PASS: ${SMTP_PASS:-replace_with_smtp_password}
       EMAIL_FROM: ${EMAIL_FROM:-Trevo <no-reply@example.com>}
-      CORS_ORIGINS: https://${APP_DOMAIN:-app.example.com}
-      TRUSTED_ORIGINS: https://${APP_DOMAIN:-app.example.com},https://${API_DOMAIN:-api.example.com}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://${APP_DOMAIN:-app.example.com}}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-https://${APP_DOMAIN:-app.example.com},https://${API_DOMAIN:-api.example.com}}
       PUBLIC_PAYMENT_SECRET: ${PUBLIC_PAYMENT_SECRET:-replace_with_long_random_public_payment_secret}
       EXTERNAL_API_RATE_LIMIT: 120
       SEPAY_BANK_CODE: ${SEPAY_BANK_CODE:-MBBank}

@@ -1,10 +1,14 @@
 # Production Deploy Guide
 
-This guide is the minimum production deployment path for Trevo on a single VPS
+This guide is the production deployment path for Trevo core on a single VPS
 with Docker Compose and two subdomains:
 
 - `app.example.com` for the frontend
 - `api.example.com` for the backend
+
+External storefronts such as Tea Station are deployed as separate apps. They
+connect to Trevo through org-scoped API keys; Trevo production env should not
+store per-storefront API keys or deployment variables.
 
 ## 1. Prepare the server
 
@@ -77,6 +81,9 @@ The production stack includes:
 
 - `https://app.example.com` -> `frontend:7617`
 - `https://api.example.com` -> `backend:4000`
+
+For external storefront deployment, see
+[`external-integrations.md`](./external-integrations.md).
 
 ## 4b. Release pipeline via GitHub Actions
 
