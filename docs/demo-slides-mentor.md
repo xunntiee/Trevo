@@ -68,6 +68,7 @@
 > "Ngoài ra, em cũng định hướng Trevo có AI assistant ở pha tiếp theo. Em chưa trình bày như một tính năng đã hoàn thành, mà xem đây là hướng mở rộng rất tự nhiên vì hệ thống đã có dữ liệu chuẩn hóa, dashboard aggregate và permission theo organization."
 
 ## Slide 4 — Live Demo Flow (~3-4 phút)
+
 **Mentor có thể hỏi**
 
 - _"Loyalty tier sync bằng cách nào, có race condition không?"_ → Atomic conditional UPDATE: `UPDATE customers SET points = points - X WHERE points >= X RETURNING` — chống redeem âm; tier recalculate từ ledger event-sourced.
@@ -81,17 +82,17 @@
 > Không trình bày theo kiểu “Trevo hơn Ritel toàn diện”, mà trình bày theo kiểu:
 > **Ritel là nguồn cảm hứng về bài toán thực tế; Trevo là phần em tự thiết kế và hiện thực theo hướng khác.**
 
-| Trục | Ritel là nguồn cảm hứng | Trevo khác / cải tiến theo hướng riêng |
-| --- | --- | --- |
-| **Định vị** | Gợi cho em bài toán quản lý bán hàng thực tế ở SME | Trevo đi theo hướng **mini ERP đa tổ chức**, nhấn mạnh khả năng một tài khoản quản lý nhiều workspace độc lập |
-| **Triển khai** | Là benchmark để em học cách một sản phẩm retail vận hành | Trevo ưu tiên **self-host / Docker / Caddy / GitHub Actions**, phù hợp demo kỹ thuật và khách có đội ngũ IT nhỏ |
-| **Mô hình dữ liệu** | Cho em hình dung luồng bán hàng, kho, khách hàng | Trevo thiết kế lại theo **multi-organization native**: hầu hết bảng nghiệp vụ có `organizationId`, auth + org context đi từ đầu |
-| **Tồn kho online** | Gợi ra bài toán oversell khi có đơn chờ thanh toán | Trevo dùng **soft reservation** với `stock_reservations` + `expires_at`, nên pending order không trừ kho thật ngay |
-| **Thanh toán** | Gợi ra nhu cầu QR payment và callback | Trevo thêm **outbox pattern** với `payment_events`, worker retry độc lập, tránh trạng thái “khách trả tiền nhưng side effect fail” |
-| **Phân quyền** | Gợi ý bài toán owner/staff | Trevo hiện thực **job-role matrix + scope `all`/`own`**, không dừng ở admin/user đơn giản |
-| **Tích hợp** | Gợi ý việc cần mở hệ thống ra bên ngoài | Trevo thêm **external API bằng `x-api-key`**, Swagger/OpenAPI, health check, metrics để thân thiện hơn với dev/integration |
-| **Analytics** | Gợi ý cần có dashboard vận hành | Trevo thêm **daily aggregate table** `order_daily_metrics` để dashboard đọc nhanh hơn, giảm rất nhiều query runtime |
-| **Hướng AI** | Có thể tập trung mạnh vào flow vận hành hiện tại | Trevo có nền dữ liệu phù hợp để phát triển **AI assistant theo org**, ví dụ hỏi đáp doanh thu, cảnh báo tồn kho, gợi ý sản phẩm/khách hàng |
+| Trục                | Ritel là nguồn cảm hứng                                  | Trevo khác / cải tiến theo hướng riêng                                                                                                     |
+| ------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Định vị**         | Gợi cho em bài toán quản lý bán hàng thực tế ở SME       | Trevo đi theo hướng **mini ERP đa tổ chức**, nhấn mạnh khả năng một tài khoản quản lý nhiều workspace độc lập                              |
+| **Triển khai**      | Là benchmark để em học cách một sản phẩm retail vận hành | Trevo ưu tiên **self-host / Docker / Caddy / GitHub Actions**, phù hợp demo kỹ thuật và khách có đội ngũ IT nhỏ                            |
+| **Mô hình dữ liệu** | Cho em hình dung luồng bán hàng, kho, khách hàng         | Trevo thiết kế lại theo **multi-organization native**: hầu hết bảng nghiệp vụ có `organizationId`, auth + org context đi từ đầu            |
+| **Tồn kho online**  | Gợi ra bài toán oversell khi có đơn chờ thanh toán       | Trevo dùng **soft reservation** với `stock_reservations` + `expires_at`, nên pending order không trừ kho thật ngay                         |
+| **Thanh toán**      | Gợi ra nhu cầu QR payment và callback                    | Trevo thêm **outbox pattern** với `payment_events`, worker retry độc lập, tránh trạng thái “khách trả tiền nhưng side effect fail”         |
+| **Phân quyền**      | Gợi ý bài toán owner/staff                               | Trevo hiện thực **job-role matrix + scope `all`/`own`**, không dừng ở admin/user đơn giản                                                  |
+| **Tích hợp**        | Gợi ý việc cần mở hệ thống ra bên ngoài                  | Trevo thêm **external API bằng `x-api-key`**, Swagger/OpenAPI, health check, metrics để thân thiện hơn với dev/integration                 |
+| **Analytics**       | Gợi ý cần có dashboard vận hành                          | Trevo thêm **daily aggregate table** `order_daily_metrics` để dashboard đọc nhanh hơn, giảm rất nhiều query runtime                        |
+| **Hướng AI**        | Có thể tập trung mạnh vào flow vận hành hiện tại         | Trevo có nền dữ liệu phù hợp để phát triển **AI assistant theo org**, ví dụ hỏi đáp doanh thu, cảnh báo tồn kho, gợi ý sản phẩm/khách hàng |
 
 **3 điểm nên nhấn mạnh khi nói**
 
@@ -102,7 +103,7 @@
 
 **Speaker note (45-60s)**
 
-> "Em xin nói rất rõ: Trevo có tham khảo Ritel như một nguồn cảm hứng về bài toán bán hàng thực tế, và em đã xin phép trước. Tuy nhiên Trevo không đi theo hướng copy lại chức năng từng màn hình. Phần em tập trung làm khác là tầng thiết kế kỹ thuật và khả năng mở rộng. Ví dụ, Trevo có multi-organization native ngay từ schema và middleware; có soft reservation để đơn online pending không làm kho bị trừ ảo; có outbox pattern cho payment callback để side effect như loyalty và cashflow được retry an toàn; và có daily aggregate table để dashboard nhanh hơn ở quy mô dữ liệu lớn. Nói ngắn gọn, Ritel cho em góc nhìn sản phẩm thực tế, còn Trevo là cách em tự hiện thực lại bài toán đó theo hướng chặt hơn về kiến trúc, dễ self-host hơn, và dễ tích hợp/mở rộng hơn." 
+> "Em xin nói rất rõ: Trevo có tham khảo Ritel như một nguồn cảm hứng về bài toán bán hàng thực tế, và em đã xin phép trước. Tuy nhiên Trevo không đi theo hướng copy lại chức năng từng màn hình. Phần em tập trung làm khác là tầng thiết kế kỹ thuật và khả năng mở rộng. Ví dụ, Trevo có multi-organization native ngay từ schema và middleware; có soft reservation để đơn online pending không làm kho bị trừ ảo; có outbox pattern cho payment callback để side effect như loyalty và cashflow được retry an toàn; và có daily aggregate table để dashboard nhanh hơn ở quy mô dữ liệu lớn. Nói ngắn gọn, Ritel cho em góc nhìn sản phẩm thực tế, còn Trevo là cách em tự hiện thực lại bài toán đó theo hướng chặt hơn về kiến trúc, dễ self-host hơn, và dễ tích hợp/mở rộng hơn."
 
 **Mentor có thể hỏi**
 

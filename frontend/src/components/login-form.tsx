@@ -46,19 +46,6 @@ export function LoginForm({
 
       showSuccess("Đăng nhập thành công");
 
-      const { data: invitations, error: invitationError } =
-        await invitationApi.listUserInvitations();
-
-      if (invitationError) {
-        throw new Error(
-          invitationError.message || "Không thể tải lời mời workspace",
-        );
-      }
-
-      const hasPendingInvitations = (invitations ?? []).some(
-        (invitation) => invitation.status === "pending",
-      );
-
       const redirectTo =
         typeof location.state === "object" &&
         location.state !== null &&
@@ -70,7 +57,26 @@ export function LoginForm({
           ? location.state.from.pathname
           : "/";
 
-      window.location.replace(hasPendingInvitations ? "/onboarding" : redirectTo);
+      try {
+        const { data: invitations, error: invitationError } =
+          await invitationApi.listUserInvitations();
+
+        if (invitationError) {
+          throw new Error(invitationError.message || "Không thể tải lời mời workspace");
+        }
+
+        const hasPendingInvitations = (invitations ?? []).some(
+          (invitation) => invitation.status === "pending",
+        );
+
+        window.location.replace(hasPendingInvitations ? "/onboarding" : redirectTo);
+      } catch (invitationFetchError) {
+        console.warn(
+          "Unable to load workspace invitations after sign-in",
+          invitationFetchError,
+        );
+        window.location.replace("/onboarding");
+      }
     } catch (err) {
       console.error(err);
       showError(
@@ -183,8 +189,8 @@ export function LoginForm({
       </Card>
 
       <div className="text-balance text-center text-xs text-muted-foreground [&_a]:underline [&_a]:underline-offset-4 hover:[&_a]:text-primary">
-        Bằng việc tiếp tục, bạn đồng ý với <a href="#">Điều khoản dịch vụ</a>{" "}
-        và <a href="#">Chính sách bảo mật</a> của chúng tôi.
+        Bằng việc tiếp tục, bạn đồng ý với <a href="#">Điều khoản dịch vụ</a> và{" "}
+        <a href="#">Chính sách bảo mật</a> của chúng tôi.
       </div>
     </div>
   );

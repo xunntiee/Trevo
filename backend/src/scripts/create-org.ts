@@ -11,6 +11,16 @@ async function main() {
   const password = process.env.TREVO_PASSWORD?.trim();
   const apiKey = process.env.TREVO_API_KEY?.trim();
   const orgSlug = process.env.TREVO_ORG_SLUG?.trim() || "tea-station";
+  const allowedOrigins = (
+    process.env.TREVO_ALLOWED_ORIGINS?.split(",") ?? [
+      "http://localhost:60001",
+      "http://127.0.0.1:60001",
+      "http://localhost:7617",
+      "http://127.0.0.1:7617",
+    ]
+  )
+    .map((value) => value.trim())
+    .filter(Boolean);
   const orgName = "Tea Station";
 
   console.log("🛠️  Bắt đầu thiết lập tổ chức cục bộ từ cấu hình Landing Page...");
@@ -18,6 +28,7 @@ async function main() {
   console.log(`- Org Slug: ${orgSlug}`);
   console.log(`- Email: ${email}`);
   console.log(`- API Key: ${apiKey ? apiKey.slice(0, 15) + "..." : "undefined"}`);
+  console.log(`- Allowed Origins: ${allowedOrigins.join(", ")}`);
 
   if (!orgId || !email || !password || !apiKey) {
     console.error("❌ Lỗi: Thiếu cấu hình trong môi trường. Vui lòng kiểm tra các biến:");
@@ -137,7 +148,7 @@ async function main() {
         keyPrefix: apiKey.slice(0, 12),
         createdBy: userId,
         allowedIps: null,
-        allowedOrigins: "http://localhost:7617,http://127.0.0.1:7617",
+        allowedOrigins: allowedOrigins.join(","),
         expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000), // 1 năm
         createdAt: new Date(),
         updatedAt: new Date(),

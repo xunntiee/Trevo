@@ -27,6 +27,7 @@ export function SignupForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -45,20 +46,26 @@ export function SignupForm({
 
       showSuccess("Tạo tài khoản thành công");
 
-      const { data: invitations, error: invitationError } =
-        await invitationApi.listUserInvitations();
+      try {
+        const { data: invitations, error: invitationError } =
+          await invitationApi.listUserInvitations();
 
-      if (invitationError) {
-        throw new Error(
-          invitationError.message || "Không thể tải lời mời workspace",
+        if (invitationError) {
+          throw new Error(invitationError.message || "Không thể tải lời mời workspace");
+        }
+
+        const hasPendingInvitations = (invitations ?? []).some(
+          (invitation) => invitation.status === "pending",
         );
+
+        window.location.replace(hasPendingInvitations ? "/onboarding" : "/");
+      } catch (invitationFetchError) {
+        console.warn(
+          "Unable to load workspace invitations after sign-up",
+          invitationFetchError,
+        );
+        window.location.replace("/onboarding");
       }
-
-      const hasPendingInvitations = (invitations ?? []).some(
-        (invitation) => invitation.status === "pending",
-      );
-
-      window.location.replace(hasPendingInvitations ? "/onboarding" : "/");
     } catch (err) {
       console.error(err);
       showError(
@@ -120,7 +127,7 @@ export function SignupForm({
                   required
                 />
                 <p id="password-requirements" className="text-xs text-muted-foreground">
-                  Tối thiểu 12 ký tự, gồm chữ hoa, chữ thường và số.
+                  Tối thiểu 12 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
                 </p>
               </div>
 

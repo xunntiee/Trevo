@@ -1,6 +1,12 @@
-import { useEffect, useState } from "react";
-import { LoaderCircle } from "lucide-react";
-import type { Category, Product, Supplier } from "@/lib/api-client";
+import { useEffect, useRef, useState } from "react";
+import { ImagePlus, LoaderCircle, Upload } from "lucide-react";
+import {
+  getApiErrorMessage,
+  type Category,
+  type Product,
+  type Supplier,
+  uploadImage,
+} from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -16,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { IntegerInput } from "@/components/integer-input";
 import { CurrencyInput } from "@/components/currency-input";
 import { Label } from "@/components/ui/label";
+import { SmartImage } from "@/components/smart-image";
 import {
   Select,
   SelectContent,
@@ -24,6 +31,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useApiContext } from "@/hooks/use-api-context";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 import type { ProductFormValues } from "../hooks/useProductLogic";
 import { productFormSchema } from "../schema";
 
@@ -54,6 +63,7 @@ export function ProductFormDialog({
   isPending = false,
   onSubmit,
 }: ProductFormDialogProps) {
+  const { context } = useApiContext();
   const [name, setName] = useState("");
   const [sku, setSku] = useState("");
   const [barcode, setBarcode] = useState("");
@@ -79,6 +89,8 @@ export function ProductFormDialog({
   const [isFeatured, setIsFeatured] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [initialSnapshot, setInitialSnapshot] = useState<string>("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -217,6 +229,27 @@ export function ProductFormDialog({
     }
   }
 
+  async function handleImageUpload(file: File) {
+    if (!context) {
+      showError("Thiếu ngữ cảnh workspace để upload ảnh.");
+      return;
+    }
+
+    setIsUploadingImage(true);
+    try {
+      const uploaded = await uploadImage(context, file);
+      setImageUrl(uploaded.url);
+      showSuccess("Đã upload ảnh và gắn URL tự động");
+    } catch (error) {
+      showError(getApiErrorMessage(error));
+    } finally {
+      setIsUploadingImage(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <SafeDialogContent
@@ -310,12 +343,66 @@ export function ProductFormDialog({
 
           <div className="space-y-2">
             <Label htmlFor="product-image-url">URL hình ảnh</Label>
-            <Input
-              id="product-image-url"
-              value={imageUrl}
-              onChange={(event) => setImageUrl(event.target.value)}
-              placeholder="https://cdn.example.com/product.jpg"
-            />
+            <div className="flex flex-col gap-3">
+              <div className="flex gap-2">
+                <Input
+                  id="product-image-url"
+                  value={imageUrl}
+                  onChange={(event) => setImageUrl(event.target.value)}
+                  placeholder="https://cdn.example.com/product.jpg"
+                />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) {
+                      void handleImageUpload(file);
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isUploadingImage || !context}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {isUploadingImage ? (
+                    <LoaderCircle className="mr-2 size-4 animate-spin" />
+                  ) : (
+                    <Upload className="mr-2 size-4" />
+                  )}
+                  Upload
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                URL dạng <code>http://127.0.0.1:3200/...</code> chỉ hoạt động khi Trevo và
+                server ảnh cùng chạy trên chính máy bạn. Với production, nên dùng URL HTTPS
+                công khai hoặc bấm <code>Upload</code> để lưu ảnh vào Trevo.
+              </p>
+              <div className="overflow-hidden rounded-xl border border-border/70 bg-muted/20">
+                {imageUrl ? (
+                  <SmartImage
+                    src={imageUrl}
+                    alt={name || "Preview ảnh sản phẩm"}
+                    containerClassName="h-52 w-full bg-muted/20"
+                    imgClassName="object-contain"
+                    fallback={
+                      <div className="flex flex-col items-center gap-2 text-center text-xs text-muted-foreground">
+                        <ImagePlus className="size-5" />
+                        <span>Không tải được ảnh từ URL này</span>
+                      </div>
+                    }
+                  />
+                ) : (
+                  <div className="flex h-52 w-full items-center justify-center text-xs text-muted-foreground">
+                    Chưa có ảnh xem trước
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
           <div className="space-y-2">

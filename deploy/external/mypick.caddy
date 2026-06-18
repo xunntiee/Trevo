@@ -1,0 +1,9 @@
+mypick.trevo.studio {
+	encode gzip zstd
+	reverse_proxy mypick-frontend:80
+}
+
+mypick.trevo.studio/api/* {
+	encode gzip zstd
+	reverse_proxy mypick-backend:3000
+}

@@ -107,14 +107,14 @@ export function DashboardChartCard({
             </CardDescription>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {options.map((option) => (
               <Button
                 key={option.key}
                 variant={metric === option.key ? "secondary" : "ghost"}
                 size="sm"
                 className={cn(
-                  "rounded-xl px-4 transition-all duration-200",
+                  "rounded-xl px-3 transition-all duration-200",
                   metric === option.key && "border border-border bg-muted shadow-none font-medium",
                 )}
                 onClick={() => onMetricChange(option.key)}

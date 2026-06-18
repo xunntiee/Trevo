@@ -7,9 +7,13 @@ import path from "path";
 export default defineConfig(({ mode }) => {
   const rootEnv = loadEnv(mode, path.resolve(__dirname, ".."), "");
   const frontendPort = Number(rootEnv.FRONTEND_PORT || "17617");
+  const backendPort = String(rootEnv.BACKEND_PORT || "14000");
 
   return {
     envDir: path.resolve(__dirname, ".."),
+    define: {
+      "import.meta.env.VITE_LOCAL_BACKEND_PORT": JSON.stringify(backendPort),
+    },
     plugins: [react(), tailwindcss()],
     server: {
       port: frontendPort,

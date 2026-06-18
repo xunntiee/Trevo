@@ -1,4 +1,5 @@
-const DEFAULT_LOCAL_BACKEND_PORT = "14000";
+const DEFAULT_LOCAL_BACKEND_PORT =
+  (import.meta.env.VITE_LOCAL_BACKEND_PORT ?? "").trim() || "14000";
 
 function resolveDefaultApiBaseUrl() {
   if (typeof window === "undefined") {

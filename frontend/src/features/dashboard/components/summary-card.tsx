@@ -40,15 +40,15 @@ export function SummaryCard({ title, value, delta, icon: Icon, onClick }: Summar
       tabIndex={onClick ? 0 : undefined}
     >
       <CardContent className="space-y-4 p-5">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-[14px] font-medium text-muted-foreground">{title}</p>
-            <p className="text-[clamp(1.25rem,2vw,1.6rem)] font-semibold leading-tight tracking-tight text-foreground">
+            <p className="text-[clamp(1.15rem,1.6vw,1.35rem)] font-semibold leading-tight tracking-tight text-foreground">
               {value}
             </p>
           </div>
-          <div className="shrink-0 rounded-xl border border-border bg-background p-2.5 shadow-sm">
-            <Icon className="size-5 text-muted-foreground" />
+          <div className="shrink-0 rounded-xl border border-border bg-background p-2 shadow-sm">
+            <Icon className="size-4 text-muted-foreground" />
           </div>
         </div>
         

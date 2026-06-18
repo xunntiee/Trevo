@@ -442,6 +442,27 @@ export async function deleteProduct(context: ApiContext, productId: string) {
   return response.data.data;
 }
 
+export async function uploadImage(context: ApiContext, file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await api.post<
+    ApiEnvelope<{
+      url: string;
+      filename: string;
+      size: number;
+      mimeType: string;
+    }>
+  >("/uploads/image", formData, {
+    ...withContext(context),
+    headers: {
+      ...withContext(context).headers,
+    },
+  });
+
+  return response.data.data;
+}
+
 export async function getStockQuantities(
   context: ApiContext,
   productIds?: string[],

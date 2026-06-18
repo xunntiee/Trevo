@@ -1,0 +1,11 @@
+(storefront_proxy) {
+	encode gzip zstd
+
+	handle /api/* {
+		reverse_proxy {args.0}
+	}
+
+	handle {
+		reverse_proxy {args.1}
+	}
+}

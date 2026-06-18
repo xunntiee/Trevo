@@ -157,11 +157,11 @@ function formatDateLabel(value: string | Date | null | undefined) {
 
 function formatWorkspaceRoleLabel(role: string) {
   if (role === "owner") {
-    return "Chu so huu";
+    return "Chủ sở hữu";
   }
 
   if (role === "member") {
-    return "Thanh vien";
+    return "Thành viên";
   }
 
   return role;
@@ -170,13 +170,23 @@ function formatWorkspaceRoleLabel(role: string) {
 function formatMemberStatusLabel(status: string | null | undefined) {
   switch (status ?? "active") {
     case "inactive":
-      return "Ngung hoat dong";
+      return "Ngưng hoạt động";
     case "probation":
-      return "Thu viec";
+      return "Thử việc";
     case "on-leave":
-      return "Nghi phep";
+      return "Nghỉ phép";
     default:
-      return "Dang lam viec";
+      return "Đang làm việc";
+  }
+}
+
+function formatInvitationStatus(status: string) {
+  switch (status) {
+    case "pending": return "Đang chờ";
+    case "accepted": return "Đã chấp nhận";
+    case "rejected": return "Đã từ chối";
+    case "canceled": return "Đã hủy";
+    default: return status;
   }
 }
 
@@ -951,7 +961,7 @@ export default function SystemOrganizationPage() {
                     Theo dõi các lời mời tham gia workspace và thu hồi lời mời chưa được chấp nhận.
                   </p>
                 </div>
-                <Badge variant="outline">{pendingInvitationCount} pending</Badge>
+                <Badge variant="outline">{pendingInvitationCount} đang chờ</Badge>
               </CardHeader>
               <CardContent className="space-y-4">
                 {canManageMemberLifecycle ? (
@@ -971,7 +981,7 @@ export default function SystemOrganizationPage() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="invite-role">Quyen workspace</Label>
+                      <Label htmlFor="invite-role">Quyền workspace</Label>
                       <Select
                         value={inviteRole}
                         onValueChange={(value: "member" | "owner") => setInviteRole(value)}
@@ -980,8 +990,8 @@ export default function SystemOrganizationPage() {
                           <SelectValue placeholder="Chọn vai trò" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="member">Thanh vien</SelectItem>
-                          <SelectItem value="owner">Chu so huu</SelectItem>
+                          <SelectItem value="member">Thành viên</SelectItem>
+                          <SelectItem value="owner">Chủ sở hữu</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -1005,8 +1015,8 @@ export default function SystemOrganizationPage() {
                 </div>
 
                 <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-sm text-muted-foreground">
-                  Quyen workspace chi dung de xac dinh quyen quan tri nhu `Thanh vien` hoac
-                  `Chu so huu`. Vai tro cong viec noi bo se duoc gan sau trong ho so thanh vien.
+                  Quyền workspace chỉ dùng để xác định quyền quản trị như `Thành viên` hoặc
+                  `Chủ sở hữu`. Vai trò công việc nội bộ sẽ được gán sau trong hồ sơ thành viên.
                 </div>
 
                 {inviteError ? <p className="text-sm text-destructive">{inviteError}</p> : null}
@@ -1020,8 +1030,8 @@ export default function SystemOrganizationPage() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Email</TableHead>
-                        <TableHead>Quyen workspace</TableHead>
-                        <TableHead>Trang thai</TableHead>
+                        <TableHead>Quyền workspace</TableHead>
+                        <TableHead>Trạng thái</TableHead>
                         <TableHead>Tạo lúc</TableHead>
                         <TableHead>Hết hạn</TableHead>
                         {canManageMemberLifecycle ? <TableHead className="text-right">Thao tác</TableHead> : null}
@@ -1037,7 +1047,7 @@ export default function SystemOrganizationPage() {
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline">{invitation.status}</Badge>
+                            <Badge variant="outline">{formatInvitationStatus(invitation.status)}</Badge>
                           </TableCell>
                           <TableCell>{formatDateLabel(invitation.createdAt)}</TableCell>
                           <TableCell>{formatDateLabel(invitation.expiresAt)}</TableCell>
@@ -1088,9 +1098,9 @@ export default function SystemOrganizationPage() {
                         <TableHead>Thành viên</TableHead>
                         <TableHead>Phòng ban</TableHead>
                         <TableHead>Chức danh</TableHead>
-                        <TableHead>Trang thai nhan su</TableHead>
+                        <TableHead>Trạng thái nhân sự</TableHead>
                         <TableHead>Liên hệ</TableHead>
-                        <TableHead>Quyen workspace</TableHead>
+                        <TableHead>Quyền workspace</TableHead>
                         <TableHead>Ngày vào</TableHead>
                         <TableHead className="text-right">Khách hàng</TableHead>
                         <TableHead className="text-right">Đơn hàng</TableHead>
@@ -1231,7 +1241,7 @@ export default function SystemOrganizationPage() {
                           </TableCell>
                           <TableCell>
                             <Badge variant={department.isActive ? "default" : "secondary"}>
-                              {department.isActive ? "active" : "inactive"}
+                              {department.isActive ? "Hoạt động" : "Ngưng hoạt động"}
                             </Badge>
                           </TableCell>
                           <TableCell>{formatDateLabel(department.updatedAt)}</TableCell>
@@ -1330,13 +1340,13 @@ export default function SystemOrganizationPage() {
                           <TableCell className="font-medium">{role.name}</TableCell>
                           <TableCell>
                             <Badge variant={role.isSystem ? "secondary" : "outline"}>
-                              {role.isSystem ? "system" : "custom"}
+                              {role.isSystem ? "Hệ thống" : "Tùy chỉnh"}
                             </Badge>
                           </TableCell>
                           <TableCell>{role.enabledPermissionCount}</TableCell>
                           <TableCell>
                             <Badge variant={role.isActive ? "default" : "secondary"}>
-                              {role.isActive ? "active" : "inactive"}
+                              {role.isActive ? "Hoạt động" : "Ngưng hoạt động"}
                             </Badge>
                           </TableCell>
                           <TableCell>{role.description ?? "-"}</TableCell>

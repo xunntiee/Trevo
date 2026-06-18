@@ -44,7 +44,6 @@ function formatDateLabel(value: string | Date | null | undefined) {
     return "-";
   }
 
-  // Dùng formatter VN consistent thay vì toLocaleDateString() phụ thuộc browser.
   return formatDateOnly(parsed);
 }
 
@@ -82,7 +81,6 @@ export default function OnboardingPage() {
       if (error) {
         showError(error.message || "Không thể tạo không gian làm việc");
       } else if (data) {
-        // Automatically set as active organization
         await authClient.organization.setActive({ organizationId: data.id });
         showSuccess("Tạo không gian làm việc thành công!");
         window.location.href = "/";
@@ -94,7 +92,6 @@ export default function OnboardingPage() {
     }
   };
 
-  // Auto-generate slug from name fluidly
   useEffect(() => {
     if (!userEditedSlug) {
       setOrgSlug(
@@ -123,7 +120,8 @@ export default function OnboardingPage() {
         setInvitations((data ?? []).filter((item) => item.status === "pending"));
       } catch (error) {
         if (active) {
-          showError(error instanceof Error ? error.message : "Không thể tải lời mời");
+          console.warn("Unable to load onboarding invitations", error);
+          setInvitations([]);
         }
       } finally {
         if (active) {
@@ -180,7 +178,7 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10 bg-gray-50 dark:bg-zinc-950">
+    <div className="flex min-h-svh w-full items-center justify-center bg-gray-50 p-6 md:p-10 dark:bg-zinc-950">
       <div className="w-full max-w-md">
         {loadingInvitations ? (
           <Card className="mb-6">

@@ -4,7 +4,7 @@ import { ArrowLeftRight, KeyRound, ShieldAlert, UserRound } from "lucide-react";
 import { showError, showSuccess } from "@/lib/toast-helpers";
 import { useNavigate } from "react-router-dom";
 import { authClient } from "@/lib/auth-client";
-import { accountPasswordFormSchema, accountProfileFormSchema } from "@/lib/form-schemas";
+import { accountProfileFormSchema } from "@/lib/form-schemas";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,6 +33,25 @@ function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: s
     }
   }
   return nextErrors;
+}
+
+function validateStrongPassword(password: string): string | null {
+  if (password.length < 12) {
+    return "Mật khẩu mới phải có ít nhất 12 ký tự.";
+  }
+  if (!/[a-z]/.test(password)) {
+    return "Mật khẩu mới phải có ít nhất 1 chữ thường.";
+  }
+  if (!/[A-Z]/.test(password)) {
+    return "Mật khẩu mới phải có ít nhất 1 chữ hoa.";
+  }
+  if (!/[0-9]/.test(password)) {
+    return "Mật khẩu mới phải có ít nhất 1 chữ số.";
+  }
+  if (!/[^A-Za-z0-9]/.test(password)) {
+    return "Mật khẩu mới phải có ít nhất 1 ký tự đặc biệt.";
+  }
+  return null;
 }
 
 export default function SystemAccountPage() {
@@ -146,9 +165,25 @@ export default function SystemAccountPage() {
   };
 
   const onChangePassword = () => {
-    const parsed = accountPasswordFormSchema.safeParse(passwordForm);
-    if (!parsed.success) {
-      setPasswordErrors(getFieldErrors(parsed.error));
+    const nextErrors: Record<string, string> = {};
+
+    if (!passwordForm.currentPassword.trim()) {
+      nextErrors.currentPassword = "Vui lòng nhập mật khẩu hiện tại.";
+    }
+
+    const passwordError = validateStrongPassword(passwordForm.newPassword);
+    if (passwordError) {
+      nextErrors.newPassword = passwordError;
+    }
+
+    if (!passwordForm.confirmPassword.trim()) {
+      nextErrors.confirmPassword = "Vui lòng xác nhận mật khẩu mới.";
+    } else if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      nextErrors.confirmPassword = "Mật khẩu xác nhận không khớp.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setPasswordErrors(nextErrors);
       return;
     }
 
@@ -226,6 +261,9 @@ export default function SystemAccountPage() {
                   setPasswordForm((current) => ({ ...current, newPassword: event.target.value }))
                 }
               />
+              <p className="text-xs text-muted-foreground">
+                Tối thiểu 12 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
+              </p>
               {passwordErrors.newPassword ? (
                 <p className="text-xs text-destructive">{passwordErrors.newPassword}</p>
               ) : null}
