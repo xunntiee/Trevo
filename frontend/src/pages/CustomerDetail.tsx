@@ -239,7 +239,7 @@ export default function CustomerDetailPage() {
         ]}
       />
       <PageHeader
-        eyebrow="Chi tiết khách hàng"
+        eyebrow="Bán hàng"
         title={customer.name}
         description="Xem hồ sơ liên hệ, loyalty, và lịch sử đơn hàng gần đây của khách hàng."
         actions={

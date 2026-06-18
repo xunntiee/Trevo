@@ -194,7 +194,7 @@ export default function SystemAccountPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Hệ thống"
+        eyebrow="Quản trị"
         title="Tài khoản và truy cập"
         description="Cập nhật hồ sơ hiển thị, xoay vòng thông tin đăng nhập và quản lý tư cách thành viên trong tổ chức."
       />

@@ -179,7 +179,7 @@ export default function PurchaseOrderDetailPage() {
         ]}
       />
       <PageHeader
-        eyebrow="Chi tiết phiếu nhập hàng"
+        eyebrow="Mua hàng"
         title={purchaseOrder.purchaseNumber}
         description={`Nhà cung cấp: ${purchaseOrder.supplier.name}`}
         actions={

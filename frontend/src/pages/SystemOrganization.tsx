@@ -625,7 +625,7 @@ export default function SystemOrganizationPage() {
     return (
       <div className="space-y-4 py-4">
         <PageHeader
-          eyebrow="Hệ thống"
+          eyebrow="Quản trị"
           title="Không gian làm việc"
           description="Hệ thống vai trò đang hoạt động, nhưng tài khoản này chưa được cấp quyền xem mục Hệ thống."
         />
@@ -653,7 +653,7 @@ export default function SystemOrganizationPage() {
     <>
       <div className="space-y-4 py-4">
         <PageHeader
-          eyebrow="Hệ thống"
+          eyebrow="Quản trị"
           title="Không gian làm việc"
           description="Quản lý thông tin doanh nghiệp, cơ cấu tổ chức và vận hành không gian làm việc tại một nơi."
         />

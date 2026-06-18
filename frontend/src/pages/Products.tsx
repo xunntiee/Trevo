@@ -57,7 +57,7 @@ export default function ProductsPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Sản phẩm và kho hàng"
+        eyebrow="Kho vận"
         title="Quản lý danh mục"
         description="Quản lý danh mục, giá cả, tình trạng và thông tin sản phẩm trong một không gian làm việc có cấu trúc."
         actions={

@@ -112,7 +112,7 @@ export default function SystemSettingsPage() {
           googleDriveConnected: !metadata.integrations.googleDriveConnected,
         },
       },
-      successMessage: "Da cap nhat cai dat he thong",
+      successMessage: "Đã cập nhật cài đặt hệ thống",
     });
   };
 
@@ -128,32 +128,32 @@ export default function SystemSettingsPage() {
           webhookSecret: paymentForm.webhookSecret.trim(),
         },
       },
-      successMessage: "Da cap nhat cau hinh SePay cho workspace",
+      successMessage: "Đã cập nhật cấu hình SePay cho workspace",
     });
   };
 
   const copyText = async (value: string) => {
     await navigator.clipboard.writeText(value);
-    showSuccess("Da sao chep");
+    showSuccess("Đã sao chép");
   };
 
   return (
     <div className="py-4 space-y-4">
       <PageBreadcrumb
         items={[
-          { label: "Cai dat", to: "/settings/organization" },
-          { label: "Tich hop & thanh toan" },
+          { label: "Cấu hình", to: "/settings/organization" },
+          { label: "Tích hợp & thanh toán" },
         ]}
       />
       <PageHeader
-        eyebrow="He thong"
-        title="Tich hop va cai dat thanh toan"
-        description="Trevo dang dung SePay QR + webhook cho public order va thanh toan gateway tai POS. Cau hinh theo tung workspace giup tach rieng tai khoan ngan hang va secret thanh toan."
+        eyebrow="Quản trị"
+        title="Tích hợp và cài đặt thanh toán"
+        description="Trevo đang dùng SePay QR + webhook cho public order và thanh toán gateway tại POS. Cấu hình theo từng workspace giúp tách riêng tài khoản ngân hàng và secret thanh toán."
       />
 
       <ApiKeysManager
-        title="Tich hop API key ben ngoai"
-        description="Cap phat va thu hoi khoa truy cap cho trang dich, doi tac hoac script dong bo du lieu ben ngoai."
+        title="Tích hợp API key bên ngoài"
+        description="Cấp phát và thu hồi khóa truy cập cho trang đích, đối tác hoặc script đồng bộ dữ liệu bên ngoài."
       />
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
@@ -162,11 +162,11 @@ export default function SystemSettingsPage() {
             <div>
               <CardTitle className="text-base">Google Drive</CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">
-                Luu trang thai tich hop tai metadata cua to chuc de phuc vu demo he thong.
+                Lưu trạng thái tích hợp tại metadata của tổ chức để phục vụ demo hệ thống.
               </p>
             </div>
             <Badge variant={metadata.integrations.googleDriveConnected ? "default" : "secondary"}>
-              {metadata.integrations.googleDriveConnected ? "Da ket noi" : "Chua ket noi"}
+              {metadata.integrations.googleDriveConnected ? "Đã kết nối" : "Chưa kết nối"}
             </Badge>
           </div>
         </CardHeader>
@@ -174,8 +174,8 @@ export default function SystemSettingsPage() {
           <div className="flex items-start gap-3 text-sm text-muted-foreground">
             <HardDrive className="mt-0.5 size-5" />
             <p>
-              Trang thai tich hop nay phuc vu muc dich demo. Cho thay cach Trevo hien thi cai dat
-              he thong cap to chuc ma chua can them module tai lieu rieng.
+              Trạng thái tích hợp này phục vụ mục đích demo. Cho thấy cách Trevo hiển thị cài đặt
+              hệ thống cấp tổ chức mà chưa cần thêm module tài liệu riêng.
             </p>
           </div>
           <Button
@@ -184,17 +184,17 @@ export default function SystemSettingsPage() {
             disabled={updateMetadata.isPending}
           >
             {metadata.integrations.googleDriveConnected
-              ? "Ngat ket noi"
-              : "Ket noi Google Drive"}
+              ? "Ngắt kết nối"
+              : "Kết nối Google Drive"}
           </Button>
         </CardContent>
       </Card>
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
-          <CardTitle className="text-base">Trang dat hang cong khai</CardTitle>
+          <CardTitle className="text-base">Trang đặt hàng công khai</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Day la link khach hang tu vao de tao public order va thanh toan qua QR SePay.
+            Đây là link khách hàng tự vào để tạo public order và thanh toán qua QR SePay.
           </p>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -218,52 +218,52 @@ export default function SystemSettingsPage() {
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Mau route: <code>/{`{slug}`}/order</code>. Slug hien tai:{" "}
-            <strong>{organization?.slug ?? "chua co slug"}</strong>
+            Mẫu route: <code>/{`{slug}`}/order</code>. Slug hiện tại:{" "}
+            <strong>{organization?.slug ?? "chưa có slug"}</strong>
           </p>
         </CardContent>
       </Card>
 
       <Card className="border-amber-200 bg-amber-50/30 shadow-sm shadow-black/[0.02] dark:border-amber-800/50 dark:bg-amber-950/10">
         <CardHeader className="space-y-3">
-          <CardTitle className="text-base">Cau hinh SePay theo workspace</CardTitle>
+          <CardTitle className="text-base">Cấu hình SePay theo workspace</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label>Phuong thuc thanh toan cong khai</Label>
+            <Label>Phương thức thanh toán công khai</Label>
             <Input value="SePay QR + webhook" readOnly />
             <p className="text-xs text-muted-foreground">
-              Trevo hien thi QR chuyen khoan va doi trang thai don hang khi webhook SePay bao giao
-              dich thanh cong.
+              Trevo hiển thị QR chuyển khoản và đổi trạng thái đơn hàng khi webhook SePay báo giao
+              dịch thành công.
             </p>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="payment-bank-code">Ngan hang</Label>
+              <Label htmlFor="payment-bank-code">Ngân hàng</Label>
               <Input
                 id="payment-bank-code"
-                placeholder="Vi du: MBBank"
+                placeholder="Ví dụ: MBBank"
                 value={paymentForm.bankCode}
                 onChange={(event) =>
-                  setPaymentForm((current) => ({
-                    ...current,
-                    bankCode: event.target.value,
-                  }))
+                    setPaymentForm((current) => ({
+                      ...current,
+                      bankCode: event.target.value,
+                    }))
                 }
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="payment-bank-account">So tai khoan</Label>
+              <Label htmlFor="payment-bank-account">Số tài khoản</Label>
               <Input
                 id="payment-bank-account"
-                placeholder="Tai khoan nhan tien"
+                placeholder="Tài khoản nhận tiền"
                 value={paymentForm.bankAccount}
                 onChange={(event) =>
-                  setPaymentForm((current) => ({
-                    ...current,
-                    bankAccount: event.target.value,
-                  }))
+                    setPaymentForm((current) => ({
+                      ...current,
+                      bankAccount: event.target.value,
+                    }))
                 }
               />
             </div>
@@ -271,16 +271,16 @@ export default function SystemSettingsPage() {
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="payment-account-name">Ten chu tai khoan</Label>
+              <Label htmlFor="payment-account-name">Tên chủ tài khoản</Label>
               <Input
                 id="payment-account-name"
-                placeholder="Ten in hoa khong dau"
+                placeholder="Tên in hoa không dấu"
                 value={paymentForm.accountName}
                 onChange={(event) =>
-                  setPaymentForm((current) => ({
-                    ...current,
-                    accountName: event.target.value,
-                  }))
+                    setPaymentForm((current) => ({
+                      ...current,
+                      accountName: event.target.value,
+                    }))
                 }
               />
             </div>
@@ -291,10 +291,10 @@ export default function SystemSettingsPage() {
                 placeholder="compact"
                 value={paymentForm.qrTemplate}
                 onChange={(event) =>
-                  setPaymentForm((current) => ({
-                    ...current,
-                    qrTemplate: event.target.value,
-                  }))
+                    setPaymentForm((current) => ({
+                      ...current,
+                      qrTemplate: event.target.value,
+                    }))
                 }
               />
             </div>
@@ -306,13 +306,13 @@ export default function SystemSettingsPage() {
               <Input
                 id="payment-webhook-secret"
                 type={showWebhookSecret ? "text" : "password"}
-                placeholder="Nhap secret dung voi cau hinh tren SePay Dashboard"
+                placeholder="Nhập secret đúng với cấu hình trên SePay Dashboard"
                 value={paymentForm.webhookSecret}
                 onChange={(event) =>
-                  setPaymentForm((current) => ({
-                    ...current,
-                    webhookSecret: event.target.value,
-                  }))
+                    setPaymentForm((current) => ({
+                      ...current,
+                      webhookSecret: event.target.value,
+                    }))
                 }
               />
               <Button
@@ -325,8 +325,8 @@ export default function SystemSettingsPage() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Trevo se so khop secret nay voi header Authorization tu webhook SePay cua workspace
-              hien tai.
+              Trevo sẽ so khớp secret này với header Authorization từ webhook SePay của workspace
+              hiện tại.
             </p>
           </div>
 
@@ -336,8 +336,8 @@ export default function SystemSettingsPage() {
               SePay webhook URL theo workspace
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              SePay se goi server-to-server vao URL nay de Trevo xac nhan giao dich va cap nhat
-              paymentStatus cho dung organization.
+              SePay sẽ gọi server-to-server vào URL này để Trevo xác nhận giao dịch và cập nhật
+              paymentStatus cho đúng organization.
             </p>
             <div className="flex gap-2 mt-3">
               <Input value={paymentWebhookUrl} readOnly />
@@ -350,7 +350,7 @@ export default function SystemSettingsPage() {
           <div className="flex justify-end">
             <Button onClick={savePaymentConfig} disabled={!organization || updateMetadata.isPending}>
               <Save className="mr-2 size-4" />
-              Luu cau hinh SePay
+              Lưu cấu hình SePay
             </Button>
           </div>
         </CardContent>

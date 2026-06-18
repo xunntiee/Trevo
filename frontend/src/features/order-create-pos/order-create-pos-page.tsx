@@ -458,7 +458,7 @@ export function OrderCreatePosFeaturePage() {
         ]}
       />
       <PageHeader
-        eyebrow="POS"
+        eyebrow="Bán hàng"
         title="Tạo đơn hàng nội bộ"
         description="Tạo đơn hàng từ danh mục sản phẩm hiện có, phân công phụ trách, và ghi nhận thông tin giao hàng cùng thanh toán."
         actions={

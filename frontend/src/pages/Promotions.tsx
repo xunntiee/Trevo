@@ -457,7 +457,7 @@ export default function PromotionsPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Kinh doanh"
+        eyebrow="Bán hàng"
         title="Khuyến mãi"
         description="Tạo mã giảm giá theo đơn cho POS, kiểm soát thời gian áp dụng, mức giảm tối đa và số lượt sử dụng."
         actions={

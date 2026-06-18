@@ -299,7 +299,7 @@ export default function OrderDetailPage() {
         ]}
       />
       <PageHeader
-        eyebrow="Chi tiết đơn hàng"
+        eyebrow="Bán hàng"
         title={order.orderNumber}
         description={`Tạo ngày ${formatDateTime(order.createdAt)}. Xem toàn bộ thông tin đơn hàng, cập nhật trạng thái và in hóa đơn.`}
         actions={

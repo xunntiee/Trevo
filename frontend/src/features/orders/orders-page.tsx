@@ -308,7 +308,7 @@ export default function OrdersPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Kinh doanh"
+        eyebrow="Bán hàng"
         title="Quản lý đơn hàng"
         description="Xem đơn hàng nội bộ, theo dõi thanh toán và vận chuyển, chuyển nhanh từ danh sách sang chi tiết hoặc hoá đơn."
         actions={

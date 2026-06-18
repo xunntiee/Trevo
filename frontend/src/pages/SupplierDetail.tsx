@@ -109,7 +109,7 @@ export default function SupplierDetailPage() {
         ]}
       />
       <PageHeader
-        eyebrow="Chi tiết nhà cung cấp"
+        eyebrow="Mua hàng"
         title={supplier.name}
         description={
           supplier.code

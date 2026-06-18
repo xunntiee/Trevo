@@ -310,7 +310,7 @@ export default function StockPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Kho hàng"
+        eyebrow="Kho vận"
         title="Quản lý kho"
         description="Ghi nhận nhập, xuất và điều chỉnh tồn kho, đồng thời theo dõi số lượng hiện tại và lịch sử giao dịch."
       />

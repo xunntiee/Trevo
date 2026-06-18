@@ -4,12 +4,15 @@ import {
   Boxes,
   Building2,
   ContactRound,
+  FileText,
   GalleryVerticalEnd,
   LayoutDashboard,
   PackageSearch,
   ReceiptText,
   Settings2,
   ShieldCheck,
+  ShoppingBag,
+  ShoppingCart,
   Store,
   Truck,
   UserRoundCog,
@@ -37,6 +40,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     can("cashflow", "view");
   const canViewCustomers = can("customer", "view");
   const canViewOrders = can("order", "view");
+  const canCreateOrders = can("order", "create");
   const canViewCatalog = can("product", "view") && can("category", "view");
   const canViewSuppliers = can("product", "view");
   const canViewPromotions = can("product", "view");
@@ -62,11 +66,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         ]
       : []),
     {
-      title: "Quản lý bán hàng",
+      title: "Bán hàng",
       icon: ReceiptText,
       children: [
         ...(canViewOrders
-          ? [{ title: "Đơn hàng", url: "/orders", icon: ReceiptText }]
+          ? [{ title: "Đơn bán hàng", url: "/orders", icon: ReceiptText }]
           : []),
         ...(canViewCustomers
           ? [{ title: "Khách hàng", url: "/customers", icon: ContactRound }]
@@ -77,39 +81,50 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       ],
     },
     {
-      title: "Sản phẩm và Kho",
+      title: "Mua hàng",
+      icon: ShoppingCart,
+      children: [
+        ...(canViewSuppliers
+          ? [{ title: "Nhà cung cấp", url: "/suppliers", icon: Store }]
+          : []),
+        ...(canViewStock
+          ? [{ title: "Đơn mua hàng", url: "/purchase-orders", icon: Truck }]
+          : []),
+      ],
+    },
+    {
+      title: "Kho vận",
       icon: Boxes,
       children: [
         ...(canViewCatalog
           ? [{ title: "Sản phẩm", url: "/products", icon: Boxes }]
           : []),
-        ...(canViewSuppliers
-          ? [{ title: "Nhà cung cấp", url: "/suppliers", icon: Store }]
-          : []),
         ...(canViewStock
-          ? [{ title: "Phiếu nhập", url: "/purchase-orders", icon: Truck }]
-          : []),
-        ...(canViewStock
-          ? [{ title: "Kho", url: "/stocks", icon: PackageSearch }]
+          ? [{ title: "Tồn kho", url: "/stocks", icon: PackageSearch }]
           : []),
       ],
     },
     {
-      title: "Dòng tiền",
+      title: "Tài chính",
       icon: Wallet,
-      url: "/cashflow",
+      children: [
+        { title: "Dòng tiền", url: "/cashflow", icon: Wallet },
+        ...(canViewDashboard
+          ? [{ title: "Báo cáo doanh thu", url: "/report/revenue", icon: FileText }]
+          : []),
+      ],
     },
     {
-      title: "Quản trị hệ thống",
+      title: "Quản trị",
       icon: ShieldCheck,
       children: [
         ...(canViewSystemOrganization
           ? [{ title: "Tổ chức", url: "/settings/organization", icon: Building2 }]
           : []),
-        { title: "Cài đặt", url: "/settings/configuration", icon: Settings2 },
+        { title: "Cấu hình", url: "/settings/configuration", icon: Settings2 },
         { title: "Tài khoản", url: "/settings/account", icon: UserRoundCog },
         ...(canViewApiKeys
-          ? [{ title: "API keys", url: "/system/api-keys", icon: ShieldCheck }]
+          ? [{ title: "Khóa API", url: "/system/api-keys", icon: ShieldCheck }]
           : []),
       ],
     },

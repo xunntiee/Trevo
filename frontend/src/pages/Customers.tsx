@@ -424,7 +424,7 @@ export default function CustomersPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Kinh doanh"
+        eyebrow="Bán hàng"
         title="Quản lý khách hàng"
         description="Quản lý thông tin liên hệ để lịch sử đơn hàng, thông tin giao hàng và dữ liệu khách hàng luôn chính xác."
         actions={

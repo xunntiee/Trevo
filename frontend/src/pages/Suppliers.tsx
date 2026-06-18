@@ -338,7 +338,7 @@ export default function SuppliersPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Sản phẩm và kho"
+        eyebrow="Mua hàng"
         title="Nhà cung cấp"
         description="Quản lý đầu mối nhập hàng, liên hệ mua hàng và gắn supplier trực tiếp vào sản phẩm."
         actions={

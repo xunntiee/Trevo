@@ -345,7 +345,7 @@ export default function PurchaseOrdersPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Sản phẩm và kho"
+        eyebrow="Mua hàng"
         title="Phiếu nhập hàng"
         description="Tạo phiếu nhập theo nhà cung cấp, nhận hàng để tự động nhập kho và ghi nhận chi phí vốn."
         actions={

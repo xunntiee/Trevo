@@ -23,7 +23,7 @@ export default function SystemDocumentsPage() {
   return (
     <div className="space-y-4 py-4">
       <PageHeader
-        eyebrow="Hệ thống"
+        eyebrow="Quản trị"
         title="Tài liệu và tham chiếu"
         description="Tập hợp liên kết vận hành, tài liệu tham khảo demo và endpoint sao chép nhanh cho tổ chức hiện tại."
       />
