@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, FileText, Package2, UserRoundPlus } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { StatePanel } from "@/components/state-panel";
 import { Button } from "@/components/ui/button";
 import { useApiContext } from "@/hooks/use-api-context";
@@ -36,15 +36,89 @@ import {
   PERIOD_OPTIONS,
 } from "./utils";
 
+function formatDateParam(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function parseDateParam(value: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = new Date(`${value}T00:00:00`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function resolveDashboardRangeParams(searchParams: URLSearchParams) {
+  const from = parseDateParam(searchParams.get("from"));
+  const to = parseDateParam(searchParams.get("to"));
+
+  if (from && to) {
+    return {
+      period: "month" as PeriodPreset,
+      customRange: { from, to },
+    };
+  }
+
+  switch (searchParams.get("range")) {
+    case "today":
+      return { period: "today" as PeriodPreset, customRange: null };
+    case "this_week":
+      return { period: "week" as PeriodPreset, customRange: null };
+    case "this_month":
+      return { period: "month" as PeriodPreset, customRange: null };
+    case "this_quarter":
+      return { period: "quarter" as PeriodPreset, customRange: null };
+    case "this_year":
+      return { period: "year" as PeriodPreset, customRange: null };
+    case "last_30_days": {
+      const toDate = new Date();
+      const fromDate = new Date();
+      fromDate.setDate(fromDate.getDate() - 29);
+      return {
+        period: "month" as PeriodPreset,
+        customRange: { from: fromDate, to: toDate },
+      };
+    }
+    default:
+      return { period: "month" as PeriodPreset, customRange: null };
+  }
+}
+
+function mapPeriodToRouteRange(period: PeriodPreset) {
+  switch (period) {
+    case "today":
+      return "today";
+    case "week":
+      return "this_week";
+    case "month":
+      return "this_month";
+    case "quarter":
+      return "this_quarter";
+    case "year":
+      return "this_year";
+    default:
+      return "this_month";
+  }
+}
+
 export function DashboardFeaturePage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchKey = searchParams.toString();
   const { context, isPending } = useApiContext();
   const { can, isPending: accessPending } = useWorkspaceAccess();
-  const [period, setPeriod] = useState<PeriodPreset>("month");
+  const initialRange = useMemo(
+    () => resolveDashboardRangeParams(searchParams),
+    [searchKey],
+  );
+  const [period, setPeriod] = useState<PeriodPreset>(initialRange.period);
   const [salesMetric, setSalesMetric] = useState<ChartMetric>("revenue");
   const [cashflowMetric, setCashflowMetric] = useState<ChartMetric>("cashNet");
   // customRange: khoảng ngày tuỳ chỉnh — khi set sẽ ghi đè preset
-  const [customRange, setCustomRange] = useState<{ from: Date; to: Date } | null>(null);
+  const [customRange, setCustomRange] = useState<{ from: Date; to: Date } | null>(
+    initialRange.customRange,
+  );
   const windowRange = useMemo(
     () => customRange ? buildCustomRange(customRange.from, customRange.to) : buildWindowRange(period),
     [period, customRange]
@@ -132,6 +206,35 @@ export function DashboardFeaturePage() {
       };
     });
   }, [chartQuery.data, previousChartQuery.data]);
+
+  useEffect(() => {
+    const nextRange = resolveDashboardRangeParams(searchParams);
+    setPeriod(nextRange.period);
+    setCustomRange(nextRange.customRange);
+  }, [searchKey]);
+
+  function updateDashboardSearch(next: {
+    period?: PeriodPreset;
+    customRange?: { from: Date; to: Date } | null;
+  }) {
+    const params = new URLSearchParams(searchParams);
+
+    if (next.customRange) {
+      params.set("range", "custom");
+      params.set("from", formatDateParam(next.customRange.from));
+      params.set("to", formatDateParam(next.customRange.to));
+    } else if (next.period) {
+      params.set("range", mapPeriodToRouteRange(next.period));
+      params.delete("from");
+      params.delete("to");
+    } else {
+      params.delete("range");
+      params.delete("from");
+      params.delete("to");
+    }
+
+    setSearchParams(params, { replace: true });
+  }
 
   if (isPending || accessPending) {
     return <DashboardSkeleton />;
@@ -228,13 +331,23 @@ export function DashboardFeaturePage() {
               options={PERIOD_OPTIONS}
               value={customRange ? "" : period}
               onChange={(value) => {
+                const nextPeriod = value as PeriodPreset;
                 setCustomRange(null);
-                setPeriod(value as PeriodPreset);
+                setPeriod(nextPeriod);
+                updateDashboardSearch({ period: nextPeriod, customRange: null });
               }}
             />
             <DashboardDateRangePicker
               value={customRange}
-              onChange={setCustomRange}
+              onChange={(nextRange) => {
+                setCustomRange(nextRange);
+                if (nextRange) {
+                  updateDashboardSearch({ customRange: nextRange });
+                  return;
+                }
+
+                updateDashboardSearch({ period });
+              }}
             />
           </div>
         </div>

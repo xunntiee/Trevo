@@ -14,6 +14,7 @@ import cashflowRouter from "../modules/cashflow/cashflow.route";
 import apiKeyRouter from "../modules/api-key/api-key.route";
 import workspaceRouter from "../modules/workspace/workspace.route";
 import uploadRouter from "../modules/upload/upload.route";
+import aiAssistantRouter from "../modules/ai-assistant/ai-assistant.route";
 
 const v1Router = Router();
 
@@ -40,5 +41,6 @@ v1Router.use("/cashflow", cashflowRouter);
 v1Router.use("/api-keys", apiKeyRouter);
 v1Router.use("/workspace", workspaceRouter);
 v1Router.use("/uploads", uploadRouter);
+v1Router.use("/ai", aiAssistantRouter);
 
 export default v1Router;

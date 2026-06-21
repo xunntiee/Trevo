@@ -27,6 +27,7 @@ export const openApiDocument = {
   tags: [
     { name: "Health", description: "Health probes for dashboards and orchestrators" },
     { name: "Internal", description: "Session-based APIs used by Trevo frontend" },
+    { name: "AI Assistant", description: "Tenant-scoped assistant conversations and safe read tools" },
     { name: "Public", description: "Public storefront APIs used without login" },
     { name: "External", description: "API key-protected integration APIs" },
   ],
@@ -417,6 +418,47 @@ export const openApiDocument = {
               },
             },
           },
+        },
+      },
+    },
+    "/api/v1/ai/chat": {
+      post: {
+        tags: ["AI Assistant"],
+        summary: "Ask the tenant-scoped Trevo assistant",
+        description:
+          "The organization is resolved from the verified organization header and session membership. The request body cannot select a tenant.",
+        security: [{ SessionCookie: [] }, { OrganizationHeader: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  message: { type: "string", minLength: 1, maxLength: 1000 },
+                  conversationId: { type: "string", format: "uuid" },
+                  pageContext: { type: "string", maxLength: 120 },
+                },
+                required: ["message"],
+                additionalProperties: false,
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Assistant response with conversation ID" },
+          "403": { description: "The user lacks permission for the selected data tool" },
+          "404": { description: "Conversation does not belong to the current user and organization" },
+        },
+      },
+    },
+    "/api/v1/ai/conversations": {
+      get: {
+        tags: ["AI Assistant"],
+        summary: "List the current user's conversations in the active organization",
+        security: [{ SessionCookie: [] }, { OrganizationHeader: [] }],
+        responses: {
+          "200": { description: "Tenant- and user-scoped conversation list" },
         },
       },
     },

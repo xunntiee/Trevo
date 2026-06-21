@@ -37,6 +37,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { loyaltyEnabled } from "@/lib/feature-flags";
 
 function InfoItem({ label, value }: { label: string; value: string }) {
   return (
@@ -241,7 +242,11 @@ export default function CustomerDetailPage() {
       <PageHeader
         eyebrow="Bán hàng"
         title={customer.name}
-        description="Xem hồ sơ liên hệ, loyalty, và lịch sử đơn hàng gần đây của khách hàng."
+        description={
+          loyaltyEnabled
+            ? "Xem hồ sơ liên hệ, loyalty, và lịch sử đơn hàng gần đây của khách hàng."
+            : "Xem hồ sơ liên hệ và lịch sử đơn hàng gần đây của khách hàng."
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline">
@@ -250,12 +255,14 @@ export default function CustomerDetailPage() {
                 Quay lại danh sách
               </Link>
             </Button>
-            <Button
-              onClick={() => setIsRedeemDialogOpen(true)}
-              disabled={availablePoints <= 0}
-            >
-              Đổi điểm
-            </Button>
+            {loyaltyEnabled ? (
+              <Button
+                onClick={() => setIsRedeemDialogOpen(true)}
+                disabled={availablePoints <= 0}
+              >
+                Đổi điểm
+              </Button>
+            ) : null}
           </div>
         }
       />
@@ -279,8 +286,12 @@ export default function CustomerDetailPage() {
             label="PT thanh toán ưa thích"
             value={customer.preferredPaymentMethod || "-"}
           />
-          <InfoItem label="Hạng thành viên" value={customer.loyaltyTier || "-"} />
-          <InfoItem label="Điểm tích lũy" value={String(customer.loyaltyPoints ?? 0)} />
+          {loyaltyEnabled ? (
+            <InfoItem label="Hạng thành viên" value={customer.loyaltyTier || "-"} />
+          ) : null}
+          {loyaltyEnabled ? (
+            <InfoItem label="Điểm tích lũy" value={String(customer.loyaltyPoints ?? 0)} />
+          ) : null}
           <InfoItem
             label="Công nợ hiện tại"
             value={formatCurrency(customer.currentDebt ?? 0)}
@@ -307,94 +318,98 @@ export default function CustomerDetailPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
-        <CardHeader className="gap-2">
-          <CardTitle className="text-base">Tier benefits</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Quy tắc loyalty hiện tại: 1 điểm cho mỗi 10.000 VND thanh toán thành
-            công. Hạng hiện tại của khách: {activeTier.tier}.
-          </p>
-        </CardHeader>
-        <CardContent className="grid gap-3 xl:grid-cols-4">
-          {loyaltyTierBenefits.map((tier) => {
-            const isActive = activeTier.tier === tier.tier;
+      {loyaltyEnabled ? (
+        <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+          <CardHeader className="gap-2">
+            <CardTitle className="text-base">Tier benefits</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Quy tắc loyalty hiện tại: 1 điểm cho mỗi 10.000 VND thanh toán thành
+              công. Hạng hiện tại của khách: {activeTier.tier}.
+            </p>
+          </CardHeader>
+          <CardContent className="grid gap-3 xl:grid-cols-4">
+            {loyaltyTierBenefits.map((tier) => {
+              const isActive = activeTier.tier === tier.tier;
 
-            return (
-              <div
-                key={tier.tier}
-                className={`rounded-xl border p-4 ${
-                  isActive
-                    ? "border-primary bg-primary/5 shadow-sm"
-                    : "border-border/70"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold">{tier.tier}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Mốc từ {tier.minimumPoints} điểm
-                    </p>
+              return (
+                <div
+                  key={tier.tier}
+                  className={`rounded-xl border p-4 ${
+                    isActive
+                      ? "border-primary bg-primary/5 shadow-sm"
+                      : "border-border/70"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold">{tier.tier}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Mốc từ {tier.minimumPoints} điểm
+                      </p>
+                    </div>
+                    {isActive ? (
+                      <span className="rounded-full bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground">
+                        Đang áp dụng
+                      </span>
+                    ) : null}
                   </div>
-                  {isActive ? (
-                    <span className="rounded-full bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground">
-                      Đang áp dụng
-                    </span>
-                  ) : null}
+                  <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+                    {tier.benefits.map((benefit) => (
+                      <li key={benefit}>{benefit}</li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-                  {tier.benefits.map((benefit) => (
-                    <li key={benefit}>{benefit}</li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </CardContent>
-      </Card>
+              );
+            })}
+          </CardContent>
+        </Card>
+      ) : null}
 
-      <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
-        <CardHeader>
-          <CardTitle className="text-base">Lịch sử điểm loyalty</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Thời gian</TableHead>
-                <TableHead>Loại</TableHead>
-                <TableHead className="text-right">Biến động</TableHead>
-                <TableHead className="text-right">Số dư sau</TableHead>
-                <TableHead>Ghi chú</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loyaltyEntries.length === 0 ? (
+      {loyaltyEnabled ? (
+        <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+          <CardHeader>
+            <CardTitle className="text-base">Lịch sử điểm loyalty</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={5} className="h-20 text-center text-muted-foreground">
-                    Khách hàng chưa có lịch sử loyalty.
-                  </TableCell>
+                  <TableHead>Thời gian</TableHead>
+                  <TableHead>Loại</TableHead>
+                  <TableHead className="text-right">Biến động</TableHead>
+                  <TableHead className="text-right">Số dư sau</TableHead>
+                  <TableHead>Ghi chú</TableHead>
                 </TableRow>
-              ) : (
-                loyaltyEntries.map((entry) => (
-                  <TableRow key={entry.id}>
-                    <TableCell>{formatDateTime(entry.createdAt)}</TableCell>
-                    <TableCell>{getLoyaltyEntryLabel(entry.entryType)}</TableCell>
-                    <TableCell
-                      className={`text-right font-medium ${
-                        entry.points >= 0 ? "text-emerald-600" : "text-rose-600"
-                      }`}
-                    >
-                      {formatLoyaltyDelta(entry.points)}
+              </TableHeader>
+              <TableBody>
+                {loyaltyEntries.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="h-20 text-center text-muted-foreground">
+                      Khách hàng chưa có lịch sử loyalty.
                     </TableCell>
-                    <TableCell className="text-right">{entry.balanceAfter}</TableCell>
-                    <TableCell>{entry.note || "-"}</TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+                ) : (
+                  loyaltyEntries.map((entry) => (
+                    <TableRow key={entry.id}>
+                      <TableCell>{formatDateTime(entry.createdAt)}</TableCell>
+                      <TableCell>{getLoyaltyEntryLabel(entry.entryType)}</TableCell>
+                      <TableCell
+                        className={`text-right font-medium ${
+                          entry.points >= 0 ? "text-emerald-600" : "text-rose-600"
+                        }`}
+                      >
+                        {formatLoyaltyDelta(entry.points)}
+                      </TableCell>
+                      <TableCell className="text-right">{entry.balanceAfter}</TableCell>
+                      <TableCell>{entry.note || "-"}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>
@@ -446,72 +461,74 @@ export default function CustomerDetailPage() {
         </CardContent>
       </Card>
 
-      <Dialog
-        open={isRedeemDialogOpen}
-        onOpenChange={(open) => {
-          setIsRedeemDialogOpen(open);
-          if (!open && !redeemMutation.isPending) {
-            setRedeemPoints("");
-            setRedeemNote("");
-          }
-        }}
-      >
-        <SafeDialogContent isDirty={isRedeemFormDirty} className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Đổi điểm loyalty</DialogTitle>
-            <DialogDescription>
-              Ghi nhận một lần đổi điểm thủ công cho khách hàng này. Hệ thống sẽ
-              lưu vào loyalty ledger và cập nhật lại hạng thành viên.
-            </DialogDescription>
-          </DialogHeader>
+      {loyaltyEnabled ? (
+        <Dialog
+          open={isRedeemDialogOpen}
+          onOpenChange={(open) => {
+            setIsRedeemDialogOpen(open);
+            if (!open && !redeemMutation.isPending) {
+              setRedeemPoints("");
+              setRedeemNote("");
+            }
+          }}
+        >
+          <SafeDialogContent isDirty={isRedeemFormDirty} className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Đổi điểm loyalty</DialogTitle>
+              <DialogDescription>
+                Ghi nhận một lần đổi điểm thủ công cho khách hàng này. Hệ thống sẽ
+                lưu vào loyalty ledger và cập nhật lại hạng thành viên.
+              </DialogDescription>
+            </DialogHeader>
 
-          <form className="space-y-4" onSubmit={handleRedeemSubmit}>
-            <div className="rounded-xl border border-border/70 bg-muted/30 p-4">
-              <p className="text-sm text-muted-foreground">Số điểm khả dụng</p>
-              <p className="mt-1 text-2xl font-semibold">{availablePoints}</p>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Hạng hiện tại: {customer.loyaltyTier || "Member"}
-              </p>
-            </div>
+            <form className="space-y-4" onSubmit={handleRedeemSubmit}>
+              <div className="rounded-xl border border-border/70 bg-muted/30 p-4">
+                <p className="text-sm text-muted-foreground">Số điểm khả dụng</p>
+                <p className="mt-1 text-2xl font-semibold">{availablePoints}</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Hạng hiện tại: {customer.loyaltyTier || "Member"}
+                </p>
+              </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="redeem-points">Số điểm đổi</Label>
-              <IntegerInput
-                id="redeem-points"
-                min={1}
-                value={redeemPoints === "" ? "" : Number(redeemPoints)}
-                onChange={(v) => setRedeemPoints(v === undefined ? "" : String(v))}
-                placeholder="Nhập số điểm cần đổi"
-              />
-            </div>
+              <div className="space-y-2">
+                <Label htmlFor="redeem-points">Số điểm đổi</Label>
+                <IntegerInput
+                  id="redeem-points"
+                  min={1}
+                  value={redeemPoints === "" ? "" : Number(redeemPoints)}
+                  onChange={(v) => setRedeemPoints(v === undefined ? "" : String(v))}
+                  placeholder="Nhập số điểm cần đổi"
+                />
+              </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="redeem-note">Ghi chú</Label>
-              <Textarea
-                id="redeem-note"
-                value={redeemNote}
-                onChange={(event) => setRedeemNote(event.target.value)}
-                placeholder="Ví dụ: Đổi điểm cho ưu đãi sinh nhật"
-                rows={4}
-              />
-            </div>
+              <div className="space-y-2">
+                <Label htmlFor="redeem-note">Ghi chú</Label>
+                <Textarea
+                  id="redeem-note"
+                  value={redeemNote}
+                  onChange={(event) => setRedeemNote(event.target.value)}
+                  placeholder="Ví dụ: Đổi điểm cho ưu đãi sinh nhật"
+                  rows={4}
+                />
+              </div>
 
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsRedeemDialogOpen(false)}
-                disabled={redeemMutation.isPending}
-              >
-                Hủy
-              </Button>
-              <Button type="submit" disabled={redeemMutation.isPending || availablePoints <= 0}>
-                {redeemMutation.isPending ? "Đang xử lý..." : "Xác nhận đổi điểm"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </SafeDialogContent>
-      </Dialog>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsRedeemDialogOpen(false)}
+                  disabled={redeemMutation.isPending}
+                >
+                  Hủy
+                </Button>
+                <Button type="submit" disabled={redeemMutation.isPending || availablePoints <= 0}>
+                  {redeemMutation.isPending ? "Đang xử lý..." : "Xác nhận đổi điểm"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </SafeDialogContent>
+        </Dialog>
+      ) : null}
     </div>
   );
 }

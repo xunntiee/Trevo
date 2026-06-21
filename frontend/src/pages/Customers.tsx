@@ -54,6 +54,7 @@ import {
   updateCustomer,
 } from "@/lib/api-client";
 import { buildExportFilename, exportToCsv } from "@/lib/export-csv";
+import { loyaltyEnabled } from "@/lib/feature-flags";
 import { customerFormSchema } from "@/lib/form-schemas";
 
 function getFieldErrors(error: { issues: Array<{ path: PropertyKey[]; message: string }> }) {
@@ -451,8 +452,12 @@ export default function CustomersPage() {
                   { header: "Địa chỉ", value: (c) => c.address ?? "" },
                   { header: "Công ty", value: (c) => c.companyName ?? "" },
                   { header: "Mã số thuế", value: (c) => c.taxCode ?? "" },
-                  { header: "Hạng thành viên", value: (c) => c.loyaltyTier ?? "" },
-                  { header: "Điểm tích lũy", value: (c) => c.loyaltyPoints ?? 0 },
+                  ...(loyaltyEnabled
+                    ? [
+                        { header: "Hạng thành viên", value: (c: Customer) => c.loyaltyTier ?? "" },
+                        { header: "Điểm tích lũy", value: (c: Customer) => c.loyaltyPoints ?? 0 },
+                      ]
+                    : []),
                   { header: "Công nợ", value: (c) => c.currentDebt ?? 0, format: "currency" },
                   { header: "Hạn mức", value: (c) => c.creditLimit ?? 0, format: "currency" },
                   { header: "Ngày tạo", value: (c) => c.createdAt, format: "datetime" },
@@ -843,34 +848,38 @@ export default function CustomersPage() {
                   placeholder="0"
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="customer-loyalty-tier">Hạng thành viên</Label>
-                <Input
-                  id="customer-loyalty-tier"
-                  value={loyaltyTier}
-                  readOnly
-                  placeholder="Tự động cập nhật"
-                  className="bg-muted/40"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Tự động cập nhật từ tổng giá trị các đơn hàng đã thanh toán.
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="customer-loyalty-points">Điểm tích lũy</Label>
-                <IntegerInput
-                  id="customer-loyalty-points"
-                  min={0}
-                  value={loyaltyPoints === "" ? "" : Number(loyaltyPoints)}
-                  onChange={() => {}}
-                  readOnly
-                  placeholder="0"
-                  className="bg-muted/40"
-                />
-                <p className="text-xs text-muted-foreground">
-                  1 điểm cho mỗi 10.000 VND doanh thu hợp lệ của khách hàng.
-                </p>
-              </div>
+              {loyaltyEnabled ? (
+                <div className="space-y-2">
+                  <Label htmlFor="customer-loyalty-tier">Hạng thành viên</Label>
+                  <Input
+                    id="customer-loyalty-tier"
+                    value={loyaltyTier}
+                    readOnly
+                    placeholder="Tự động cập nhật"
+                    className="bg-muted/40"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Tự động cập nhật từ tổng giá trị các đơn hàng đã thanh toán.
+                  </p>
+                </div>
+              ) : null}
+              {loyaltyEnabled ? (
+                <div className="space-y-2">
+                  <Label htmlFor="customer-loyalty-points">Điểm tích lũy</Label>
+                  <IntegerInput
+                    id="customer-loyalty-points"
+                    min={0}
+                    value={loyaltyPoints === "" ? "" : Number(loyaltyPoints)}
+                    onChange={() => {}}
+                    readOnly
+                    placeholder="0"
+                    className="bg-muted/40"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    1 điểm cho mỗi 10.000 VND doanh thu hợp lệ của khách hàng.
+                  </p>
+                </div>
+              ) : null}
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="customer-notes">Ghi chú nội bộ</Label>
                 <Textarea

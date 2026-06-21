@@ -141,6 +141,13 @@
       "when": 1781865000000,
       "tag": "0019_purchase_order_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1782028800000,
+      "tag": "0020_ai_assistant",
+      "breakpoints": true
     }
   ]
 }

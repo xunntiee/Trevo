@@ -18,6 +18,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { TrevoAssistant } from "@/features/ai-assistant/trevo-assistant";
 
 const pageTitles: Record<string, string> = {
   "/": "Tổng quan",
@@ -128,6 +129,7 @@ export default function DashboardLayout() {
             <Outlet />
           </div>
         </div>
+        <TrevoAssistant />
       </SidebarInset>
     </SidebarProvider>
   );

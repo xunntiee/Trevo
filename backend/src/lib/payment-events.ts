@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db";
 import { paymentEvents } from "../db/schema";
+import { env } from "../config/env";
 import { createOrderIncomeIfMissingTx, createOrderRefundExpenseIfMissingTx } from "./order-income";
 import { syncCustomerLoyaltyTx } from "../modules/customer/customer-loyalty";
 import { logger } from "./logger";
@@ -76,7 +77,7 @@ export async function processPaymentEvent(eventId: string) {
           orderId: payload.orderId,
         });
 
-        if (payload.customerId) {
+        if (env.LOYALTY_ENABLED && payload.customerId) {
           await syncCustomerLoyaltyTx(tx, {
             organizationId: payload.organizationId,
             customerId: payload.customerId,
@@ -95,7 +96,7 @@ export async function processPaymentEvent(eventId: string) {
           reason: "Hoàn tiền sau callback payment",
         });
 
-        if (payload.customerId) {
+        if (env.LOYALTY_ENABLED && payload.customerId) {
           await syncCustomerLoyaltyTx(tx, {
             organizationId: payload.organizationId,
             customerId: payload.customerId,

@@ -774,6 +774,120 @@ export const apiKeys = pgTable(
   ]
 );
 
+export const aiConversations = pgTable(
+  "ai_conversations",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("ai_conversations_organization_id_idx").on(table.organizationId),
+    index("ai_conversations_user_id_idx").on(table.userId),
+    index("ai_conversations_last_message_at_idx").on(table.lastMessageAt),
+  ]
+);
+
+export const aiMessages = pgTable(
+  "ai_messages",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => aiConversations.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    content: text("content").notNull(),
+    metadata: jsonb("metadata"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("ai_messages_conversation_id_idx").on(table.conversationId),
+    index("ai_messages_organization_id_idx").on(table.organizationId),
+    index("ai_messages_created_at_idx").on(table.createdAt),
+  ]
+);
+
+export const aiToolCalls = pgTable(
+  "ai_tool_calls",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => aiConversations.id, { onDelete: "cascade" }),
+    messageId: text("message_id")
+      .notNull()
+      .references(() => aiMessages.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    toolName: text("tool_name").notNull(),
+    input: jsonb("input"),
+    output: jsonb("output"),
+    status: text("status").notNull(),
+    error: text("error"),
+    durationMs: integer("duration_ms"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("ai_tool_calls_conversation_id_idx").on(table.conversationId),
+    index("ai_tool_calls_message_id_idx").on(table.messageId),
+    index("ai_tool_calls_organization_id_idx").on(table.organizationId),
+    index("ai_tool_calls_tool_name_idx").on(table.toolName),
+  ]
+);
+
+export const aiFeedback = pgTable(
+  "ai_feedback",
+  {
+    id: text("id").primaryKey(),
+    messageId: text("message_id")
+      .notNull()
+      .references(() => aiMessages.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    rating: text("rating").notNull(),
+    comment: text("comment"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("ai_feedback_message_user_uidx").on(
+      table.messageId,
+      table.userId
+    ),
+    index("ai_feedback_organization_id_idx").on(table.organizationId),
+  ]
+);
+
 // Soft stock reservation cho public/gateway orders đang chờ thanh toán.
 // Order create → INSERT reservation (không trừ stock thật).
 // Payment paid → mark consumed_at + actual stock-out.

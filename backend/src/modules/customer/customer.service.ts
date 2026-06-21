@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db";
+import { env } from "../../config/env";
 import { customers, loyaltyLedger, orders } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { HttpError } from "../../lib/http-error";
@@ -169,24 +170,26 @@ export async function getCustomerByIdService(
         createdAt: true,
       },
     }),
-    db.query.loyaltyLedger.findMany({
-      where: and(
-        eq(loyaltyLedger.organizationId, organizationId),
-        eq(loyaltyLedger.customerId, customer.id)
-      ),
-      orderBy: [desc(loyaltyLedger.createdAt)],
-      limit: 20,
-      columns: {
-        id: true,
-        entryType: true,
-        referenceType: true,
-        referenceId: true,
-        points: true,
-        balanceAfter: true,
-        note: true,
-        createdAt: true,
-      },
-    }),
+    env.LOYALTY_ENABLED
+      ? db.query.loyaltyLedger.findMany({
+          where: and(
+            eq(loyaltyLedger.organizationId, organizationId),
+            eq(loyaltyLedger.customerId, customer.id)
+          ),
+          orderBy: [desc(loyaltyLedger.createdAt)],
+          limit: 20,
+          columns: {
+            id: true,
+            entryType: true,
+            referenceType: true,
+            referenceId: true,
+            points: true,
+            balanceAfter: true,
+            note: true,
+            createdAt: true,
+          },
+        })
+      : Promise.resolve([]),
     db
       .select({
         orderCount: sql<number>`count(*)`,
@@ -367,6 +370,10 @@ export async function deleteCustomerService(
 }
 
 export async function redeemCustomerLoyaltyService(input: RedeemCustomerLoyaltyInput) {
+  if (!env.LOYALTY_ENABLED) {
+    throw new HttpError(404, "Loyalty is disabled");
+  }
+
   const access = await resolveAccess(
     input.organizationId,
     input.userId,

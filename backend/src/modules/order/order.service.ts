@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db";
+import { env } from "../../config/env";
 import {
   auditLogs,
   customers,
@@ -549,7 +550,7 @@ export async function createOrderService(input: CreateOrderInput) {
         userId: access.userId,
       });
 
-      if (customerId) {
+      if (env.LOYALTY_ENABLED && customerId) {
         await syncCustomerLoyaltyTx(tx, {
           createdBy: access.userId,
           organizationId,
@@ -908,6 +909,7 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
     }
 
     if (
+      env.LOYALTY_ENABLED &&
       existing.customerId &&
       (existing.paymentStatus !== nextPaymentStatus || existing.status !== nextStatus)
     ) {
@@ -1078,7 +1080,7 @@ export async function returnOrderService(input: ReturnOrderInput) {
         );
     }
 
-    if (existing.customerId) {
+    if (env.LOYALTY_ENABLED && existing.customerId) {
       await syncCustomerLoyaltyTx(tx, {
         createdBy: access.userId,
         organizationId,

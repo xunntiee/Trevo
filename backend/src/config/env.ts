@@ -27,6 +27,7 @@ const defaultLocalBackendPort = Number(process.env.BACKEND_PORT ?? "14000");
 const defaultLocalFrontendPort = Number(process.env.FRONTEND_PORT ?? "17617");
 const defaultLocalAppBaseUrl = `http://localhost:${defaultLocalBackendPort}`;
 const defaultLocalFrontendBaseUrl = `http://127.0.0.1:${defaultLocalFrontendPort}`;
+const defaultAiProvider = process.env.GEMINI_API_KEY ? "gemini" : "rule_based";
 
 const envSchema = z.object({
   NODE_ENV: z
@@ -92,6 +93,16 @@ const envSchema = z.object({
 
   // Frontend URL for building links in emails
   FRONTEND_BASE_URL: z.string().url().default(defaultLocalFrontendBaseUrl),
+  AI_PROVIDER: z.enum(["rule_based", "gemini"]).default(defaultAiProvider),
+  GEMINI_API_KEY: z.preprocess((val) => (val === "" ? undefined : val), z.string().optional()),
+  GEMINI_MODEL: z.string().default("gemini-2.5-flash-lite"),
+  AI_MAX_HISTORY_MESSAGES: z.coerce.number().int().positive().default(10),
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(700),
+  AI_TEMPERATURE: z.coerce.number().min(0).max(2).default(0.2),
+  LOYALTY_ENABLED: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .default("false"),
 
   // Timezone dùng cho mọi day-bucket aggregation (dashboard, daily metrics).
   // Postgres server thường ở UTC; user VN ở UTC+7. Nếu không set TZ explicit,
