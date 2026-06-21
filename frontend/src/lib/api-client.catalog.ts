@@ -74,7 +74,13 @@ export async function listPurchaseOrders(
     limit?: number;
     search?: string;
     supplierId?: string;
-    status?: "draft" | "received" | "cancelled" | "all";
+    status?:
+      | "draft"
+      | "ordered"
+      | "partially_received"
+      | "received"
+      | "cancelled"
+      | "all";
   },
 ) {
   const response = await api.get<
@@ -128,10 +134,31 @@ export async function createPurchaseOrder(
   return response.data.data;
 }
 
-export async function receivePurchaseOrder(context: ApiContext, purchaseOrderId: string) {
+export async function markPurchaseOrderOrdered(
+  context: ApiContext,
+  purchaseOrderId: string,
+) {
+  const response = await api.post<ApiEnvelope<PurchaseOrderDetail>>(
+    `/purchase-orders/${purchaseOrderId}/order`,
+    {},
+    withContext(context),
+  );
+  return response.data.data;
+}
+
+export async function receivePurchaseOrder(
+  context: ApiContext,
+  purchaseOrderId: string,
+  payload?: {
+    items?: Array<{
+      itemId: string;
+      quantity: number;
+    }>;
+  },
+) {
   const response = await api.post<ApiEnvelope<PurchaseOrderDetail>>(
     `/purchase-orders/${purchaseOrderId}/receive`,
-    {},
+    payload ?? {},
     withContext(context),
   );
   return response.data.data;

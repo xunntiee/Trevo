@@ -16,7 +16,9 @@ export const listPurchaseOrdersQuerySchema = z.object({
   limit: z.coerce.number().int().positive().max(100).optional(),
   search: z.string().trim().optional(),
   supplierId: z.string().trim().optional(),
-  status: z.enum(["draft", "received", "cancelled"]).optional(),
+  status: z
+    .enum(["draft", "ordered", "partially_received", "received", "cancelled"])
+    .optional(),
 });
 
 export const createPurchaseOrderBodySchema = z
@@ -46,5 +48,33 @@ export const createPurchaseOrderBodySchema = z
         });
       }
       seenProductIds.add(item.productId);
+    });
+  });
+
+export const receivePurchaseOrderBodySchema = z
+  .object({
+    items: z
+      .array(
+        z.object({
+          itemId: z.string().trim().min(1),
+          quantity: z.number().int().positive(),
+        })
+      )
+      .min(1)
+      .max(100)
+      .optional(),
+  })
+  .superRefine((value, ctx) => {
+    const seenItemIds = new Set<string>();
+
+    value.items?.forEach((item, index) => {
+      if (seenItemIds.has(item.itemId)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["items", index, "itemId"],
+          message: "Moi dong nhan hang chi duoc khai bao mot lan.",
+        });
+      }
+      seenItemIds.add(item.itemId);
     });
   });

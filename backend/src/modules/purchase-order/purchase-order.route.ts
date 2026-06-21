@@ -7,12 +7,14 @@ import {
   createPurchaseOrderController,
   getPurchaseOrderByIdController,
   listPurchaseOrdersController,
+  markPurchaseOrderOrderedController,
   receivePurchaseOrderController,
 } from "./purchase-order.controller";
 import {
   createPurchaseOrderBodySchema,
   listPurchaseOrdersQuerySchema,
   purchaseOrderIdParamsSchema,
+  receivePurchaseOrderBodySchema,
 } from "./purchase-order.validation";
 
 const purchaseOrderRouter = Router();
@@ -36,9 +38,18 @@ purchaseOrderRouter.post(
   asyncHandler(createPurchaseOrderController)
 );
 purchaseOrderRouter.post(
-  "/:id/receive",
+  "/:id/order",
   authorize("stock", "update"),
   validateRequest({ params: purchaseOrderIdParamsSchema }),
+  asyncHandler(markPurchaseOrderOrderedController)
+);
+purchaseOrderRouter.post(
+  "/:id/receive",
+  authorize("stock", "update"),
+  validateRequest({
+    params: purchaseOrderIdParamsSchema,
+    body: receivePurchaseOrderBodySchema,
+  }),
   asyncHandler(receivePurchaseOrderController)
 );
 purchaseOrderRouter.post(

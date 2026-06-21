@@ -136,7 +136,7 @@ export function DashboardChartCard({
             />
           ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={rows} margin={{ left: -18, right: 10, top: 12, bottom: 0 }}>
+              <AreaChart data={rows} margin={{ left: 8, right: 10, top: 12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="dashboard-active-gradient" x1="0" x2="0" y1="0" y2="1">
                     <stop offset="5%" stopColor={activeOption.color} stopOpacity={0.2} />
@@ -146,6 +146,8 @@ export function DashboardChartCard({
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={22} />
                 <YAxis
+                  width={72}
+                  tickMargin={8}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(value) =>

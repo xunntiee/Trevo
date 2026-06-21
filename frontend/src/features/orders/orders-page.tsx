@@ -1,8 +1,8 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Plus } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { showError, showSuccess, showInfo } from "@/lib/toast-helpers";
+import { showError, showInfo, showSuccess } from "@/lib/toast-helpers";
 import { PageHeader } from "@/components/page-header";
 import { StatePanel } from "@/components/state-panel";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,10 @@ import {
   statusOptions,
 } from "./utils";
 
+type ParamOptions = {
+  resetPage?: boolean;
+};
+
 export default function OrdersPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -41,20 +45,13 @@ export default function OrdersPage() {
   const canUpdateOrders = can("order", "update");
   const canViewMembers = can("member", "view");
 
-  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
-  const [statusFilter, setStatusFilter] = useState<(typeof statusOptions)[number]>(() =>
-    getFilterParam(statusOptions, searchParams.get("status"), "all"),
-  );
-  const [paymentFilter, setPaymentFilter] = useState<(typeof paymentOptions)[number]>(() =>
-    getFilterParam(paymentOptions, searchParams.get("paymentStatus"), "all"),
-  );
-  const [shippingFilter, setShippingFilter] = useState<(typeof shippingOptions)[number]>(() =>
-    getFilterParam(shippingOptions, searchParams.get("shippingStatus"), "all"),
-  );
-  const [assigneeFilter, setAssigneeFilter] = useState(() => searchParams.get("assignee") ?? "all");
-  const [page, setPage] = useState(() => getPositiveIntParam(searchParams.get("page"), 1));
-  const [limit, setLimit] = useState(() => getPositiveIntParam(searchParams.get("limit"), 10));
-
+  const search = searchParams.get("q") ?? "";
+  const statusFilter = getFilterParam(statusOptions, searchParams.get("status"), "all");
+  const paymentFilter = getFilterParam(paymentOptions, searchParams.get("paymentStatus"), "all");
+  const shippingFilter = getFilterParam(shippingOptions, searchParams.get("shippingStatus"), "all");
+  const assigneeFilter = searchParams.get("assignee") ?? "all";
+  const page = getPositiveIntParam(searchParams.get("page"), 1);
+  const limit = getPositiveIntParam(searchParams.get("limit"), 10);
   const deferredSearch = useDeferredValue(search);
 
   const [editingOrder, setEditingOrder] = useState<OrderRecord | null>(null);
@@ -63,81 +60,72 @@ export default function OrdersPage() {
   const [shippingStatus, setShippingStatus] = useState<OrderRecord["shippingStatus"]>("pending");
   const [notes, setNotes] = useState("");
 
-  useEffect(() => {
-    setPage(1);
-  }, [deferredSearch, statusFilter, paymentFilter, shippingFilter, assigneeFilter]);
+  const updateOrderParams = (
+    mutator: (params: URLSearchParams) => void,
+    options?: ParamOptions,
+  ) => {
+    const nextParams = new URLSearchParams(searchParams);
+    mutator(nextParams);
 
-  useEffect(() => {
-    const nextSearch = searchParams.get("q") ?? "";
-    const nextStatus = getFilterParam(statusOptions, searchParams.get("status"), "all");
-    const nextPayment = getFilterParam(paymentOptions, searchParams.get("paymentStatus"), "all");
-    const nextShipping = getFilterParam(shippingOptions, searchParams.get("shippingStatus"), "all");
-    const nextAssignee = searchParams.get("assignee") ?? "all";
-    const nextPage = getPositiveIntParam(searchParams.get("page"), 1);
-    const nextLimit = getPositiveIntParam(searchParams.get("limit"), 10);
+    if (options?.resetPage) {
+      nextParams.delete("page");
+    }
 
-    if (search !== nextSearch) {
-      setSearch(nextSearch);
+    const searchValue = nextParams.get("q")?.trim() ?? "";
+    if (searchValue) {
+      nextParams.set("q", searchValue);
+    } else {
+      nextParams.delete("q");
     }
-    if (statusFilter !== nextStatus) {
-      setStatusFilter(nextStatus);
-    }
-    if (paymentFilter !== nextPayment) {
-      setPaymentFilter(nextPayment);
-    }
-    if (shippingFilter !== nextShipping) {
-      setShippingFilter(nextShipping);
-    }
-    if (assigneeFilter !== nextAssignee) {
-      setAssigneeFilter(nextAssignee);
-    }
-    if (page !== nextPage) {
-      setPage(nextPage);
-    }
-    if (limit !== nextLimit) {
-      setLimit(nextLimit);
-    }
-  }, [assigneeFilter, limit, page, paymentFilter, search, searchParams, shippingFilter, statusFilter]);
 
-  useEffect(() => {
-    const nextParams = new URLSearchParams();
+    const normalizedStatus = getFilterParam(statusOptions, nextParams.get("status"), "all");
+    if (normalizedStatus === "all") {
+      nextParams.delete("status");
+    } else {
+      nextParams.set("status", normalizedStatus);
+    }
 
-    if (search.trim()) {
-      nextParams.set("q", search.trim());
+    const normalizedPayment = getFilterParam(paymentOptions, nextParams.get("paymentStatus"), "all");
+    if (normalizedPayment === "all") {
+      nextParams.delete("paymentStatus");
+    } else {
+      nextParams.set("paymentStatus", normalizedPayment);
     }
-    if (statusFilter !== "all") {
-      nextParams.set("status", statusFilter);
+
+    const normalizedShipping = getFilterParam(
+      shippingOptions,
+      nextParams.get("shippingStatus"),
+      "all",
+    );
+    if (normalizedShipping === "all") {
+      nextParams.delete("shippingStatus");
+    } else {
+      nextParams.set("shippingStatus", normalizedShipping);
     }
-    if (paymentFilter !== "all") {
-      nextParams.set("paymentStatus", paymentFilter);
+
+    const normalizedAssignee = nextParams.get("assignee") ?? "all";
+    if (normalizedAssignee === "all") {
+      nextParams.delete("assignee");
     }
-    if (shippingFilter !== "all") {
-      nextParams.set("shippingStatus", shippingFilter);
+
+    const normalizedPage = getPositiveIntParam(nextParams.get("page"), 1);
+    if (normalizedPage === 1) {
+      nextParams.delete("page");
+    } else {
+      nextParams.set("page", String(normalizedPage));
     }
-    if (assigneeFilter !== "all") {
-      nextParams.set("assignee", assigneeFilter);
-    }
-    if (page !== 1) {
-      nextParams.set("page", String(page));
-    }
-    if (limit !== 10) {
-      nextParams.set("limit", String(limit));
+
+    const normalizedLimit = getPositiveIntParam(nextParams.get("limit"), 10);
+    if (normalizedLimit === 10) {
+      nextParams.delete("limit");
+    } else {
+      nextParams.set("limit", String(normalizedLimit));
     }
 
     if (nextParams.toString() !== searchParams.toString()) {
       setSearchParams(nextParams, { replace: true });
     }
-  }, [
-    assigneeFilter,
-    limit,
-    page,
-    paymentFilter,
-    search,
-    searchParams,
-    setSearchParams,
-    shippingFilter,
-    statusFilter,
-  ]);
+  };
 
   const membersQuery = useQuery({
     queryKey: ["workspace-members", context?.organizationId],
@@ -255,11 +243,16 @@ export default function OrdersPage() {
   };
 
   const resetFilters = () => {
-    setSearch("");
-    setStatusFilter("all");
-    setPaymentFilter("all");
-    setShippingFilter("all");
-    setAssigneeFilter("all");
+    updateOrderParams(
+      (params) => {
+        params.delete("q");
+        params.delete("status");
+        params.delete("paymentStatus");
+        params.delete("shippingStatus");
+        params.delete("assignee");
+      },
+      { resetPage: true },
+    );
   };
 
   const handleUpdate = () => {
@@ -357,11 +350,66 @@ export default function OrdersPage() {
         assigneeFilter={assigneeFilter}
         activeFilterCount={activeFilterCount}
         members={membersQuery.data ?? []}
-        onSearchChange={setSearch}
-        onStatusFilterChange={setStatusFilter}
-        onPaymentFilterChange={setPaymentFilter}
-        onShippingFilterChange={setShippingFilter}
-        onAssigneeFilterChange={setAssigneeFilter}
+        onSearchChange={(value) => {
+          updateOrderParams(
+            (params) => {
+              if (value.trim()) {
+                params.set("q", value);
+              } else {
+                params.delete("q");
+              }
+            },
+            { resetPage: true },
+          );
+        }}
+        onStatusFilterChange={(value) => {
+          updateOrderParams(
+            (params) => {
+              if (value === "all") {
+                params.delete("status");
+              } else {
+                params.set("status", value);
+              }
+            },
+            { resetPage: true },
+          );
+        }}
+        onPaymentFilterChange={(value) => {
+          updateOrderParams(
+            (params) => {
+              if (value === "all") {
+                params.delete("paymentStatus");
+              } else {
+                params.set("paymentStatus", value);
+              }
+            },
+            { resetPage: true },
+          );
+        }}
+        onShippingFilterChange={(value) => {
+          updateOrderParams(
+            (params) => {
+              if (value === "all") {
+                params.delete("shippingStatus");
+              } else {
+                params.set("shippingStatus", value);
+              }
+            },
+            { resetPage: true },
+          );
+        }}
+        onAssigneeFilterChange={(value) => {
+          updateOrderParams(
+            (params) => {
+              if (value === "all") {
+                params.delete("assignee");
+              } else {
+                params.set("assignee", value);
+              }
+            },
+            { resetPage: true },
+          );
+        }}
         onResetFilters={resetFilters}
       />
 
@@ -380,11 +428,23 @@ export default function OrdersPage() {
         onCreateOrder={() => navigate("/orders/new")}
         onResetFilters={resetFilters}
         onLimitChange={(value) => {
-          setLimit(value);
-          setPage(1);
+          updateOrderParams(
+            (params) => {
+              params.set("limit", String(value));
+            },
+            { resetPage: true },
+          );
         }}
-        onPreviousPage={() => setPage((prev) => Math.max(prev - 1, 1))}
-        onNextPage={() => setPage((prev) => prev + 1)}
+        onPreviousPage={() => {
+          updateOrderParams((params) => {
+            params.set("page", String(Math.max(page - 1, 1)));
+          });
+        }}
+        onNextPage={() => {
+          updateOrderParams((params) => {
+            params.set("page", String(page + 1));
+          });
+        }}
         onCopyOrderNumber={async (orderNumber) => {
           await navigator.clipboard.writeText(orderNumber);
           showSuccess("Đã sao chép mã đơn");

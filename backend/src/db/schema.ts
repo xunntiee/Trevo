@@ -405,6 +405,7 @@ export const purchaseOrders = pgTable(
     status: text("status").notNull().default("draft"),
     notes: text("notes"),
     totalCost: money("total_cost").notNull().default(0),
+    orderedAt: timestamp("ordered_at", { withTimezone: true }),
     receivedAt: timestamp("received_at", { withTimezone: true }),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     createdBy: text("created_by").references(() => user.id),
@@ -440,6 +441,7 @@ export const purchaseOrderItems = pgTable(
     productSku: text("product_sku"),
     productUnit: text("product_unit"),
     quantity: integer("quantity").notNull(),
+    receivedQuantity: integer("received_quantity").notNull().default(0),
     unitCost: money("unit_cost").notNull().default(0),
     subtotal: money("subtotal").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true })

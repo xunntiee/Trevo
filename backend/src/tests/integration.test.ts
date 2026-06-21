@@ -200,6 +200,8 @@ async function main() {
     assert.equal(purchaseOrderDetail.supplier.id, supplierId);
     assert.equal(purchaseOrderDetail.items.length, 1);
     assert.equal(purchaseOrderDetail.items[0]?.productId, purchaseOrderProductId);
+    assert.equal(purchaseOrderDetail.items[0]?.receivedQuantity, 0);
+    assert.equal(purchaseOrderDetail.items[0]?.pendingQuantity, 12);
 
     const cancelledPurchaseOrder = await request(baseUrl, "POST", "/api/v1/purchase-orders", {
       headers: ownerHeaders,
@@ -215,6 +217,15 @@ async function main() {
         ],
       },
     });
+    const orderedCancelledPurchaseOrder = await request(
+      baseUrl,
+      "POST",
+      `/api/v1/purchase-orders/${cancelledPurchaseOrder.id}/order`,
+      {
+        headers: ownerHeaders,
+      }
+    );
+    assert.equal(orderedCancelledPurchaseOrder.status, "ordered");
     const cancelledPurchaseOrderDetail = await request(
       baseUrl,
       "POST",
@@ -226,16 +237,58 @@ async function main() {
     assert.equal(cancelledPurchaseOrderDetail.status, "cancelled");
     assert.notEqual(cancelledPurchaseOrderDetail.cancelledAt, null);
 
+    const orderedPurchaseOrder = await request(
+      baseUrl,
+      "POST",
+      `/api/v1/purchase-orders/${purchaseOrderDraft.id}/order`,
+      {
+        headers: ownerHeaders,
+      }
+    );
+    assert.equal(orderedPurchaseOrder.status, "ordered");
+    assert.notEqual(orderedPurchaseOrder.orderedAt, null);
+
+    const partiallyReceivedPurchaseOrder = await request(
+      baseUrl,
+      "POST",
+      `/api/v1/purchase-orders/${purchaseOrderDraft.id}/receive`,
+      {
+        headers: ownerHeaders,
+        body: {
+          items: [
+            {
+              itemId: purchaseOrderDetail.items[0].id,
+              quantity: 5,
+            },
+          ],
+        },
+      }
+    );
+    assert.equal(partiallyReceivedPurchaseOrder.status, "partially_received");
+    assert.equal(partiallyReceivedPurchaseOrder.totalReceivedQuantity, 5);
+    assert.equal(partiallyReceivedPurchaseOrder.pendingQuantity, 7);
+    assert.equal(partiallyReceivedPurchaseOrder.receivedAt, null);
+    assert.equal(partiallyReceivedPurchaseOrder.expenseRecord?.amount, 235000);
+
     const receivedPurchaseOrder = await request(
       baseUrl,
       "POST",
       `/api/v1/purchase-orders/${purchaseOrderDraft.id}/receive`,
       {
         headers: ownerHeaders,
+        body: {
+          items: [
+            {
+              itemId: purchaseOrderDetail.items[0].id,
+              quantity: 7,
+            },
+          ],
+        },
       }
     );
     assert.equal(receivedPurchaseOrder.status, "received");
     assert.notEqual(receivedPurchaseOrder.receivedAt, null);
+    assert.equal(receivedPurchaseOrder.totalReceivedQuantity, 12);
     assert.equal(receivedPurchaseOrder.expenseRecord?.amount, 564000);
 
     const purchaseOrderStock = await request(
@@ -259,10 +312,19 @@ async function main() {
         type: true,
       },
     });
-    assert.equal(purchaseOrderStockRows.length, 1);
-    assert.equal(purchaseOrderStockRows[0]?.supplierId, supplierId);
-    assert.equal(purchaseOrderStockRows[0]?.quantity, 12);
-    assert.equal(purchaseOrderStockRows[0]?.type, "in");
+    assert.equal(purchaseOrderStockRows.length, 2);
+    assert.equal(
+      purchaseOrderStockRows.every((row) => row.supplierId === supplierId),
+      true
+    );
+    assert.equal(
+      purchaseOrderStockRows.reduce((sum, row) => sum + row.quantity, 0),
+      12
+    );
+    assert.equal(
+      purchaseOrderStockRows.every((row) => row.type === "in"),
+      true
+    );
 
     const purchaseOrderExpenseRows = await db.query.expenses.findMany({
       where: and(
@@ -287,10 +349,10 @@ async function main() {
       }
     );
     assert.equal(supplierDetailAfterPurchaseOrder.activeProductCount, 2);
-    assert.equal(supplierDetailAfterPurchaseOrder.stockSummary.stockInCount, 2);
+    assert.equal(supplierDetailAfterPurchaseOrder.stockSummary.stockInCount, 3);
     assert.equal(supplierDetailAfterPurchaseOrder.stockSummary.stockInQuantity, 42);
     assert.equal(supplierDetailAfterPurchaseOrder.linkedProducts.length, 2);
-    assert.equal(supplierDetailAfterPurchaseOrder.recentStockTransactions.length >= 2, true);
+    assert.equal(supplierDetailAfterPurchaseOrder.recentStockTransactions.length >= 3, true);
 
     const customerMember = await request(baseUrl, "POST", "/api/v1/customers", {
       headers: memberHeaders,

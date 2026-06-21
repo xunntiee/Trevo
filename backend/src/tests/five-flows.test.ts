@@ -677,17 +677,65 @@ async function flow2_ProductAndStock() {
     assert.equal(purchaseOrderDetail.supplier.id, supplier.id);
     assert.equal(purchaseOrderDetail.items.length, 1);
     assert.equal(purchaseOrderDetail.items[0]?.productId, purchaseOrderProductId);
+    assert.equal(purchaseOrderDetail.items[0]?.receivedQuantity, 0);
+    assert.equal(purchaseOrderDetail.items[0]?.pendingQuantity, 12);
+  });
+
+  const orderedPurchaseOrder = await request(
+    "POST",
+    `/api/v1/purchase-orders/${purchaseOrderDraft.id}/order`,
+    { headers: ownerH },
+  );
+
+  await check("Phieu nhap co the chuyen sang da dat hang", () => {
+    assert.equal(orderedPurchaseOrder.status, "ordered");
+    assert(orderedPurchaseOrder.orderedAt);
+  });
+
+  const partiallyReceivedPurchaseOrder = await request(
+    "POST",
+    `/api/v1/purchase-orders/${purchaseOrderDraft.id}/receive`,
+    {
+      headers: ownerH,
+      body: {
+        items: [
+          {
+            itemId: purchaseOrderDetail.items[0].id,
+            quantity: 5,
+          },
+        ],
+      },
+    },
+  );
+
+  await check("Nhan mot phan phieu nhap cap nhat tien do va chi phi", async () => {
+    assert.equal(partiallyReceivedPurchaseOrder.status, "partially_received");
+    assert.equal(partiallyReceivedPurchaseOrder.totalReceivedQuantity, 5);
+    assert.equal(partiallyReceivedPurchaseOrder.pendingQuantity, 7);
+    assert.equal(partiallyReceivedPurchaseOrder.receivedAt, null);
+    assert.equal(partiallyReceivedPurchaseOrder.expenseRecord?.amount, 575000);
   });
 
   const receivedPurchaseOrder = await request(
     "POST",
     `/api/v1/purchase-orders/${purchaseOrderDraft.id}/receive`,
-    { headers: ownerH },
+    {
+      headers: ownerH,
+      body: {
+        items: [
+          {
+            itemId: purchaseOrderDetail.items[0].id,
+            quantity: 7,
+          },
+        ],
+      },
+    },
   );
 
-  await check("Nhan hang tu phieu nhap tao stock-in va expense", async () => {
+  await check("Nhan du phieu nhap tao stock-in va expense tong", async () => {
     assert.equal(receivedPurchaseOrder.status, "received");
     assert(receivedPurchaseOrder.receivedAt);
+    assert.equal(receivedPurchaseOrder.totalReceivedQuantity, 12);
     assert.equal(receivedPurchaseOrder.expenseRecord?.amount, 1380000);
 
     const qty = await request(
@@ -710,10 +758,10 @@ async function flow2_ProductAndStock() {
         type: true,
       },
     });
-    assert.equal(stockRows.length, 1);
-    assert.equal(stockRows[0]?.supplierId, supplier.id);
-    assert.equal(stockRows[0]?.quantity, 12);
-    assert.equal(stockRows[0]?.type, "in");
+    assert.equal(stockRows.length, 2);
+    assert.equal(stockRows.every((row) => row.supplierId === supplier.id), true);
+    assert.equal(stockRows.reduce((sum, row) => sum + row.quantity, 0), 12);
+    assert.equal(stockRows.every((row) => row.type === "in"), true);
 
     const expenseRows = await db.query.expenses.findMany({
       where: and(
@@ -745,6 +793,14 @@ async function flow2_ProductAndStock() {
       ],
     },
   });
+  const orderedCancelledPurchaseOrder = await request(
+    "POST",
+    `/api/v1/purchase-orders/${cancelledPurchaseOrder.id}/order`,
+    { headers: ownerH },
+  );
+  await check("Phieu nhap khac co the chuyen sang da dat hang truoc khi huy", () => {
+    assert.equal(orderedCancelledPurchaseOrder.status, "ordered");
+  });
   const cancelledPurchaseOrderDetail = await request(
     "POST",
     `/api/v1/purchase-orders/${cancelledPurchaseOrder.id}/cancel`,
@@ -763,10 +819,10 @@ async function flow2_ProductAndStock() {
 
   await check("Supplier detail cong don manual stock-in va purchase order", () => {
     assert.equal(supplierDetailAfterPurchaseOrder.activeProductCount, 2);
-    assert.equal(supplierDetailAfterPurchaseOrder.stockSummary.stockInCount, 2);
+    assert.equal(supplierDetailAfterPurchaseOrder.stockSummary.stockInCount, 3);
     assert.equal(supplierDetailAfterPurchaseOrder.stockSummary.stockInQuantity, 62);
     assert.equal(supplierDetailAfterPurchaseOrder.linkedProducts.length, 2);
-    assert(supplierDetailAfterPurchaseOrder.recentStockTransactions.length >= 2);
+    assert(supplierDetailAfterPurchaseOrder.recentStockTransactions.length >= 3);
   });
 }
 

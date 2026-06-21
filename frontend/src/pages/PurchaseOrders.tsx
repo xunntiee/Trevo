@@ -1,11 +1,12 @@
-import { type FormEvent, useDeferredValue, useMemo, useState } from "react";
+import { type FormEvent, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
-import { Edit3, Eye, Plus, Search, Store, Truck } from "lucide-react";
-import { showError, showSuccess } from "@/lib/toast-helpers";
+import { Eye, PackageCheck, Plus, Search, Store, Truck } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { PageSkeleton } from "@/components/page-skeleton";
+import { SafeDialogContent } from "@/components/safe-dialog-content";
 import { StatePanel } from "@/components/state-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,8 +18,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { SafeDialogContent } from "@/components/safe-dialog-content";
-import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { Input } from "@/components/ui/input";
 import { IntegerInput } from "@/components/integer-input";
 import { CurrencyInput } from "@/components/currency-input";
@@ -30,9 +29,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PageSkeleton } from "@/components/page-skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 import { useApiContext } from "@/hooks/use-api-context";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
@@ -43,6 +42,7 @@ import {
   listSuppliers,
 } from "@/lib/api-client";
 import { formatCurrency, formatDateTime } from "@/lib/order-ui";
+import { showError, showSuccess } from "@/lib/toast-helpers";
 
 type DraftPurchaseOrderLine = {
   rowId: string;
@@ -50,6 +50,17 @@ type DraftPurchaseOrderLine = {
   quantity: string;
   unitCost: string;
 };
+
+const purchaseOrderStatusValues = [
+  "all",
+  "draft",
+  "ordered",
+  "partially_received",
+  "received",
+  "cancelled",
+] as const;
+
+type PurchaseOrderStatusFilter = (typeof purchaseOrderStatusValues)[number];
 
 const createPurchaseOrderSchema = z
   .object({
@@ -61,12 +72,13 @@ const createPurchaseOrderSchema = z
           productId: z.string().trim().min(1, "Vui lòng chọn sản phẩm."),
           quantity: z.coerce.number().int().positive("Số lượng phải lớn hơn 0."),
           unitCost: z.coerce.number().min(0, "Giá nhập không được âm."),
-        })
+        }),
       )
       .min(1, "Phiếu nhập phải có ít nhất một dòng hàng."),
   })
   .superRefine((value, ctx) => {
     const seen = new Set<string>();
+
     value.items.forEach((item, index) => {
       if (seen.has(item.productId)) {
         ctx.addIssue({
@@ -75,6 +87,7 @@ const createPurchaseOrderSchema = z
           message: "Không được chọn trùng sản phẩm trong cùng phiếu nhập.",
         });
       }
+
       seen.add(item.productId);
     });
   });
@@ -90,13 +103,34 @@ function makeDraftLine(): DraftPurchaseOrderLine {
 
 const PurchaseOrdersSkeleton = () => <PageSkeleton variant="list" />;
 
-function getStatusBadge(order: { status: "draft" | "received" | "cancelled" }) {
+function getStatusBadge(order: {
+  status:
+    | "draft"
+    | "ordered"
+    | "partially_received"
+    | "received"
+    | "cancelled";
+}) {
   if (order.status === "received") {
-    return <Badge className="bg-emerald-600 hover:bg-emerald-600">Đã nhận hàng</Badge>;
+    return <Badge className="bg-emerald-600 hover:bg-emerald-600">Đã nhận đủ</Badge>;
   }
+
+  if (order.status === "partially_received") {
+    return (
+      <Badge className="bg-amber-500 text-amber-950 hover:bg-amber-500">
+        Nhận một phần
+      </Badge>
+    );
+  }
+
+  if (order.status === "ordered") {
+    return <Badge className="bg-sky-600 hover:bg-sky-600">Đã đặt hàng</Badge>;
+  }
+
   if (order.status === "cancelled") {
     return <Badge variant="destructive">Đã hủy</Badge>;
   }
+
   return <Badge variant="secondary">Bản nháp</Badge>;
 }
 
@@ -107,9 +141,11 @@ export default function PurchaseOrdersPage() {
   const { can, isPending: accessPending } = useWorkspaceAccess();
   const canViewPurchaseOrders = can("stock", "view");
   const canCreatePurchaseOrders = can("stock", "create");
+
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
-  const [statusFilter, setStatusFilter] = useState<"all" | "draft" | "received" | "cancelled">("all");
+  const [statusFilter, setStatusFilter] =
+    useState<PurchaseOrderStatusFilter>("all");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -117,7 +153,13 @@ export default function PurchaseOrdersPage() {
 
   const [supplierId, setSupplierId] = useState("none");
   const [notes, setNotes] = useState("");
-  const [draftItems, setDraftItems] = useState<DraftPurchaseOrderLine[]>([makeDraftLine()]);
+  const [draftItems, setDraftItems] = useState<DraftPurchaseOrderLine[]>([
+    makeDraftLine(),
+  ]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [deferredSearch, statusFilter]);
 
   const suppliersQuery = useQuery({
     queryKey: ["purchase-order-suppliers", context?.organizationId],
@@ -125,6 +167,7 @@ export default function PurchaseOrdersPage() {
       if (!context) {
         throw new Error("Missing workspace context");
       }
+
       return listSuppliers(context);
     },
     enabled: Boolean(context && canViewPurchaseOrders),
@@ -136,6 +179,7 @@ export default function PurchaseOrdersPage() {
       if (!context) {
         throw new Error("Missing workspace context");
       }
+
       return listProducts(context);
     },
     enabled: Boolean(context && canViewPurchaseOrders),
@@ -154,6 +198,7 @@ export default function PurchaseOrdersPage() {
       if (!context) {
         throw new Error("Missing workspace context");
       }
+
       return listPurchaseOrders(context, {
         page,
         limit,
@@ -163,7 +208,6 @@ export default function PurchaseOrdersPage() {
     },
     enabled: Boolean(context && canViewPurchaseOrders),
   });
-
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -183,12 +227,14 @@ export default function PurchaseOrdersPage() {
 
       if (!parsed.success) {
         const errors: Record<string, string> = {};
+
         for (const issue of parsed.error.issues) {
           const firstKey = issue.path[0];
           if (typeof firstKey === "string" && !errors[firstKey]) {
             errors[firstKey] = issue.message;
           }
         }
+
         setFieldErrors(errors);
         throw new Error("invalid-form");
       }
@@ -209,28 +255,30 @@ export default function PurchaseOrdersPage() {
       showSuccess("Đã tạo phiếu nhập");
       setIsDialogOpen(false);
       resetDraftForm();
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["purchase-orders", context?.organizationId] }),
-      ]);
+      await queryClient.invalidateQueries({
+        queryKey: ["purchase-orders", context?.organizationId],
+      });
     },
     onError: (error) => {
       if (error instanceof Error && error.message === "invalid-form") {
         return;
       }
+
       showError(getApiErrorMessage(error));
     },
   });
 
-
   const purchaseOrders = useMemo(
     () => purchaseOrdersQuery.data?.data ?? [],
-    [purchaseOrdersQuery.data]
+    [purchaseOrdersQuery.data],
   );
   const purchaseOrderPagination = purchaseOrdersQuery.data?.pagination;
   const availableProducts = useMemo(
     () =>
       (productsQuery.data ?? []).filter(
-        (product) => product.supplierRef === (supplierId === "none" ? null : supplierId) && product.isActive,
+        (product) =>
+          product.supplierRef === (supplierId === "none" ? null : supplierId) &&
+          product.isActive,
       ),
     [productsQuery.data, supplierId],
   );
@@ -247,8 +295,11 @@ export default function PurchaseOrdersPage() {
       }, 0),
     [draftItems],
   );
-  const draftCount = useMemo(
-    () => purchaseOrders.filter((order) => order.status === "draft").length,
+  const awaitingReceiptCount = useMemo(
+    () =>
+      purchaseOrders.filter(
+        (order) => order.status !== "received" && order.status !== "cancelled",
+      ).length,
     [purchaseOrders],
   );
   const receivedValue = useMemo(
@@ -258,16 +309,6 @@ export default function PurchaseOrdersPage() {
         .reduce((sum, order) => sum + order.totalCost, 0),
     [purchaseOrders],
   );
-
-  const [prevSearch, setPrevSearch] = useState("");
-  const [prevStatusFilter, setPrevStatusFilter] = useState<typeof statusFilter>("all");
-
-  if (deferredSearch !== prevSearch || statusFilter !== prevStatusFilter) {
-    setPage(1);
-    setPrevSearch(deferredSearch);
-    setPrevStatusFilter(statusFilter);
-  }
-
 
   function resetDraftForm() {
     setSupplierId("none");
@@ -294,8 +335,13 @@ export default function PurchaseOrdersPage() {
       draftItems.length > 1);
   useUnsavedChangesWarning(isPurchaseOrderDraftDirty);
 
-  function updateDraftLine(rowId: string, updater: (current: DraftPurchaseOrderLine) => DraftPurchaseOrderLine) {
-    setDraftItems((current) => current.map((item) => (item.rowId === rowId ? updater(item) : item)));
+  function updateDraftLine(
+    rowId: string,
+    updater: (current: DraftPurchaseOrderLine) => DraftPurchaseOrderLine,
+  ) {
+    setDraftItems((current) =>
+      current.map((item) => (item.rowId === rowId ? updater(item) : item)),
+    );
   }
 
   function handleSupplierChange(nextSupplierId: string) {
@@ -308,7 +354,11 @@ export default function PurchaseOrdersPage() {
   }
 
   function removeDraftLine(rowId: string) {
-    setDraftItems((current) => (current.length === 1 ? current : current.filter((item) => item.rowId !== rowId)));
+    setDraftItems((current) =>
+      current.length === 1
+        ? current
+        : current.filter((item) => item.rowId !== rowId),
+    );
   }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -316,7 +366,13 @@ export default function PurchaseOrdersPage() {
     createMutation.mutate();
   }
 
-  if (isPending || accessPending || suppliersQuery.isLoading || productsQuery.isLoading || purchaseOrdersQuery.isLoading) {
+  if (
+    isPending ||
+    accessPending ||
+    suppliersQuery.isLoading ||
+    productsQuery.isLoading ||
+    purchaseOrdersQuery.isLoading
+  ) {
     return <PurchaseOrdersSkeleton />;
   }
 
@@ -336,7 +392,7 @@ export default function PurchaseOrdersPage() {
       <StatePanel
         tone="danger"
         title="Không có quyền xem phiếu nhập"
-        message="Trang này đang dùng quyền kho để mở khóa nghiệp vụ nhập hàng theo nhà cung cấp."
+        message="Trang này đang dùng quyền kho để mở khóa nghiệp vụ mua hàng và nhập kho."
         className="mt-4"
       />
     );
@@ -347,9 +403,12 @@ export default function PurchaseOrdersPage() {
       <PageHeader
         eyebrow="Mua hàng"
         title="Phiếu nhập hàng"
-        description="Tạo phiếu nhập theo nhà cung cấp, nhận hàng để tự động nhập kho và ghi nhận chi phí vốn."
+        description="Theo dõi đầy đủ vòng đời mua hàng từ bản nháp, đặt hàng đến nhận từng phần hoặc nhận đủ vào kho."
         actions={
-          <Button onClick={openCreateDialog} disabled={!canCreatePurchaseOrders || (suppliersQuery.data ?? []).length === 0}>
+          <Button
+            onClick={openCreateDialog}
+            disabled={!canCreatePurchaseOrders || (suppliersQuery.data ?? []).length === 0}
+          >
             <Plus className="mr-2 size-4" />
             Tạo phiếu nhập
           </Button>
@@ -361,19 +420,19 @@ export default function PurchaseOrdersPage() {
           icon={Truck}
           label="Tổng phiếu"
           value={String(purchaseOrderPagination?.total ?? purchaseOrders.length)}
-          hint="Danh sách phiếu nhập đang theo dõi trong trang hiện tại"
+          hint="Tổng số phiếu nhập trong tập dữ liệu đang xem"
         />
         <PurchaseMetricCard
-          icon={Edit3}
-          label="Bản nháp"
-          value={String(draftCount)}
-          hint="Các phiếu còn chờ xác nhận nhận hàng"
+          icon={PackageCheck}
+          label="Chờ xử lý"
+          value={String(awaitingReceiptCount)}
+          hint="Các phiếu còn ở trạng thái bản nháp, đã đặt hoặc đang nhận dở"
         />
         <PurchaseMetricCard
           icon={Store}
-          label="Đã nhập"
+          label="Đã nhập đủ"
           value={formatCurrency(receivedValue)}
-          hint="Giá trị vốn của các phiếu đã nhận trong tập dữ liệu đang xem"
+          hint="Tổng giá trị vốn của các phiếu đã hoàn tất nhập kho"
         />
       </div>
 
@@ -389,14 +448,19 @@ export default function PurchaseOrdersPage() {
               className="pl-9"
             />
           </div>
-          <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
+          <Select
+            value={statusFilter}
+            onValueChange={(value) => setStatusFilter(value as PurchaseOrderStatusFilter)}
+          >
             <SelectTrigger>
               <SelectValue placeholder="Lọc trạng thái" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tất cả trạng thái</SelectItem>
               <SelectItem value="draft">Bản nháp</SelectItem>
-              <SelectItem value="received">Đã nhận hàng</SelectItem>
+              <SelectItem value="ordered">Đã đặt hàng</SelectItem>
+              <SelectItem value="partially_received">Nhận một phần</SelectItem>
+              <SelectItem value="received">Đã nhận đủ</SelectItem>
               <SelectItem value="cancelled">Đã hủy</SelectItem>
             </SelectContent>
           </Select>
@@ -429,11 +493,15 @@ export default function PurchaseOrdersPage() {
           ) : purchaseOrders.length === 0 ? (
             <EmptyState
               icon={Truck}
-              title={deferredSearch || statusFilter !== "all" ? "Không có phiếu nhập phù hợp" : "Chưa có phiếu nhập"}
+              title={
+                deferredSearch || statusFilter !== "all"
+                  ? "Không có phiếu nhập phù hợp"
+                  : "Chưa có phiếu nhập"
+              }
               description={
                 deferredSearch || statusFilter !== "all"
                   ? "Thử thay đổi từ khóa hoặc bộ lọc để mở rộng kết quả."
-                  : "Tạo phiếu nhập đầu tiên để quản lý luồng mua hàng theo nhà cung cấp."
+                  : "Tạo phiếu nhập đầu tiên để theo dõi luồng mua hàng, đặt hàng và nhận kho."
               }
               action={
                 deferredSearch || statusFilter !== "all" ? (
@@ -463,6 +531,7 @@ export default function PurchaseOrdersPage() {
                       <TableHead>Phiếu nhập</TableHead>
                       <TableHead>Nhà cung cấp</TableHead>
                       <TableHead className="text-right">Mặt hàng</TableHead>
+                      <TableHead className="text-right">Tiến độ</TableHead>
                       <TableHead className="text-right">Tổng vốn</TableHead>
                       <TableHead>Trạng thái</TableHead>
                       <TableHead>Ngày tạo</TableHead>
@@ -471,27 +540,48 @@ export default function PurchaseOrdersPage() {
                   </TableHeader>
                   <TableBody>
                     {purchaseOrders.map((order) => (
-                    <TableRow
-                      key={order.id}
-                    >
+                      <TableRow key={order.id}>
                         <TableCell>
                           <div className="space-y-1">
                             <p className="font-medium">{order.purchaseNumber}</p>
-                            <p className="text-sm text-muted-foreground">{order.notes || "Không có ghi chú"}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {order.notes || "Không có ghi chú"}
+                            </p>
                           </div>
                         </TableCell>
                         <TableCell>
                           <div className="space-y-1">
                             <p className="font-medium">{order.supplierName}</p>
-                            <p className="text-sm text-muted-foreground">{order.supplierCode || "Chưa có mã NCC"}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {order.supplierCode || "Chưa có mã NCC"}
+                            </p>
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-medium">{order.itemCount}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(order.totalCost)}</TableCell>
+                        <TableCell className="text-right font-medium">
+                          {order.itemCount}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="space-y-1">
+                            <p className="font-medium">
+                              {order.totalReceivedQuantity}/{order.totalQuantity}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Còn {order.pendingQuantity}
+                            </p>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {formatCurrency(order.totalCost)}
+                        </TableCell>
                         <TableCell>{getStatusBadge(order)}</TableCell>
                         <TableCell>{formatDateTime(order.createdAt)}</TableCell>
                         <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" title="Chi tiết phiếu nhập" onClick={() => navigate(`/purchase-orders/${order.id}`)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Chi tiết phiếu nhập"
+                            onClick={() => navigate(`/purchase-orders/${order.id}`)}
+                          >
                             <Eye className="size-4" />
                           </Button>
                         </TableCell>
@@ -503,7 +593,8 @@ export default function PurchaseOrdersPage() {
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-muted-foreground">
-                  Trang {purchaseOrderPagination?.page ?? 1} / {Math.max(purchaseOrderPagination?.totalPages ?? 1, 1)}
+                  Trang {purchaseOrderPagination?.page ?? 1} /{" "}
+                  {Math.max(purchaseOrderPagination?.totalPages ?? 1, 1)}
                 </p>
                 <div className="flex items-center gap-2">
                   <Button
@@ -519,10 +610,16 @@ export default function PurchaseOrdersPage() {
                     size="sm"
                     onClick={() =>
                       setPage((current) =>
-                        Math.min(current + 1, purchaseOrderPagination?.totalPages ?? current + 1),
+                        Math.min(
+                          current + 1,
+                          purchaseOrderPagination?.totalPages ?? current + 1,
+                        ),
                       )
                     }
-                    disabled={(purchaseOrderPagination?.page ?? 1) >= (purchaseOrderPagination?.totalPages ?? 1)}
+                    disabled={
+                      (purchaseOrderPagination?.page ?? 1) >=
+                      (purchaseOrderPagination?.totalPages ?? 1)
+                    }
                   >
                     Sau
                   </Button>
@@ -549,7 +646,8 @@ export default function PurchaseOrdersPage() {
           <DialogHeader>
             <DialogTitle>Tạo phiếu nhập hàng</DialogTitle>
             <DialogDescription>
-              Chọn nhà cung cấp, thêm các sản phẩm liên kết và tạo một bản nháp trước khi nhận hàng vào kho.
+              Chọn nhà cung cấp, thêm sản phẩm liên kết và lưu thành bản nháp
+              trước khi đánh dấu đã đặt hoặc nhận hàng vào kho.
             </DialogDescription>
           </DialogHeader>
 
@@ -570,7 +668,9 @@ export default function PurchaseOrdersPage() {
                     ))}
                   </SelectContent>
                 </Select>
-                {fieldErrors.supplierId ? <p className="text-xs text-destructive">{fieldErrors.supplierId}</p> : null}
+                {fieldErrors.supplierId ? (
+                  <p className="text-xs text-destructive">{fieldErrors.supplierId}</p>
+                ) : null}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="purchase-order-notes">Ghi chú</Label>
@@ -578,7 +678,7 @@ export default function PurchaseOrdersPage() {
                   id="purchase-order-notes"
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Ví dụ: lô hàng đầu tháng, ưu tiên kiểm tra chất lượng trước khi nhập kho"
+                  placeholder="Ví dụ: lô hàng đầu tháng, ưu tiên kiểm tra hạn sử dụng trước khi nhập kho"
                 />
               </div>
             </div>
@@ -594,7 +694,8 @@ export default function PurchaseOrdersPage() {
               <CardContent className="space-y-4">
                 {draftItems.map((item, index) => {
                   const selectedProduct = productById.get(item.productId);
-                  const rowSubtotal = (Number(item.quantity) || 0) * (Number(item.unitCost) || 0);
+                  const rowSubtotal =
+                    (Number(item.quantity) || 0) * (Number(item.unitCost) || 0);
 
                   return (
                     <div
@@ -608,6 +709,7 @@ export default function PurchaseOrdersPage() {
                           onValueChange={(value) => {
                             const nextProductId = value === "none" ? "" : value;
                             const nextProduct = productById.get(nextProductId);
+
                             updateDraftLine(item.rowId, (current) => ({
                               ...current,
                               productId: nextProductId,
@@ -650,10 +752,10 @@ export default function PurchaseOrdersPage() {
                         <IntegerInput
                           min={1}
                           value={item.quantity === "" ? "" : Number(item.quantity)}
-                          onChange={(v) =>
+                          onChange={(value) =>
                             updateDraftLine(item.rowId, (current) => ({
                               ...current,
-                              quantity: v === undefined ? "" : String(v),
+                              quantity: value === undefined ? "" : String(value),
                             }))
                           }
                         />
@@ -664,18 +766,24 @@ export default function PurchaseOrdersPage() {
                         <CurrencyInput
                           min={0}
                           value={item.unitCost === "" ? "" : Number(item.unitCost)}
-                          onChange={(v) =>
+                          onChange={(value) =>
                             updateDraftLine(item.rowId, (current) => ({
                               ...current,
-                              unitCost: v === undefined ? "" : String(v),
+                              unitCost: value === undefined ? "" : String(value),
                             }))
                           }
                         />
-                        <p className="text-xs text-muted-foreground">{formatCurrency(rowSubtotal)}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatCurrency(rowSubtotal)}
+                        </p>
                       </div>
 
                       <div className="flex items-end justify-end">
-                        <Button type="button" variant="ghost" onClick={() => removeDraftLine(item.rowId)}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => removeDraftLine(item.rowId)}
+                        >
                           Xóa dòng
                         </Button>
                       </div>
@@ -683,15 +791,19 @@ export default function PurchaseOrdersPage() {
                   );
                 })}
 
-                {fieldErrors.items ? <p className="text-xs text-destructive">{fieldErrors.items}</p> : null}
+                {fieldErrors.items ? (
+                  <p className="text-xs text-destructive">{fieldErrors.items}</p>
+                ) : null}
 
                 <div className="flex items-center justify-between rounded-2xl border border-dashed border-border/70 bg-muted/20 px-4 py-3">
                   <p className="text-sm text-muted-foreground">
                     {supplierId === "none"
-                      ? "Chọn nhà cung cấp để chỉ hiện những sản phẩm đang liên kết."
+                      ? "Chọn nhà cung cấp để chỉ hiển thị những sản phẩm đang liên kết."
                       : `Có ${availableProducts.length} sản phẩm khả dụng cho nhà cung cấp này.`}
                   </p>
-                  <p className="text-sm font-semibold">Tổng vốn dự kiến: {formatCurrency(draftSubtotal)}</p>
+                  <p className="text-sm font-semibold">
+                    Tổng vốn dự kiến: {formatCurrency(draftSubtotal)}
+                  </p>
                 </div>
               </CardContent>
             </Card>
@@ -700,7 +812,10 @@ export default function PurchaseOrdersPage() {
               <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
                 Hủy
               </Button>
-              <Button type="submit" disabled={createMutation.isPending || !canCreatePurchaseOrders}>
+              <Button
+                type="submit"
+                disabled={createMutation.isPending || !canCreatePurchaseOrders}
+              >
                 {createMutation.isPending ? "Đang tạo..." : "Lưu phiếu nhập"}
               </Button>
             </DialogFooter>
@@ -710,7 +825,6 @@ export default function PurchaseOrdersPage() {
     </div>
   );
 }
-
 
 function PurchaseMetricCard({
   icon: Icon,
@@ -740,4 +854,3 @@ function PurchaseMetricCard({
     </Card>
   );
 }
-

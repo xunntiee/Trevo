@@ -6,9 +6,12 @@ import {
   apiKeys,
   categories,
   customers,
+  departments,
   expenses,
   incomes,
+  jobRoles,
   member,
+  memberProfiles,
   orderItems,
   orders,
   organization,
@@ -17,6 +20,10 @@ import {
 } from "../db/schema";
 import { createAuditLogTx } from "../lib/audit-log";
 import { hashApiKey } from "../lib/api-key";
+import {
+  createEmptyStoredPermissionMatrix,
+  serializeStoredPermissionMatrix,
+} from "../lib/permission-matrix";
 import { createStockTransactionTx } from "../modules/stock/stock.shared";
 import {
   demoAccounts,
@@ -36,6 +43,31 @@ type SeedUsers = {
   ownerUserId: string;
   memberUserId: string;
 };
+
+const demoDepartmentIds = {
+  leadership: "trevo-demo-dept-leadership",
+  sales: "trevo-demo-dept-sales",
+} as const;
+
+const demoJobRoleIds = {
+  salesStaff: "trevo-demo-role-sales-staff",
+} as const;
+
+function createSalesStaffPermissions() {
+  const matrix = createEmptyStoredPermissionMatrix();
+
+  matrix.category.view = true;
+  matrix.product.view = true;
+  matrix.stock.view = true;
+  matrix.customer.view = true;
+  matrix.customer.create = true;
+  matrix.customer.update = true;
+  matrix.order.view = true;
+  matrix.order.create = true;
+  matrix.order.update = true;
+
+  return serializeStoredPermissionMatrix(matrix);
+}
 
 async function createDemoUsers() {
   await auth.api.signUpEmail({
@@ -82,7 +114,17 @@ async function seedOrganizationAndMembers(users: SeedUsers) {
       slug: demoOrganization.slug,
       logo: null,
       createdAt,
-      metadata: null,
+      metadata: {
+        payment: {
+          provider: "sepay",
+          bankCode: "MB",
+          bankAccount: "0123456789",
+          accountName: "Trevo Demo Store",
+          qrTemplate: "compact",
+          webhookSecret: "trevo-demo-sepay-secret",
+        },
+        publicStorefrontOrigins: ["http://localhost:3000", "http://localhost:5173"],
+      },
     });
 
     await tx.insert(member).values([
@@ -99,6 +141,82 @@ async function seedOrganizationAndMembers(users: SeedUsers) {
         userId: users.memberUserId,
         role: "member",
         createdAt,
+      },
+    ]);
+  });
+}
+
+async function seedWorkspaceStructure(users: SeedUsers) {
+  const createdAt = demoDate("2026-05-01T11:00:00+07:00");
+
+  await db.transaction(async (tx) => {
+    await tx.insert(departments).values([
+      {
+        id: demoDepartmentIds.leadership,
+        organizationId: demoOrganization.id,
+        code: "BGD",
+        name: "Ban dieu hanh",
+        description: "Bo phan quan tri va ra quyet dinh",
+        managerMemberId: demoAccounts.owner.memberId,
+        isActive: true,
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        id: demoDepartmentIds.sales,
+        organizationId: demoOrganization.id,
+        code: "KD",
+        name: "Kinh doanh",
+        description: "Bo phan xu ly ban hang va cham soc khach hang",
+        managerMemberId: demoAccounts.owner.memberId,
+        isActive: true,
+        createdAt,
+        updatedAt: createdAt,
+      },
+    ]);
+
+    await tx.insert(jobRoles).values({
+      id: demoJobRoleIds.salesStaff,
+      organizationId: demoOrganization.id,
+      name: "Nhan vien ban hang",
+      description: "Vai tro demo cho nhan vien xu ly khach hang, don hang va theo doi ton kho",
+      permissions: createSalesStaffPermissions(),
+      isSystem: false,
+      isActive: true,
+      createdAt,
+      updatedAt: createdAt,
+    });
+
+    await tx.insert(memberProfiles).values([
+      {
+        memberId: demoAccounts.owner.memberId,
+        organizationId: demoOrganization.id,
+        memberCode: "TV-0001",
+        employeeCode: "EMP-0001",
+        jobTitle: "Chu cua hang",
+        phone: "0909000001",
+        address: "TP.HCM",
+        status: "active",
+        departmentId: demoDepartmentIds.leadership,
+        jobRoleId: null,
+        joinedAt: createdAt,
+        createdAt,
+        updatedAt: createdAt,
+      },
+      {
+        memberId: demoAccounts.member.memberId,
+        organizationId: demoOrganization.id,
+        memberCode: "TV-0002",
+        employeeCode: "EMP-0002",
+        jobTitle: "Nhan vien ban hang",
+        phone: "0909000002",
+        address: "TP.HCM",
+        status: "active",
+        departmentId: demoDepartmentIds.sales,
+        jobRoleId: demoJobRoleIds.salesStaff,
+        joinedAt: createdAt,
+        createdAt,
+        updatedAt: createdAt,
       },
     ]);
   });
@@ -373,6 +491,7 @@ async function main() {
     await resetDemoData({ quiet: true });
     const users = await createDemoUsers();
     await seedOrganizationAndMembers(users);
+    await seedWorkspaceStructure(users);
     await seedCatalog(users);
     await seedStockAndExpenses(users);
     await seedCustomers(users);

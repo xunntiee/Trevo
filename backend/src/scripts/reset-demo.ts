@@ -6,15 +6,25 @@ import {
   auditLogs,
   categories,
   customers,
+  departments,
   expenses,
   incomes,
   invitation,
+  jobRoles,
+  loyaltyLedger,
   member,
+  memberProfiles,
   orders,
   organization,
+  paymentEvents,
+  paymentTransactions,
   products,
+  promotions,
+  purchaseOrders,
   session,
+  stockReservations,
   stockTransactions,
+  suppliers,
   user,
 } from "../db/schema";
 import { demoAccounts, demoOrganization } from "./demo-fixtures";
@@ -36,15 +46,36 @@ export async function resetDemoData(options?: { quiet?: boolean }) {
     await tx.delete(apiKeys).where(eq(apiKeys.organizationId, demoOrganization.id));
     await tx.delete(expenses).where(eq(expenses.organizationId, demoOrganization.id));
     await tx.delete(incomes).where(eq(incomes.organizationId, demoOrganization.id));
-
+    await tx
+      .delete(paymentEvents)
+      .where(eq(paymentEvents.organizationId, demoOrganization.id));
+    await tx
+      .delete(paymentTransactions)
+      .where(eq(paymentTransactions.organizationId, demoOrganization.id));
+    await tx
+      .delete(stockReservations)
+      .where(eq(stockReservations.organizationId, demoOrganization.id));
+    await tx
+      .delete(loyaltyLedger)
+      .where(eq(loyaltyLedger.organizationId, demoOrganization.id));
+    await tx
+      .delete(purchaseOrders)
+      .where(eq(purchaseOrders.organizationId, demoOrganization.id));
     await tx.delete(orders).where(eq(orders.organizationId, demoOrganization.id));
     await tx
       .delete(stockTransactions)
       .where(eq(stockTransactions.organizationId, demoOrganization.id));
+    await tx.delete(promotions).where(eq(promotions.organizationId, demoOrganization.id));
     await tx.delete(products).where(eq(products.organizationId, demoOrganization.id));
     await tx.delete(categories).where(eq(categories.organizationId, demoOrganization.id));
     await tx.delete(customers).where(eq(customers.organizationId, demoOrganization.id));
+    await tx.delete(suppliers).where(eq(suppliers.organizationId, demoOrganization.id));
     await tx.delete(invitation).where(eq(invitation.organizationId, demoOrganization.id));
+    await tx
+      .delete(memberProfiles)
+      .where(eq(memberProfiles.organizationId, demoOrganization.id));
+    await tx.delete(departments).where(eq(departments.organizationId, demoOrganization.id));
+    await tx.delete(jobRoles).where(eq(jobRoles.organizationId, demoOrganization.id));
     await tx.delete(member).where(eq(member.organizationId, demoOrganization.id));
     await tx.delete(organization).where(eq(organization.id, demoOrganization.id));
 

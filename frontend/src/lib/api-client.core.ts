@@ -166,15 +166,24 @@ export type PurchaseOrder = {
   supplierName: string;
   supplierCode: string | null;
   purchaseNumber: string;
-  status: "draft" | "received" | "cancelled";
+  status:
+    | "draft"
+    | "ordered"
+    | "partially_received"
+    | "received"
+    | "cancelled";
   notes: string | null;
   totalCost: number;
+  orderedAt: string | null;
   receivedAt: string | null;
   cancelledAt: string | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
   itemCount: number;
+  totalQuantity: number;
+  totalReceivedQuantity: number;
+  pendingQuantity: number;
 };
 
 export type PurchaseOrderDetail = PurchaseOrder & {
@@ -195,6 +204,8 @@ export type PurchaseOrderDetail = PurchaseOrder & {
     productSku: string | null;
     productUnit: string | null;
     quantity: number;
+    receivedQuantity: number;
+    pendingQuantity: number;
     unitCost: number;
     subtotal: number;
     createdAt: string;

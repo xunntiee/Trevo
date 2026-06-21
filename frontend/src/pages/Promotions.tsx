@@ -455,7 +455,7 @@ export default function PromotionsPage() {
   }
 
   return (
-    <div className="space-y-4 py-4">
+    <div className="py-4 space-y-4">
       <PageHeader
         eyebrow="Bán hàng"
         title="Khuyến mãi"
@@ -498,7 +498,7 @@ export default function PromotionsPage() {
           icon={Tag}
           label="Đang áp dụng"
           value={String(activeCount)}
-          hint="Mã đang usable cho đơn POS ngay lúc này."
+          hint="Mã đang khả dụng cho đơn POS ngay lúc này."
         />
         <MetricCard
           icon={CalendarClock}
@@ -517,7 +517,7 @@ export default function PromotionsPage() {
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardContent className="grid gap-3 p-5 md:grid-cols-[1fr_220px]">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute -translate-y-1/2 pointer-events-none left-3 top-1/2 size-4 text-muted-foreground" />
             <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -569,7 +569,7 @@ export default function PromotionsPage() {
               }
             />
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-border/70">
+            <div className="overflow-hidden border rounded-2xl border-border/70">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -782,13 +782,13 @@ export default function PromotionsPage() {
                   placeholder="Bỏ trống nếu không giới hạn"
                 />
               </div>
-              <div className="flex items-center gap-3 rounded-2xl border border-border/70 px-4 py-3">
+              <div className="flex items-center gap-3 px-4 py-3 border rounded-2xl border-border/70">
                 <input
                   id="promotion-active"
                   type="checkbox"
                   checked={isActive}
                   onChange={(event) => setIsActive(event.target.checked)}
-                  className="size-4 rounded border-border"
+                  className="rounded size-4 border-border"
                 />
                 <Label htmlFor="promotion-active" className="cursor-pointer">
                   Bật mã khuyến mãi ngay sau khi lưu
@@ -860,7 +860,7 @@ function MetricCard({
             <p className="text-sm text-muted-foreground">{label}</p>
             <p className="text-2xl font-semibold tracking-tight">{value}</p>
           </div>
-          <div className="rounded-2xl border border-border/70 bg-muted/20 p-3">
+          <div className="p-3 border rounded-2xl border-border/70 bg-muted/20">
             <Icon className="size-5 text-muted-foreground" />
           </div>
         </div>

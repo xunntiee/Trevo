@@ -124,3 +124,16 @@ Keep these out of the next cycle:
 - microservices
 
 Reason: they expand scope before the current product is hardened.
+
+## Mini ERP Identity Layer
+
+Once the current demo is stable, Trevo should prioritize the next ERP-shaped
+business layer described in
+[`mini-erp-next-6-priorities.md`](./mini-erp-next-6-priorities.md):
+
+1. lightweight quotation to sales order flow
+2. clearer purchase order to goods receiving flow
+3. minimal invoice / receivable / payable layer
+4. inventory by location, branch, or warehouse
+5. stronger linkage between sales, purchasing, stock, and cashflow
+6. reporting that combines operations and finance-lite visibility

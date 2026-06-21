@@ -23,6 +23,12 @@ drift, read in this order:
   Note: this file is still useful for Phase D discussion, but parts of it may
   lag behind the current source. Verify against the code before treating it as
   the source of truth.
+- [`mini-erp-next-6-priorities.md`](./mini-erp-next-6-priorities.md)
+  Trevo-specific plan for the next ERP identity layer: quotation, purchasing,
+  finance-lite, location inventory, cross-module linkage, and reporting.
+- [`trevo-mini-erp-action-checklist.md`](./trevo-mini-erp-action-checklist.md)
+  Practical Vietnamese checklist for what to build next so Trevo is more
+  clearly recognized as a lean Mini ERP in thesis/demo contexts.
 
 ## Diagrams
 

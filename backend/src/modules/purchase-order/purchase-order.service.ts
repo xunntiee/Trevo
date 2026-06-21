@@ -1,15 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  ilike,
-  inArray,
-  isNull,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "../../db";
 import {
   expenses,
@@ -22,12 +12,17 @@ import { assertOwnScope, resolveAccess } from "../../lib/access-control";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { invalidateStockCatalogCaches } from "../../lib/catalog-cache";
 import { HttpError } from "../../lib/http-error";
+import { safeRefreshOrderDailyMetrics } from "../../lib/order-daily-metrics";
 import { unaccentIlike } from "../../lib/sql-helpers";
 import { ensureSupplierBelongsOrg } from "../supplier/supplier.service";
 import { createStockTransactionsTx } from "../stock/stock.shared";
-import { safeRefreshOrderDailyMetrics } from "../../lib/order-daily-metrics";
 
-type PurchaseOrderStatus = "draft" | "received" | "cancelled";
+type PurchaseOrderStatus =
+  | "draft"
+  | "ordered"
+  | "partially_received"
+  | "received"
+  | "cancelled";
 
 type ListPurchaseOrdersInput = {
   organizationId: string;
@@ -51,6 +46,11 @@ type CreatePurchaseOrderInput = {
   }>;
 };
 
+type ReceivePurchaseOrderItemInput = {
+  itemId: string;
+  quantity: number;
+};
+
 type PurchaseOrderListRow = {
   id: string;
   organizationId: string;
@@ -61,6 +61,7 @@ type PurchaseOrderListRow = {
   status: PurchaseOrderStatus;
   notes: string | null;
   totalCost: number;
+  orderedAt: string | null;
   receivedAt: string | null;
   cancelledAt: string | null;
   createdBy: string | null;
@@ -82,29 +83,79 @@ function toIsoString(value: Date | string | null | undefined) {
   return value instanceof Date ? value.toISOString() : value;
 }
 
-async function attachItemCounts(rows: PurchaseOrderListRow[]) {
+function getPurchaseOrderItemPendingQuantity(item: {
+  quantity: number;
+  receivedQuantity: number;
+}) {
+  return Math.max(item.quantity - item.receivedQuantity, 0);
+}
+
+function summarizeReceiptProgress(
+  items: Array<{
+    quantity: number;
+    receivedQuantity: number;
+  }>
+) {
+  const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
+  const totalReceivedQuantity = items.reduce(
+    (sum, item) => sum + item.receivedQuantity,
+    0
+  );
+
+  return {
+    totalQuantity,
+    totalReceivedQuantity,
+    pendingQuantity: Math.max(totalQuantity - totalReceivedQuantity, 0),
+  };
+}
+
+async function attachListAggregates(rows: PurchaseOrderListRow[]) {
   if (rows.length === 0) {
     return [];
   }
 
   const orderIds = rows.map((row) => row.id);
-  const countRows = await db
+  const aggregateRows = await db
     .select({
       purchaseOrderId: purchaseOrderItems.purchaseOrderId,
       itemCount: sql<number>`count(*)`,
+      totalQuantity: sql<number>`coalesce(sum(${purchaseOrderItems.quantity}), 0)`,
+      totalReceivedQuantity:
+        sql<number>`coalesce(sum(${purchaseOrderItems.receivedQuantity}), 0)`,
     })
     .from(purchaseOrderItems)
     .where(inArray(purchaseOrderItems.purchaseOrderId, orderIds))
     .groupBy(purchaseOrderItems.purchaseOrderId);
 
-  const itemCountByOrderId = new Map(
-    countRows.map((row) => [row.purchaseOrderId, Number(row.itemCount)])
+  const aggregateByOrderId = new Map(
+    aggregateRows.map((row) => [
+      row.purchaseOrderId,
+      {
+        itemCount: Number(row.itemCount),
+        totalQuantity: Number(row.totalQuantity),
+        totalReceivedQuantity: Number(row.totalReceivedQuantity),
+      },
+    ])
   );
 
-  return rows.map((row) => ({
-    ...row,
-    itemCount: itemCountByOrderId.get(row.id) ?? 0,
-  }));
+  return rows.map((row) => {
+    const aggregate = aggregateByOrderId.get(row.id) ?? {
+      itemCount: 0,
+      totalQuantity: 0,
+      totalReceivedQuantity: 0,
+    };
+
+    return {
+      ...row,
+      itemCount: aggregate.itemCount,
+      totalQuantity: aggregate.totalQuantity,
+      totalReceivedQuantity: aggregate.totalReceivedQuantity,
+      pendingQuantity: Math.max(
+        aggregate.totalQuantity - aggregate.totalReceivedQuantity,
+        0
+      ),
+    };
+  });
 }
 
 async function getPurchaseOrderHeaderById(organizationId: string, id: string) {
@@ -123,6 +174,7 @@ async function getPurchaseOrderHeaderById(organizationId: string, id: string) {
       status: purchaseOrders.status,
       notes: purchaseOrders.notes,
       totalCost: purchaseOrders.totalCost,
+      orderedAt: purchaseOrders.orderedAt,
       receivedAt: purchaseOrders.receivedAt,
       cancelledAt: purchaseOrders.cancelledAt,
       createdBy: purchaseOrders.createdBy,
@@ -150,6 +202,25 @@ async function getPurchaseOrderItemsByOrderId(purchaseOrderId: string) {
   });
 }
 
+async function getPurchaseOrderExpenseRecord(
+  organizationId: string,
+  purchaseOrderId: string
+) {
+  return db.query.expenses.findFirst({
+    where: and(
+      eq(expenses.organizationId, organizationId),
+      eq(expenses.categoryId, "stock_in"),
+      eq(expenses.referenceId, purchaseOrderId)
+    ),
+    columns: {
+      id: true,
+      amount: true,
+      dueDate: true,
+      completedDate: true,
+    },
+  });
+}
+
 export async function listPurchaseOrdersService(input: ListPurchaseOrdersInput) {
   const {
     organizationId,
@@ -162,10 +233,14 @@ export async function listPurchaseOrdersService(input: ListPurchaseOrdersInput) 
   } = input;
   const access = await resolveAccess(organizationId, userId, "stock", "view");
   const safePage = Number.isFinite(page) && page > 0 ? page : 1;
-  const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.min(limit, 100) : 20;
+  const safeLimit =
+    Number.isFinite(limit) && limit > 0 ? Math.min(limit, 100) : 20;
   const offset = (safePage - 1) * safeLimit;
 
-  const conditions = [eq(purchaseOrders.organizationId, organizationId), isNull(suppliers.deletedAt)];
+  const conditions = [
+    eq(purchaseOrders.organizationId, organizationId),
+    isNull(suppliers.deletedAt),
+  ];
   if (supplierId) {
     conditions.push(eq(purchaseOrders.supplierId, supplierId));
   }
@@ -200,6 +275,7 @@ export async function listPurchaseOrdersService(input: ListPurchaseOrdersInput) 
         status: purchaseOrders.status,
         notes: purchaseOrders.notes,
         totalCost: purchaseOrders.totalCost,
+        orderedAt: purchaseOrders.orderedAt,
         receivedAt: purchaseOrders.receivedAt,
         cancelledAt: purchaseOrders.cancelledAt,
         createdBy: purchaseOrders.createdBy,
@@ -223,12 +299,13 @@ export async function listPurchaseOrdersService(input: ListPurchaseOrdersInput) 
     ...row,
     status: row.status as PurchaseOrderStatus,
     totalCost: Number(row.totalCost),
+    orderedAt: toIsoString(row.orderedAt),
     receivedAt: toIsoString(row.receivedAt),
     cancelledAt: toIsoString(row.cancelledAt),
     createdAt: new Date(row.createdAt).toISOString(),
     updatedAt: new Date(row.updatedAt).toISOString(),
   }));
-  const data = await attachItemCounts(normalizedRows);
+  const data = await attachListAggregates(normalizedRows);
   const total = Number(countRows[0]?.total ?? 0);
 
   return {
@@ -263,29 +340,37 @@ export async function getPurchaseOrderByIdService(
 
   const [items, expenseRow] = await Promise.all([
     getPurchaseOrderItemsByOrderId(id),
-    db.query.expenses.findFirst({
-      where: and(
-        eq(expenses.organizationId, organizationId),
-        eq(expenses.categoryId, "stock_in"),
-        eq(expenses.referenceId, id)
-      ),
-      columns: {
-        id: true,
-        amount: true,
-        completedDate: true,
-      },
-    }),
+    getPurchaseOrderExpenseRecord(organizationId, id),
   ]);
+
+  const normalizedItems = items.map((item) => {
+    const receivedQuantity = Number(item.receivedQuantity ?? 0);
+    return {
+      ...item,
+      quantity: Number(item.quantity),
+      receivedQuantity,
+      pendingQuantity: getPurchaseOrderItemPendingQuantity({
+        quantity: Number(item.quantity),
+        receivedQuantity,
+      }),
+      unitCost: Number(item.unitCost),
+      subtotal: Number(item.subtotal),
+      createdAt: new Date(item.createdAt).toISOString(),
+    };
+  });
+  const receiptProgress = summarizeReceiptProgress(normalizedItems);
 
   return {
     ...header,
     status: header.status as PurchaseOrderStatus,
     totalCost: Number(header.totalCost),
+    orderedAt: toIsoString(header.orderedAt),
     receivedAt: toIsoString(header.receivedAt),
     cancelledAt: toIsoString(header.cancelledAt),
     createdAt: new Date(header.createdAt).toISOString(),
     updatedAt: new Date(header.updatedAt).toISOString(),
-    itemCount: items.length,
+    itemCount: normalizedItems.length,
+    ...receiptProgress,
     supplier: {
       id: header.supplierId,
       name: header.supplierName,
@@ -295,12 +380,7 @@ export async function getPurchaseOrderByIdService(
       email: header.supplierEmail,
       address: header.supplierAddress,
     },
-    items: items.map((item) => ({
-      ...item,
-      unitCost: Number(item.unitCost),
-      subtotal: Number(item.subtotal),
-      createdAt: new Date(item.createdAt).toISOString(),
-    })),
+    items: normalizedItems,
     expenseRecord: expenseRow
       ? {
           id: expenseRow.id,
@@ -334,7 +414,10 @@ export async function createPurchaseOrderService(input: CreatePurchaseOrderInput
   });
 
   if (productRows.length !== productIds.length) {
-    throw new HttpError(400, "One or more products do not exist in this organization");
+    throw new HttpError(
+      400,
+      "One or more products do not exist in this organization"
+    );
   }
 
   const productById = new Map(productRows.map((product) => [product.id, product]));
@@ -345,7 +428,10 @@ export async function createPurchaseOrderService(input: CreatePurchaseOrderInput
     }
 
     if (product.supplierRef !== supplierId) {
-      throw new HttpError(400, "Every product in the purchase order must belong to the selected supplier");
+      throw new HttpError(
+        400,
+        "Every product in the purchase order must belong to the selected supplier"
+      );
     }
 
     const unitCost = item.unitCost ?? product.costPrice ?? 0;
@@ -358,12 +444,14 @@ export async function createPurchaseOrderService(input: CreatePurchaseOrderInput
       productSku: product.sku ?? null,
       productUnit: product.unit ?? null,
       quantity: item.quantity,
+      receivedQuantity: 0,
       unitCost,
       subtotal,
     };
   });
 
   const totalCost = preparedItems.reduce((sum, item) => sum + item.subtotal, 0);
+  const totalQuantity = preparedItems.reduce((sum, item) => sum + item.quantity, 0);
   const purchaseNumber = generatePurchaseNumber();
   const createdAt = new Date();
 
@@ -378,6 +466,7 @@ export async function createPurchaseOrderService(input: CreatePurchaseOrderInput
         status: "draft",
         notes: notes ?? null,
         totalCost,
+        orderedAt: null,
         createdBy: userId,
         createdAt,
         updatedAt: createdAt,
@@ -419,15 +508,19 @@ export async function createPurchaseOrderService(input: CreatePurchaseOrderInput
     ...header,
     status: header.status as PurchaseOrderStatus,
     totalCost: Number(header.totalCost),
+    orderedAt: toIsoString(header.orderedAt),
     receivedAt: toIsoString(header.receivedAt),
     cancelledAt: toIsoString(header.cancelledAt),
     createdAt: new Date(header.createdAt).toISOString(),
     updatedAt: new Date(header.updatedAt).toISOString(),
     itemCount: preparedItems.length,
+    totalQuantity,
+    totalReceivedQuantity: 0,
+    pendingQuantity: totalQuantity,
   };
 }
 
-export async function receivePurchaseOrderService(
+export async function markPurchaseOrderOrderedService(
   organizationId: string,
   userId: string | undefined,
   id: string
@@ -447,7 +540,66 @@ export async function receivePurchaseOrderService(
   );
 
   if (header.status !== "draft") {
-    throw new HttpError(409, "Only draft purchase orders can be received");
+    throw new HttpError(409, "Only draft purchase orders can be marked as ordered");
+  }
+
+  const orderedAt = new Date();
+  await db.transaction(async (tx) => {
+    await tx
+      .update(purchaseOrders)
+      .set({
+        status: "ordered",
+        orderedAt,
+        updatedAt: orderedAt,
+      })
+      .where(eq(purchaseOrders.id, id));
+
+    await createAuditLogTx(tx, {
+      organizationId,
+      actorUserId: userId,
+      action: "purchase_order.ordered",
+      entityType: "purchase_order",
+      entityId: id,
+      beforeData: {
+        status: header.status,
+      },
+      afterData: {
+        status: "ordered",
+        orderedAt: orderedAt.toISOString(),
+      },
+      createdAt: orderedAt,
+    });
+  });
+
+  return getPurchaseOrderByIdService(organizationId, userId, id);
+}
+
+export async function receivePurchaseOrderService(
+  organizationId: string,
+  userId: string | undefined,
+  id: string,
+  requestedItems?: ReceivePurchaseOrderItemInput[]
+) {
+  const access = await resolveAccess(organizationId, userId, "stock", "update");
+  const header = await getPurchaseOrderHeaderById(organizationId, id);
+
+  if (!header) {
+    throw new HttpError(404, "Purchase order not found");
+  }
+
+  assertOwnScope(
+    access.scope,
+    { createdBy: header.createdBy, assignedTo: null },
+    { userId: access.userId, memberId: access.memberId },
+    "purchase order"
+  );
+
+  if (header.status === "cancelled") {
+    throw new HttpError(409, "Cancelled purchase orders cannot be received");
+  }
+
+  if (header.status === "received") {
+    throw new HttpError(409, "This purchase order has already been fully received");
   }
 
   const items = await getPurchaseOrderItemsByOrderId(id);
@@ -455,45 +607,145 @@ export async function receivePurchaseOrderService(
     throw new HttpError(409, "Purchase order does not have any items");
   }
 
+  const receiptProgressBefore = summarizeReceiptProgress(
+    items.map((item) => ({
+      quantity: Number(item.quantity),
+      receivedQuantity: Number(item.receivedQuantity ?? 0),
+    }))
+  );
+
+  if (receiptProgressBefore.pendingQuantity === 0) {
+    throw new HttpError(409, "This purchase order has no remaining quantity to receive");
+  }
+
+  const itemById = new Map(items.map((item) => [item.id, item]));
+  const receiptLines = (requestedItems?.length
+    ? requestedItems.map((input) => {
+        const item = itemById.get(input.itemId);
+        if (!item) {
+          throw new HttpError(400, `Purchase order item ${input.itemId} does not exist`);
+        }
+
+        const remainingQuantity = getPurchaseOrderItemPendingQuantity({
+          quantity: Number(item.quantity),
+          receivedQuantity: Number(item.receivedQuantity ?? 0),
+        });
+
+        if (remainingQuantity <= 0) {
+          throw new HttpError(
+            400,
+            `Item ${item.productName} has already been fully received`
+          );
+        }
+
+        if (input.quantity > remainingQuantity) {
+          throw new HttpError(
+            400,
+            `Receive quantity for ${item.productName} exceeds remaining quantity`
+          );
+        }
+
+        return {
+          item,
+          receiveQuantity: input.quantity,
+        };
+      })
+    : items
+        .map((item) => {
+          const remainingQuantity = getPurchaseOrderItemPendingQuantity({
+            quantity: Number(item.quantity),
+            receivedQuantity: Number(item.receivedQuantity ?? 0),
+          });
+
+          return {
+            item,
+            receiveQuantity: remainingQuantity,
+          };
+        })
+        .filter((line) => line.receiveQuantity > 0))
+    .filter((line) => line.receiveQuantity > 0);
+
+  if (receiptLines.length === 0) {
+    throw new HttpError(400, "Please provide at least one item quantity to receive");
+  }
+
   const receivedAt = new Date();
+  const receiptQuantity = receiptLines.reduce(
+    (sum, line) => sum + line.receiveQuantity,
+    0
+  );
+  const receiptCost = receiptLines.reduce(
+    (sum, line) => sum + line.receiveQuantity * Number(line.item.unitCost),
+    0
+  );
+  const totalReceivedQuantityAfter =
+    receiptProgressBefore.totalReceivedQuantity + receiptQuantity;
+  const nextStatus: PurchaseOrderStatus =
+    totalReceivedQuantityAfter >= receiptProgressBefore.totalQuantity
+      ? "received"
+      : "partially_received";
+  const orderedAt = header.orderedAt ?? receivedAt;
 
   await db.transaction(async (tx) => {
     await createStockTransactionsTx(
       tx,
-      items.map((item) => ({
+      receiptLines.map((line) => ({
         organizationId,
         userId,
-        productId: item.productId,
+        productId: line.item.productId,
         supplierId: header.supplierId,
         type: "in" as const,
-        quantity: item.quantity,
+        quantity: line.receiveQuantity,
         referenceType: "purchase_order",
         referenceId: id,
-        notes: `Nhập từ phiếu ${header.purchaseNumber}`,
+        notes: `Nhap tu phieu ${header.purchaseNumber}`,
         createdAt: receivedAt,
       }))
     );
 
-    if (Number(header.totalCost) > 0) {
+    for (const line of receiptLines) {
+      await tx
+        .update(purchaseOrderItems)
+        .set({
+          receivedQuantity:
+            sql`${purchaseOrderItems.receivedQuantity} + ${line.receiveQuantity}`,
+        })
+        .where(eq(purchaseOrderItems.id, line.item.id));
+    }
+
+    if (receiptCost > 0) {
       const existingExpense = await tx.query.expenses.findFirst({
         where: and(
           eq(expenses.organizationId, organizationId),
           eq(expenses.categoryId, "stock_in"),
           eq(expenses.referenceId, id)
         ),
-        columns: { id: true },
+        columns: {
+          id: true,
+          amount: true,
+          dueDate: true,
+        },
       });
 
-      if (!existingExpense) {
+      if (existingExpense) {
+        await tx
+          .update(expenses)
+          .set({
+            amount: Number(existingExpense.amount) + receiptCost,
+            completedDate: nextStatus === "received" ? receivedAt : null,
+            updatedAt: receivedAt,
+          })
+          .where(eq(expenses.id, existingExpense.id));
+      } else {
         await tx.insert(expenses).values({
           id: randomUUID(),
           organizationId,
           name: `Nhap hang: ${header.purchaseNumber}`,
           categoryId: "stock_in",
           referenceId: id,
-          amount: Number(header.totalCost),
+          amount: receiptCost,
           dueDate: receivedAt,
-          completedDate: receivedAt,
+          completedDate: nextStatus === "received" ? receivedAt : null,
           notes: header.notes ?? `Nhap tu phieu ${header.purchaseNumber}`,
           createdBy: userId,
           createdAt: receivedAt,
@@ -505,8 +757,9 @@ export async function receivePurchaseOrderService(
     await tx
       .update(purchaseOrders)
       .set({
-        status: "received",
-        receivedAt,
+        status: nextStatus,
+        orderedAt,
+        receivedAt: nextStatus === "received" ? receivedAt : null,
         updatedAt: receivedAt,
       })
       .where(eq(purchaseOrders.id, id));
@@ -514,16 +767,23 @@ export async function receivePurchaseOrderService(
     await createAuditLogTx(tx, {
       organizationId,
       actorUserId: userId,
-      action: "purchase_order.received",
+      action:
+        nextStatus === "received"
+          ? "purchase_order.received"
+          : "purchase_order.partially_received",
       entityType: "purchase_order",
       entityId: id,
       beforeData: {
         status: header.status,
+        totalReceivedQuantity: receiptProgressBefore.totalReceivedQuantity,
       },
       afterData: {
-        status: "received",
-        receivedAt: receivedAt.toISOString(),
-        totalCost: Number(header.totalCost),
+        status: nextStatus,
+        orderedAt: orderedAt.toISOString(),
+        receivedAt: nextStatus === "received" ? receivedAt.toISOString() : null,
+        receiptQuantity,
+        receiptCost,
+        totalReceivedQuantity: totalReceivedQuantityAfter,
       },
       createdAt: receivedAt,
     });
@@ -557,8 +817,11 @@ export async function cancelPurchaseOrderService(
     "purchase order"
   );
 
-  if (header.status !== "draft") {
-    throw new HttpError(409, "Only draft purchase orders can be cancelled");
+  if (!["draft", "ordered"].includes(header.status)) {
+    throw new HttpError(
+      409,
+      "Only draft or ordered purchase orders can be cancelled"
+    );
   }
 
   const cancelledAt = new Date();

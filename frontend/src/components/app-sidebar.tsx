@@ -11,7 +11,6 @@ import {
   ReceiptText,
   Settings2,
   ShieldCheck,
-  ShoppingBag,
   ShoppingCart,
   Store,
   Truck,
@@ -40,7 +39,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     can("cashflow", "view");
   const canViewCustomers = can("customer", "view");
   const canViewOrders = can("order", "view");
-  const canCreateOrders = can("order", "create");
   const canViewCatalog = can("product", "view") && can("category", "view");
   const canViewSuppliers = can("product", "view");
   const canViewPromotions = can("product", "view");
@@ -58,12 +56,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const hubs: NavHub[] = [
     ...(canViewDashboard
       ? [
-          {
-            title: "Tổng quan",
-            icon: LayoutDashboard,
-            url: "/",
-          } satisfies NavHub,
-        ]
+        {
+          title: "Tổng quan",
+          icon: LayoutDashboard,
+          url: "/",
+        } satisfies NavHub,
+      ]
       : []),
     {
       title: "Bán hàng",
@@ -132,21 +130,21 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const teams = orgs?.length
     ? orgs.map((org) => ({
-        id: org.id,
-        name: org.name,
-        logoUrl: org.logo,
+      id: org.id,
+      name: org.name,
+      logoUrl: org.logo,
+      icon: GalleryVerticalEnd,
+      plan: "Không gian làm việc",
+    }))
+    : [
+      {
+        id: "trevo",
+        name: "Trevo",
+        logoUrl: null,
         icon: GalleryVerticalEnd,
         plan: "Không gian làm việc",
-      }))
-    : [
-        {
-          id: "trevo",
-          name: "Trevo",
-          logoUrl: null,
-          icon: GalleryVerticalEnd,
-          plan: "Không gian làm việc",
-        },
-      ];
+      },
+    ];
 
   return (
     <Sidebar collapsible="icon" variant="inset" {...props}>

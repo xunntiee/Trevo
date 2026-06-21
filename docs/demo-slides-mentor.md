@@ -21,6 +21,30 @@
 
 ---
 
+## Slide 1.1 — Bối cảnh & Định vị ERP (ERP Context & Positioning)
+
+**Nội dung lên slide**
+
+- **ERP (Enterprise Resource Planning)**: Hệ thống tích hợp toàn diện thông tin & nghiệp vụ cốt lõi
+- **Sự chuyển dịch từ quy mô lớn xuống nhỏ**:
+  - *Quy mô lớn (SAP/Oracle)*: Kiến trúc phân tán đa tầng phức tạp, chi phí cao, quy trình cứng nhắc.
+  - *Quy mô vừa (Odoo)*: Mô hình mã nguồn mở, kiến trúc modular lắp ghép linh hoạt.
+  - *Quy mô siêu nhỏ & SME (Trevo)*: Mô hình tối giản (**Minimalist ERP**), tập trung nghiệp vụ sinh tử.
+- **Tại sao là Trevo?**
+  - Giải quyết bài toán cốt lõi: POS bán hàng + Tồn kho (Soft Reservation) + Thanh toán tự động (SePay webhook)
+  - Khả năng đa tổ chức (Multi-organization) quản lý chuỗi 2-5 cửa hàng tập trung trên 1 tài khoản
+  - Kiến trúc tinh gọn (Modular Monolith, PostgreSQL), đóng gói Docker Compose dễ self-host
+
+**Speaker note (60s)**
+
+> "Trước khi đi vào mục tiêu cụ thể của đồ án, em xin trình bày sơ lược về bối cảnh khái niệm ERP và định vị sản phẩm. Thông thường khi nói đến ERP, chúng ta hay nghĩ đến các hệ thống đồ sộ như SAP hay Oracle dành cho tập đoàn lớn với quy trình rất phức tạp và chi phí hàng triệu USD, hoặc Odoo dành cho các doanh nghiệp vừa và nhỏ với kiến trúc dạng modular. Tuy nhiên đối với các hộ kinh doanh cá thể hay cửa hàng bán lẻ quy mô nhỏ tại Việt Nam, họ không có nguồn lực vận hành các hệ thống cồng kềnh như vậy. Họ chỉ cần giải quyết các bài toán sống còn: Bán hàng nhanh, quản lý kho chính xác chống bán quá đà (overselling), và tự động khớp dòng tiền thanh toán ngân hàng. Vì vậy, Trevo được thiết kế và định vị như một mô hình 'Mini ERP tối giản' (Minimalist ERP). Chúng em lược bỏ toàn bộ các module cồng kềnh (như kế toán kép sâu, MRP II sản xuất), giữ lại và tối giản hóa 4 trục nghiệp vụ lõi trong một kiến trúc nguyên khối modular dễ self-host và có khả năng đa tổ chức ngay từ đầu."
+
+**Mentor có thể hỏi**
+
+- _"Vì sao các SME không chọn Odoo mà lại nên chọn một hệ thống như Trevo?"_ → Odoo dù modular nhưng vẫn cần cấu hình phức tạp, giao diện chưa tối ưu sâu cho bán lẻ Việt Nam (như unaccent search, SePay QR payments, timezone). Trevo mang lại trải nghiệm 'may đo' tinh gọn nhất, cài đặt và chạy ngay qua Docker.
+
+---
+
 ## Slide 2 — 1.1 Mục tiêu đồ án
 
 **Nội dung lên slide**

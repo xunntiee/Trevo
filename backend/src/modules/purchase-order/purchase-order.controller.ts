@@ -6,11 +6,13 @@ import {
   createPurchaseOrderService,
   getPurchaseOrderByIdService,
   listPurchaseOrdersService,
+  markPurchaseOrderOrderedService,
   receivePurchaseOrderService,
 } from "./purchase-order.service";
 import {
   createPurchaseOrderBodySchema,
   listPurchaseOrdersQuerySchema,
+  receivePurchaseOrderBodySchema,
 } from "./purchase-order.validation";
 
 export const listPurchaseOrdersController: RequestHandler = async (req, res) => {
@@ -52,11 +54,22 @@ export const createPurchaseOrderController: RequestHandler = async (req, res) =>
   sendSuccess(res, data, { statusCode: 201 });
 };
 
-export const receivePurchaseOrderController: RequestHandler = async (req, res) => {
-  const data = await receivePurchaseOrderService(
+export const markPurchaseOrderOrderedController: RequestHandler = async (req, res) => {
+  const data = await markPurchaseOrderOrderedService(
     req.organizationId!,
     req.userId,
     req.params.id
+  );
+  sendSuccess(res, data);
+};
+
+export const receivePurchaseOrderController: RequestHandler = async (req, res) => {
+  const body = req.body as z.infer<typeof receivePurchaseOrderBodySchema>;
+  const data = await receivePurchaseOrderService(
+    req.organizationId!,
+    req.userId,
+    req.params.id,
+    body.items
   );
   sendSuccess(res, data);
 };

@@ -134,6 +134,13 @@
       "when": 1780500006000,
       "tag": "0018_unaccent_extension",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1781865000000,
+      "tag": "0019_purchase_order_receipts",
+      "breakpoints": true
     }
   ]
 }

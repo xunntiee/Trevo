@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useDeferredValue, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ContactRound,
@@ -108,9 +108,11 @@ export default function CustomersPage() {
   const [loyaltyPoints, setLoyaltyPoints] = useState("");
   const [initialSnapshot, setInitialSnapshot] = useState<string>("");
 
-  useEffect(() => {
+  const [prevSearch, setPrevSearch] = useState("");
+  if (deferredSearch !== prevSearch) {
     setPage(1);
-  }, [deferredSearch]);
+    setPrevSearch(deferredSearch);
+  }
 
   const customersQuery = useQuery({
     queryKey: ["customers", context?.organizationId, page, limit, deferredSearch],
@@ -216,7 +218,10 @@ export default function CustomersPage() {
     },
   });
 
-  const customers = customersQuery.data?.data ?? [];
+  const customers = useMemo(
+    () => customersQuery.data?.data ?? [],
+    [customersQuery.data?.data]
+  );
   const pagination = customersQuery.data?.pagination;
   const customersWithPhone = useMemo(
     () => customers.filter((customer) => Boolean(customer.phone)).length,
