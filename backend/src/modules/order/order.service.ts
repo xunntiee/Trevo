@@ -15,6 +15,7 @@ import {
   user,
 } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
+import { syncReceivableForOrderTx } from "../../lib/ar-ap";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
 import { unaccentIlike } from "../../lib/sql-helpers";
@@ -562,6 +563,13 @@ export async function createOrderService(input: CreateOrderInput) {
         });
       }
     }
+
+    await syncReceivableForOrderTx(tx, {
+      organizationId,
+      orderId,
+      userId: access.userId,
+      now,
+    });
   });
 
   const created = await db.query.orders.findFirst({
@@ -924,6 +932,13 @@ export async function updateOrderStatusService(input: UpdateOrderStatusInput) {
       });
     }
 
+    await syncReceivableForOrderTx(tx, {
+      organizationId,
+      orderId: existing.id,
+      userId: access.userId,
+      now,
+    });
+
     if (
       nextStatus !== existing.status ||
       nextPaymentStatus !== existing.paymentStatus ||
@@ -1091,6 +1106,13 @@ export async function returnOrderService(input: ReturnOrderInput) {
         referenceType: "order",
       });
     }
+
+    await syncReceivableForOrderTx(tx, {
+      organizationId,
+      orderId: existing.id,
+      userId: access.userId,
+      now,
+    });
 
     await createAuditLogTx(tx, {
       organizationId,

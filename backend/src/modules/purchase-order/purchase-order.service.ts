@@ -9,6 +9,7 @@ import {
   suppliers,
 } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
+import { syncPayableForPurchaseOrderTx } from "../../lib/ar-ap";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { invalidateStockCatalogCaches } from "../../lib/catalog-cache";
 import { HttpError } from "../../lib/http-error";
@@ -764,6 +765,13 @@ export async function receivePurchaseOrderService(
       })
       .where(eq(purchaseOrders.id, id));
 
+    await syncPayableForPurchaseOrderTx(tx, {
+      organizationId,
+      purchaseOrderId: id,
+      userId: access.userId,
+      now: receivedAt,
+    });
+
     await createAuditLogTx(tx, {
       organizationId,
       actorUserId: userId,
@@ -834,6 +842,13 @@ export async function cancelPurchaseOrderService(
         updatedAt: cancelledAt,
       })
       .where(eq(purchaseOrders.id, id));
+
+    await syncPayableForPurchaseOrderTx(tx, {
+      organizationId,
+      purchaseOrderId: id,
+      userId: access.userId,
+      now: cancelledAt,
+    });
 
     await createAuditLogTx(tx, {
       organizationId,

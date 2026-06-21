@@ -18,10 +18,12 @@ import {
   loyaltyLedger,
   member,
   orders,
+  payables,
   paymentEvents,
   organization,
   paymentTransactions,
   promotions,
+  receivables,
   stockTransactions,
 } from "../db/schema";
 
@@ -30,6 +32,7 @@ env.SEPAY_BANK_ACCOUNT ||= "0123456789";
 env.SEPAY_ACCOUNT_NAME ||= "TREVO TEST";
 env.SEPAY_QR_TEMPLATE ||= "compact";
 env.SEPAY_WEBHOOK_API_KEY ||= "sepay-test-webhook-key";
+env.LOYALTY_ENABLED = true;
 
 type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
 type AuthenticatedUser = {
@@ -270,6 +273,41 @@ async function main() {
     assert.equal(partiallyReceivedPurchaseOrder.receivedAt, null);
     assert.equal(partiallyReceivedPurchaseOrder.expenseRecord?.amount, 235000);
 
+    const supplierDetailAfterPartialReceive = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/suppliers/${supplierId}`,
+      {
+        headers: ownerHeaders,
+      }
+    );
+    assert.equal(
+      Number(supplierDetailAfterPartialReceive.payableSummary?.totalPayable ?? 0),
+      235000
+    );
+    assert.equal(
+      Number(supplierDetailAfterPartialReceive.payableSummary?.openPayableCount ?? 0),
+      1
+    );
+
+    const partialPayableRows = await db.query.payables.findMany({
+      where: and(
+        eq(payables.organizationId, ownerMembership.organizationId),
+        eq(payables.purchaseOrderId, purchaseOrderDraft.id)
+      ),
+      columns: {
+        totalAmount: true,
+        outstandingAmount: true,
+        paidAmount: true,
+        status: true,
+      },
+    });
+    assert.equal(partialPayableRows.length, 1);
+    assert.equal(Number(partialPayableRows[0]?.totalAmount ?? 0), 235000);
+    assert.equal(Number(partialPayableRows[0]?.outstandingAmount ?? 0), 235000);
+    assert.equal(Number(partialPayableRows[0]?.paidAmount ?? 0), 0);
+    assert.equal(partialPayableRows[0]?.status, "unpaid");
+
     const receivedPurchaseOrder = await request(
       baseUrl,
       "POST",
@@ -290,6 +328,23 @@ async function main() {
     assert.notEqual(receivedPurchaseOrder.receivedAt, null);
     assert.equal(receivedPurchaseOrder.totalReceivedQuantity, 12);
     assert.equal(receivedPurchaseOrder.expenseRecord?.amount, 564000);
+
+    const supplierDetailAfterFullReceive = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/suppliers/${supplierId}`,
+      {
+        headers: ownerHeaders,
+      }
+    );
+    assert.equal(
+      Number(supplierDetailAfterFullReceive.payableSummary?.totalPayable ?? 0),
+      564000
+    );
+    assert.equal(
+      Number(supplierDetailAfterFullReceive.payableSummary?.openPayableCount ?? 0),
+      1
+    );
 
     const purchaseOrderStock = await request(
       baseUrl,
@@ -532,7 +587,48 @@ async function main() {
       },
     });
     const memberOrderId = memberOrder.id as string;
+    const memberOrderTotal = Number(memberOrder.total ?? 0);
     assert(memberOrderId);
+
+    const customerDetailAfterPendingOrder = await request(
+      baseUrl,
+      "GET",
+      `/api/v1/customers/${customerMember.id}`,
+      { headers: memberHeaders }
+    );
+    assert.equal(
+      Number(customerDetailAfterPendingOrder.receivableSummary?.totalReceivable ?? 0),
+      memberOrderTotal
+    );
+    assert.equal(
+      Number(customerDetailAfterPendingOrder.receivableSummary?.openReceivableCount ?? 0),
+      1
+    );
+    assert.equal(
+      Number(customerDetailAfterPendingOrder.customer?.currentDebt ?? 0),
+      memberOrderTotal
+    );
+
+    const pendingReceivableRows = await db.query.receivables.findMany({
+      where: and(
+        eq(receivables.organizationId, ownerMembership.organizationId),
+        eq(receivables.orderId, memberOrderId)
+      ),
+      columns: {
+        totalAmount: true,
+        outstandingAmount: true,
+        paidAmount: true,
+        status: true,
+      },
+    });
+    assert.equal(pendingReceivableRows.length, 1);
+    assert.equal(Number(pendingReceivableRows[0]?.totalAmount ?? 0), memberOrderTotal);
+    assert.equal(
+      Number(pendingReceivableRows[0]?.outstandingAmount ?? 0),
+      memberOrderTotal
+    );
+    assert.equal(Number(pendingReceivableRows[0]?.paidAmount ?? 0), 0);
+    assert.equal(pendingReceivableRows[0]?.status, "unpaid");
 
     const qtyAfterCreate = await request(
       baseUrl,
@@ -610,9 +706,30 @@ async function main() {
       `/api/v1/customers/${customerMember.id}`,
       { headers: memberHeaders }
     );
+    assert.equal(Number(memberCustomerDetail.receivableSummary?.totalReceivable ?? 0), 0);
+    assert.equal(Number(memberCustomerDetail.receivableSummary?.openReceivableCount ?? 0), 0);
+    assert.equal(Number(memberCustomerDetail.customer?.currentDebt ?? 0), 0);
     assert(memberCustomerDetail.loyaltyEntries.length >= 1);
     assert.equal(memberCustomerDetail.loyaltyEntries[0]?.referenceId, memberOrderId);
     assert.equal(memberCustomerDetail.loyaltyEntries[0]?.referenceType, "order");
+
+    const paidReceivableRows = await db.query.receivables.findMany({
+      where: and(
+        eq(receivables.organizationId, ownerMembership.organizationId),
+        eq(receivables.orderId, memberOrderId)
+      ),
+      columns: {
+        totalAmount: true,
+        outstandingAmount: true,
+        paidAmount: true,
+        status: true,
+      },
+    });
+    assert.equal(paidReceivableRows.length, 1);
+    assert.equal(Number(paidReceivableRows[0]?.totalAmount ?? 0), memberOrderTotal);
+    assert.equal(Number(paidReceivableRows[0]?.outstandingAmount ?? 0), 0);
+    assert.equal(Number(paidReceivableRows[0]?.paidAmount ?? 0), memberOrderTotal);
+    assert.equal(paidReceivableRows[0]?.status, "paid");
 
     const memberCustomerLedgerRows = await db.query.loyaltyLedger.findMany({
       where: and(

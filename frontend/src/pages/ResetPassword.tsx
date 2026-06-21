@@ -15,12 +15,6 @@ import { Label } from "@/components/ui/label";
 
 function validatePassword(password: string): string | null {
   if (password.length < 12) return "Mật khẩu phải có ít nhất 12 ký tự";
-  if (!/[a-z]/.test(password)) return "Mật khẩu phải có ít nhất 1 chữ thường";
-  if (!/[A-Z]/.test(password)) return "Mật khẩu phải có ít nhất 1 chữ hoa";
-  if (!/[0-9]/.test(password)) return "Mật khẩu phải có ít nhất 1 chữ số";
-  if (!/[^A-Za-z0-9]/.test(password)) {
-    return "Mật khẩu phải có ít nhất 1 ký tự đặc biệt";
-  }
   return null;
 }
 
@@ -140,3 +134,4 @@ export default function ResetPasswordPage() {
     </div>
   );
 }
+

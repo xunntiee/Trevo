@@ -3,6 +3,7 @@ import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle
 import { db } from "../../db";
 import { products, stockTransactions, suppliers } from "../../db/schema";
 import { resolveAccess } from "../../lib/access-control";
+import { getSupplierPayableSummary } from "../../lib/ar-ap";
 import { HttpError } from "../../lib/http-error";
 import { unaccentIlike } from "../../lib/sql-helpers";
 
@@ -215,8 +216,11 @@ export async function getSupplierByIdService(
         .limit(10),
     ]);
 
+  const payableSummary = await getSupplierPayableSummary(organizationId, id);
+
   return {
     ...supplier,
+    payableSummary,
     linkedProducts,
     stockSummary: {
       linkedInventoryUnits: Number(linkedInventorySummary[0]?.linkedInventoryUnits ?? 0),

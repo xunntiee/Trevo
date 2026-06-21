@@ -102,7 +102,7 @@ const envSchema = z.object({
   LOYALTY_ENABLED: z
     .enum(["true", "false"])
     .transform((value) => value === "true")
-    .default("false"),
+    .default(false),
 
   // Timezone dùng cho mọi day-bucket aggregation (dashboard, daily metrics).
   // Postgres server thường ở UTC; user VN ở UTC+7. Nếu không set TZ explicit,

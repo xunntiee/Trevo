@@ -56,7 +56,6 @@ export const customerFormSchema = z.object({
   preferredPaymentMethod: optionalTrimmedText,
   paymentTermsDays: z.number().int().min(0).nullable().optional(),
   creditLimit: z.number().int("Hạn mức công nợ phải là số nguyên VND.").min(0).nullable().optional(),
-  currentDebt: z.number().int("Công nợ hiện tại phải là số nguyên VND.").min(0).nullable().optional(),
   loyaltyTier: optionalTrimmedText,
   loyaltyPoints: z.number().int().min(0).nullable().optional(),
 });
@@ -244,8 +243,8 @@ export const accountProfileFormSchema = z.object({
 export const accountPasswordFormSchema = z
   .object({
     currentPassword: z.string().min(6, "Vui lòng nhập mật khẩu hiện tại."),
-    newPassword: z.string().min(6, "Mật khẩu mới phải có ít nhất 6 ký tự."),
-    confirmPassword: z.string().min(6, "Vui lòng xác nhận mật khẩu mới."),
+    newPassword: z.string().min(12, "Mật khẩu mới phải có ít nhất 12 ký tự."),
+    confirmPassword: z.string().min(12, "Vui lòng xác nhận mật khẩu mới."),
   })
   .superRefine((value, ctx) => {
     if (value.newPassword !== value.confirmPassword) {
@@ -311,3 +310,4 @@ export const workspaceMemberProfileFormSchema = z.object({
       "Ngày gia nhập không hợp lệ."
     ),
 });
+

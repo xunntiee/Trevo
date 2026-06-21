@@ -210,7 +210,7 @@ export default function CustomerDetailPage() {
     );
   }
 
-  const { customer, loyaltyEntries, recentOrders, stats } = detailQuery.data;
+  const { customer, receivableSummary, loyaltyEntries, recentOrders, stats } = detailQuery.data;
   const availablePoints = Number(customer.loyaltyPoints ?? 0);
   const activeTier = resolveTierBenefits(customer.loyaltyTier);
 
@@ -314,6 +314,34 @@ export default function CustomerDetailPage() {
           <InfoItem
             label="Lần mua gần nhất"
             value={stats.lastOrderAt ? formatDateOnly(stats.lastOrderAt) : "-"}
+          />
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+        <CardHeader>
+          <CardTitle className="text-base">Công nợ phải thu</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <InfoItem
+            label="Đang phải thu"
+            value={formatCurrency(receivableSummary.totalReceivable)}
+          />
+          <InfoItem
+            label="Quá hạn"
+            value={formatCurrency(receivableSummary.overdueReceivable)}
+          />
+          <InfoItem
+            label="Khoản đang mở"
+            value={String(receivableSummary.openReceivableCount)}
+          />
+          <InfoItem
+            label="Kỳ đến hạn gần nhất"
+            value={
+              receivableSummary.nextDueDate
+                ? formatDateOnly(receivableSummary.nextDueDate)
+                : "-"
+            }
           />
         </CardContent>
       </Card>

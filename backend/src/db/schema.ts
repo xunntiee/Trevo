@@ -689,6 +689,44 @@ export const incomes = pgTable(
   ]
 );
 
+export const receivables = pgTable(
+  "receivables",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    orderId: text("order_id").references(() => orders.id, { onDelete: "set null" }),
+    documentCode: text("document_code").notNull(),
+    documentDate: timestamp("document_date", { withTimezone: true }).notNull(),
+    dueDate: timestamp("due_date", { withTimezone: true }).notNull(),
+    currency: text("currency").notNull().default("VND"),
+    totalAmount: money("total_amount").notNull().default(0),
+    paidAmount: money("paid_amount").notNull().default(0),
+    outstandingAmount: money("outstanding_amount").notNull().default(0),
+    status: text("status").notNull().default("unpaid"),
+    notes: text("notes"),
+    createdBy: text("created_by").references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("receivables_organization_id_idx").on(table.organizationId),
+    index("receivables_customer_id_idx").on(table.customerId),
+    index("receivables_order_id_idx").on(table.orderId),
+    index("receivables_status_idx").on(table.status),
+    index("receivables_due_date_idx").on(table.dueDate),
+    uniqueIndex("receivables_org_order_uidx").on(table.organizationId, table.orderId),
+  ]
+);
+
 export const expenses = pgTable(
   "expenses",
   {
@@ -716,6 +754,49 @@ export const expenses = pgTable(
     index("expenses_reference_id_idx").on(table.referenceId),
     index("expenses_due_date_idx").on(table.dueDate),
     index("expenses_completed_date_idx").on(table.completedDate),
+  ]
+);
+
+export const payables = pgTable(
+  "payables",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    supplierId: text("supplier_id")
+      .notNull()
+      .references(() => suppliers.id, { onDelete: "cascade" }),
+    purchaseOrderId: text("purchase_order_id").references(() => purchaseOrders.id, {
+      onDelete: "set null",
+    }),
+    documentCode: text("document_code").notNull(),
+    documentDate: timestamp("document_date", { withTimezone: true }).notNull(),
+    dueDate: timestamp("due_date", { withTimezone: true }).notNull(),
+    currency: text("currency").notNull().default("VND"),
+    totalAmount: money("total_amount").notNull().default(0),
+    paidAmount: money("paid_amount").notNull().default(0),
+    outstandingAmount: money("outstanding_amount").notNull().default(0),
+    status: text("status").notNull().default("unpaid"),
+    notes: text("notes"),
+    createdBy: text("created_by").references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("payables_organization_id_idx").on(table.organizationId),
+    index("payables_supplier_id_idx").on(table.supplierId),
+    index("payables_purchase_order_id_idx").on(table.purchaseOrderId),
+    index("payables_status_idx").on(table.status),
+    index("payables_due_date_idx").on(table.dueDate),
+    uniqueIndex("payables_org_purchase_order_uidx").on(
+      table.organizationId,
+      table.purchaseOrderId
+    ),
   ]
 );
 

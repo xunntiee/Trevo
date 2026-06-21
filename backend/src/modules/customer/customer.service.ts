@@ -4,6 +4,7 @@ import { db } from "../../db";
 import { env } from "../../config/env";
 import { customers, loyaltyLedger, orders } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
+import { getCustomerReceivableSummary } from "../../lib/ar-ap";
 import { HttpError } from "../../lib/http-error";
 import { unaccentIlike } from "../../lib/sql-helpers";
 import { redeemCustomerLoyaltyTx } from "./customer-loyalty";
@@ -35,7 +36,6 @@ type CreateCustomerInput = {
   preferredPaymentMethod?: string;
   paymentTermsDays?: number;
   creditLimit?: number;
-  currentDebt?: number;
 };
 
 type UpdateCustomerInput = {
@@ -58,7 +58,6 @@ type UpdateCustomerInput = {
   preferredPaymentMethod?: string | null;
   paymentTermsDays?: number | null;
   creditLimit?: number | null;
-  currentDebt?: number | null;
 };
 
 type RedeemCustomerLoyaltyInput = {
@@ -200,8 +199,14 @@ export async function getCustomerByIdService(
       .where(and(eq(orders.organizationId, organizationId), eq(orders.customerId, customer.id))),
   ]);
 
+  const receivableSummary = await getCustomerReceivableSummary(
+    organizationId,
+    customer.id
+  );
+
   return {
     customer,
+    receivableSummary,
     loyaltyEntries,
     recentOrders,
     stats: {
@@ -232,7 +237,6 @@ export async function createCustomerService(input: CreateCustomerInput) {
     preferredPaymentMethod,
     paymentTermsDays,
     creditLimit,
-    currentDebt,
   } = input;
   const access = await resolveAccess(organizationId, userId, "customer", "create");
 
@@ -257,7 +261,7 @@ export async function createCustomerService(input: CreateCustomerInput) {
       preferredPaymentMethod,
       paymentTermsDays,
       creditLimit: creditLimit ?? 0,
-      currentDebt: currentDebt ?? 0,
+      currentDebt: 0,
       createdBy: access.userId,
       assignedTo: access.memberId,
       updatedAt: new Date(),
@@ -322,8 +326,6 @@ export async function updateCustomerService(input: UpdateCustomerInput) {
           : input.paymentTermsDays,
       creditLimit:
         input.creditLimit === undefined ? existing.creditLimit : (input.creditLimit ?? 0),
-      currentDebt:
-        input.currentDebt === undefined ? existing.currentDebt : (input.currentDebt ?? 0),
       updatedAt: new Date(),
     })
     .where(and(eq(customers.id, id), eq(customers.organizationId, organizationId)))

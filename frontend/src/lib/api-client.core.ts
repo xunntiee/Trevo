@@ -92,6 +92,12 @@ export type Supplier = {
 };
 
 export type SupplierDetail = Supplier & {
+  payableSummary: {
+    totalPayable: number;
+    overduePayable: number;
+    openPayableCount: number;
+    nextDueDate: string | null;
+  };
   linkedProducts: Array<{
     id: string;
     name: string;
@@ -255,6 +261,12 @@ export type Customer = {
 
 export type CustomerDetail = {
   customer: Customer;
+  receivableSummary: {
+    totalReceivable: number;
+    overdueReceivable: number;
+    openReceivableCount: number;
+    nextDueDate: string | null;
+  };
   stats: {
     orderCount: number;
     lifetimeValue: number;

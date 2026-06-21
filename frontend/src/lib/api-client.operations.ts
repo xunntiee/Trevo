@@ -197,7 +197,6 @@ export async function createCustomer(
     preferredPaymentMethod?: string;
     paymentTermsDays?: number;
     creditLimit?: number;
-    currentDebt?: number;
   },
 ) {
   const response = await api.post<ApiEnvelope<Customer>>(
@@ -228,7 +227,6 @@ export async function updateCustomer(
     preferredPaymentMethod?: string | null;
     paymentTermsDays?: number | null;
     creditLimit?: number | null;
-    currentDebt?: number | null;
   },
 ) {
   const response = await api.patch<ApiEnvelope<Customer>>(
@@ -434,3 +432,4 @@ export async function getDashboardStockRisk(context: ApiContext) {
   );
   return response.data.data;
 }
+

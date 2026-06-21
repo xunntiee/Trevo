@@ -181,6 +181,48 @@ export default function SupplierDetailPage() {
         />
       </div>
 
+      <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
+        <CardHeader>
+          <CardTitle className="text-base">Công nợ phải trả</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-lg border border-border p-3">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              Đang phải trả
+            </p>
+            <p className="mt-2 text-sm font-medium">
+              {formatCurrency(supplier.payableSummary.totalPayable)}
+            </p>
+          </div>
+          <div className="rounded-lg border border-border p-3">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              Quá hạn
+            </p>
+            <p className="mt-2 text-sm font-medium">
+              {formatCurrency(supplier.payableSummary.overduePayable)}
+            </p>
+          </div>
+          <div className="rounded-lg border border-border p-3">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              Khoản đang mở
+            </p>
+            <p className="mt-2 text-sm font-medium">
+              {supplier.payableSummary.openPayableCount}
+            </p>
+          </div>
+          <div className="rounded-lg border border-border p-3">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              Kỳ đến hạn gần nhất
+            </p>
+            <p className="mt-2 text-sm font-medium">
+              {supplier.payableSummary.nextDueDate
+                ? formatDateTime(supplier.payableSummary.nextDueDate)
+                : "-"}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="grid gap-4 xl:grid-cols-2">
         <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
           <CardHeader>

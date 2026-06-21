@@ -65,7 +65,6 @@ export const createCustomerController: RequestHandler = async (req, res) => {
     preferredPaymentMethod: body.preferredPaymentMethod ?? undefined,
     paymentTermsDays: body.paymentTermsDays ?? undefined,
     creditLimit: body.creditLimit ?? undefined,
-    currentDebt: body.currentDebt ?? undefined,
   });
 
   sendSuccess(res, data, { statusCode: 201 });
@@ -90,7 +89,6 @@ export const updateCustomerController: RequestHandler = async (req, res) => {
     preferredPaymentMethod?: string | null;
     paymentTermsDays?: number | null;
     creditLimit?: number | null;
-    currentDebt?: number | null;
   } = {};
 
   if (body.name !== undefined) {
@@ -141,10 +139,6 @@ export const updateCustomerController: RequestHandler = async (req, res) => {
   if (body.creditLimit !== undefined) {
     updates.creditLimit = body.creditLimit;
   }
-  if (body.currentDebt !== undefined) {
-    updates.currentDebt = body.currentDebt;
-  }
-
   const data = await updateCustomerService({
     organizationId: req.organizationId!,
     userId: req.userId,

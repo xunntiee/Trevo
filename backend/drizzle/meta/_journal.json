@@ -148,6 +148,13 @@
       "when": 1782028800000,
       "tag": "0020_ai_assistant",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1782042295871,
+      "tag": "0021_complete_jane_foster",
+      "breakpoints": true
     }
   ]
 }

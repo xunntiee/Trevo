@@ -104,7 +104,6 @@ export default function CustomersPage() {
   const [preferredPaymentMethod, setPreferredPaymentMethod] = useState("");
   const [paymentTermsDays, setPaymentTermsDays] = useState("");
   const [creditLimit, setCreditLimit] = useState("");
-  const [currentDebt, setCurrentDebt] = useState("");
   const [loyaltyTier, setLoyaltyTier] = useState("");
   const [loyaltyPoints, setLoyaltyPoints] = useState("");
   const [initialSnapshot, setInitialSnapshot] = useState<string>("");
@@ -152,7 +151,6 @@ export default function CustomersPage() {
         preferredPaymentMethod: preferredPaymentMethod.trim() || undefined,
         paymentTermsDays: paymentTermsDays ? Number(paymentTermsDays) : undefined,
         creditLimit: creditLimit ? Number(creditLimit) : undefined,
-        currentDebt: currentDebt ? Number(currentDebt) : undefined,
       });
     },
     onSuccess: async () => {
@@ -188,7 +186,6 @@ export default function CustomersPage() {
         preferredPaymentMethod: preferredPaymentMethod.trim() || null,
         paymentTermsDays: paymentTermsDays ? Number(paymentTermsDays) : null,
         creditLimit: creditLimit ? Number(creditLimit) : null,
-        currentDebt: currentDebt ? Number(currentDebt) : null,
       });
     },
     onSuccess: async () => {
@@ -250,7 +247,6 @@ export default function CustomersPage() {
     setPreferredPaymentMethod("");
     setPaymentTermsDays("");
     setCreditLimit("");
-    setCurrentDebt("");
     setLoyaltyTier("");
     setLoyaltyPoints("");
     setFieldErrors({});
@@ -277,7 +273,6 @@ export default function CustomersPage() {
         preferredPaymentMethod: "",
         paymentTermsDays: "",
         creditLimit: "",
-        currentDebt: "",
         loyaltyTier: "",
         loyaltyPoints: "",
       }),
@@ -305,7 +300,6 @@ export default function CustomersPage() {
       customer.paymentTermsDays != null ? `${customer.paymentTermsDays}` : ""
     );
     setCreditLimit(customer.creditLimit ? `${customer.creditLimit}` : "");
-    setCurrentDebt(customer.currentDebt ? `${customer.currentDebt}` : "");
     setLoyaltyTier(customer.loyaltyTier ?? "");
     setLoyaltyPoints(customer.loyaltyPoints ? `${customer.loyaltyPoints}` : "");
     setFieldErrors({});
@@ -328,7 +322,6 @@ export default function CustomersPage() {
         paymentTermsDays:
           customer.paymentTermsDays != null ? `${customer.paymentTermsDays}` : "",
         creditLimit: customer.creditLimit ? `${customer.creditLimit}` : "",
-        currentDebt: customer.currentDebt ? `${customer.currentDebt}` : "",
         loyaltyTier: customer.loyaltyTier ?? "",
         loyaltyPoints: customer.loyaltyPoints ? `${customer.loyaltyPoints}` : "",
       }),
@@ -353,7 +346,6 @@ export default function CustomersPage() {
     preferredPaymentMethod,
     paymentTermsDays,
     creditLimit,
-    currentDebt,
     loyaltyTier,
     loyaltyPoints,
   });
@@ -383,7 +375,6 @@ export default function CustomersPage() {
       preferredPaymentMethod,
       paymentTermsDays: paymentTermsDays ? Number(paymentTermsDays) : null,
       creditLimit: creditLimit ? Number(creditLimit) : null,
-      currentDebt: currentDebt ? Number(currentDebt) : null,
     });
 
     if (!parsed.success) {
@@ -837,16 +828,9 @@ export default function CustomersPage() {
                   onChange={(v) => setCreditLimit(v === undefined ? "" : String(v))}
                   placeholder="0"
                 />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="customer-current-debt">Công nợ hiện tại</Label>
-                <CurrencyInput
-                  id="customer-current-debt"
-                  min={0}
-                  value={currentDebt === "" ? "" : Number(currentDebt)}
-                  onChange={(v) => setCurrentDebt(v === undefined ? "" : String(v))}
-                  placeholder="0"
-                />
+                <p className="text-xs text-muted-foreground">
+                  Cong no hien tai duoc Trevo tu dong tinh tu cac khoan phai thu chua thanh toan.
+                </p>
               </div>
               {loyaltyEnabled ? (
                 <div className="space-y-2">
@@ -964,3 +948,5 @@ function MetricCard({
     </Card>
   );
 }
+
+

@@ -41,7 +41,6 @@ export const createCustomerBodySchema = z.object({
   preferredPaymentMethod: optionalText,
   paymentTermsDays: optionalNonNegativeInt,
   creditLimit: optionalNonNegativeNumber,
-  currentDebt: optionalNonNegativeNumber,
 });
 
 export const updateCustomerBodySchema = z
@@ -62,7 +61,6 @@ export const updateCustomerBodySchema = z
     preferredPaymentMethod: optionalText,
     paymentTermsDays: optionalNonNegativeInt,
     creditLimit: optionalNonNegativeNumber,
-    currentDebt: optionalNonNegativeNumber,
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {
