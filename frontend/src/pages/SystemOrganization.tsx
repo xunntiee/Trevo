@@ -79,6 +79,8 @@ type WorkspaceInvitation = {
   id: string;
   email: string;
   role: string;
+  departmentId?: string | null;
+  jobRoleId?: string | null;
   status: "pending" | "accepted" | "rejected" | "canceled" | string;
   expiresAt?: string | Date | null;
   createdAt?: string | Date | null;
@@ -305,6 +307,8 @@ export default function SystemOrganizationPage() {
   const [removeMemberTarget, setRemoveMemberTarget] = useState<RemoveMemberTarget>(null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"member" | "owner">("member");
+  const [inviteDepartmentId, setInviteDepartmentId] = useState("none");
+  const [inviteJobRoleId, setInviteJobRoleId] = useState("none");
   const [inviteError, setInviteError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -340,6 +344,22 @@ export default function SystemOrganizationPage() {
   const members = membersQuery.data ?? [];
   const departments = departmentsQuery.data ?? [];
   const jobRoles = jobRolesQuery.data ?? [];
+  const selectableDepartments = useMemo(
+    () => departments.filter((department) => department.isActive),
+    [departments],
+  );
+  const selectableJobRoles = useMemo(
+    () => jobRoles.filter((role) => role.isActive),
+    [jobRoles],
+  );
+  const departmentNameById = useMemo(
+    () => new Map(departments.map((department) => [department.id, department.name])),
+    [departments],
+  );
+  const jobRoleNameById = useMemo(
+    () => new Map(jobRoles.map((role) => [role.id, role.name])),
+    [jobRoles],
+  );
   const ownerCount = members.filter((item) => item.role === "owner").length;
   const memberCount = members.filter((item) => item.role === "member").length;
   const invitations = useMemo(
@@ -358,13 +378,16 @@ export default function SystemOrganizationPage() {
   const pendingInvitationCount = pendingInvitations.length;
   const canManageMemberLifecycle = canUpdateMembers && access?.isOwner === true;
 
+  useEffect(() => {
+    if (inviteRole === "owner") {
+      setInviteDepartmentId("none");
+      setInviteJobRoleId("none");
+    }
+  }, [inviteRole]);
+
   const memberNameById = useMemo(
     () => new Map(members.map((item) => [item.memberId, item.name])),
     [members],
-  );
-  const departmentNameById = useMemo(
-    () => new Map(departments.map((item) => [item.id, item.name])),
-    [departments],
   );
 
   async function invalidateWorkspaceQueries() {
@@ -550,6 +573,12 @@ export default function SystemOrganizationPage() {
           organizationId: organization.id,
           email: normalizedEmail,
           role: inviteRole,
+          ...(inviteRole === "member" && inviteDepartmentId !== "none"
+            ? { departmentId: inviteDepartmentId }
+            : {}),
+          ...(inviteRole === "member" && inviteJobRoleId !== "none"
+            ? { jobRoleId: inviteJobRoleId }
+            : {}),
         }),
       });
     },
@@ -557,6 +586,8 @@ export default function SystemOrganizationPage() {
       showSuccess("Đã tạo lời mời thành viên");
       setInviteEmail("");
       setInviteRole("member");
+      setInviteDepartmentId("none");
+      setInviteJobRoleId("none");
       setInviteError(null);
     },
     onError: (error) => {
@@ -952,7 +983,7 @@ export default function SystemOrganizationPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {canManageMemberLifecycle ? (
-                  <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_auto]">
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_220px_240px_auto]">
                     <div className="space-y-2">
                       <Label htmlFor="invite-email">Email thành viên</Label>
                       <Input
@@ -982,6 +1013,46 @@ export default function SystemOrganizationPage() {
                         </SelectContent>
                       </Select>
                     </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="invite-department">Phòng ban ban đầu</Label>
+                      <Select
+                        value={inviteDepartmentId}
+                        onValueChange={setInviteDepartmentId}
+                        disabled={inviteRole === "owner"}
+                      >
+                        <SelectTrigger id="invite-department">
+                          <SelectValue placeholder="Chọn phòng ban" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Chưa gán</SelectItem>
+                          {selectableDepartments.map((department) => (
+                            <SelectItem key={department.id} value={department.id}>
+                              {department.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="invite-job-role">Vai trò công việc ban đầu</Label>
+                      <Select
+                        value={inviteJobRoleId}
+                        onValueChange={setInviteJobRoleId}
+                        disabled={inviteRole === "owner"}
+                      >
+                        <SelectTrigger id="invite-job-role">
+                          <SelectValue placeholder="Chọn vai trò công việc" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Chưa gán</SelectItem>
+                          {selectableJobRoles.map((role) => (
+                            <SelectItem key={role.id} value={role.id}>
+                              {role.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                     <div className="flex items-end">
                       <Button
                         className="w-full md:w-auto"
@@ -993,6 +1064,12 @@ export default function SystemOrganizationPage() {
                       </Button>
                     </div>
                   </div>
+                ) : null}
+
+                {canManageMemberLifecycle && inviteRole === "owner" ? (
+                  <p className="text-xs text-muted-foreground">
+                    Lời mời owner sẽ vào workspace với toàn quyền, nên không gán phòng ban hoặc vai trò công việc ban đầu.
+                  </p>
                 ) : null}
 
                 {inviteError ? <p className="text-sm text-destructive">{inviteError}</p> : null}
@@ -1007,6 +1084,8 @@ export default function SystemOrganizationPage() {
                       <TableRow>
                         <TableHead>Email</TableHead>
                         <TableHead>Quyền workspace</TableHead>
+                        <TableHead>Phòng ban</TableHead>
+                        <TableHead>Vai trò công việc</TableHead>
                         <TableHead>Trạng thái</TableHead>
                         <TableHead>Tạo lúc</TableHead>
                         <TableHead>Hết hạn</TableHead>
@@ -1021,6 +1100,16 @@ export default function SystemOrganizationPage() {
                             <Badge variant={invitation.role === "owner" ? "default" : "secondary"}>
                               {formatWorkspaceRoleLabel(invitation.role)}
                             </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {invitation.departmentId
+                              ? (departmentNameById.get(invitation.departmentId) ?? "Phòng ban đã xoá")
+                              : "-"}
+                          </TableCell>
+                          <TableCell>
+                            {invitation.jobRoleId
+                              ? (jobRoleNameById.get(invitation.jobRoleId) ?? "Vai trò đã xoá")
+                              : "-"}
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline">{formatInvitationStatus(invitation.status)}</Badge>
