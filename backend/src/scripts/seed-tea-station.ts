@@ -81,6 +81,10 @@ function money(value: number) {
   return Math.round(value);
 }
 
+const teaStationImageBaseUrl =
+  process.env.TEA_STATION_IMAGE_BASE_URL?.trim().replace(/\/$/, "") ||
+  "http://127.0.0.1:3200/assets/products";
+
 function buildProductDescription(name: string, categoryLabel: string, actualDescription?: string) {
   return {
     shortDescription: actualDescription || `${name} là dòng sản phẩm ${categoryLabel.toLowerCase()} cao cấp từ Tea Station.`,
@@ -90,7 +94,7 @@ function buildProductDescription(name: string, categoryLabel: string, actualDesc
 }
 
 function buildImageUrl(imageName: string) {
-  return `http://127.0.0.1:3200/assets/products/${imageName}`;
+  return `${teaStationImageBaseUrl}/${imageName}`;
 }
 
 function buildSku(categoryKey: string, index: number) {

@@ -67,11 +67,11 @@ const envSchema = z.object({
   SENTRY_ENVIRONMENT: z.string().optional(),
   SENTRY_RELEASE: z.string().optional(),
   SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0),
-  SEPAY_BANK_CODE: z.string().trim().optional(),
-  SEPAY_BANK_ACCOUNT: z.string().trim().optional(),
-  SEPAY_ACCOUNT_NAME: z.string().trim().optional(),
-  SEPAY_QR_TEMPLATE: z.string().trim().default("compact"),
-  SEPAY_WEBHOOK_API_KEY: z.string().trim().optional(),
+  SEPAY_BANK_CODE: z.preprocess((val) => (val === "" ? undefined : val), z.string().trim().optional()),
+  SEPAY_BANK_ACCOUNT: z.preprocess((val) => (val === "" ? undefined : val), z.string().trim().optional()),
+  SEPAY_ACCOUNT_NAME: z.preprocess((val) => (val === "" ? undefined : val), z.string().trim().optional()),
+  SEPAY_QR_TEMPLATE: z.preprocess((val) => (val === "" ? undefined : val), z.string().trim().default("compact")),
+  SEPAY_WEBHOOK_API_KEY: z.preprocess((val) => (val === "" ? undefined : val), z.string().trim().optional()),
 
   // SMTP configuration — leave empty to use console transport (logs emails to stdout)
   SMTP_HOST: z.string().optional(),

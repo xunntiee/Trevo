@@ -1,0 +1,4 @@
+nexis.trevo.studio {
+	encode gzip zstd
+	reverse_proxy nexiss-web:3000
+}
