@@ -216,6 +216,18 @@ export type PurchaseOrderDetail = PurchaseOrder & {
     subtotal: number;
     createdAt: string;
   }>;
+  payable: {
+    id: string;
+    documentCode: string;
+    documentDate: string;
+    dueDate: string;
+    currency: string;
+    totalAmount: number;
+    paidAmount: number;
+    outstandingAmount: number;
+    status: "unpaid" | "partial" | "paid" | "overdue" | "cancelled";
+    notes: string | null;
+  } | null;
   expenseRecord: {
     id: string;
     amount: number;
@@ -620,6 +632,18 @@ export type OrderDetail = OrderRecord & {
     providerTransactionId: string;
     status: string;
     initiatedAt: string;
+  } | null;
+  receivable: {
+    id: string;
+    documentCode: string;
+    documentDate: string;
+    dueDate: string;
+    currency: string;
+    totalAmount: number;
+    paidAmount: number;
+    outstandingAmount: number;
+    status: "unpaid" | "partial" | "paid" | "overdue" | "cancelled";
+    notes: string | null;
   } | null;
   timeline: Array<{
     id: string;

@@ -27,6 +27,32 @@ export type PayableStatus =
   | "overdue"
   | "cancelled";
 
+export type ReceivableDetail = {
+  id: string;
+  documentCode: string;
+  documentDate: string;
+  dueDate: string;
+  currency: string;
+  totalAmount: number;
+  paidAmount: number;
+  outstandingAmount: number;
+  status: ReceivableStatus;
+  notes: string | null;
+};
+
+export type PayableDetail = {
+  id: string;
+  documentCode: string;
+  documentDate: string;
+  dueDate: string;
+  currency: string;
+  totalAmount: number;
+  paidAmount: number;
+  outstandingAmount: number;
+  status: PayableStatus;
+  notes: string | null;
+};
+
 function addDays(base: Date, days: number) {
   const next = new Date(base);
   next.setDate(next.getDate() + days);
@@ -54,6 +80,33 @@ function resolveDebtStatus(input: {
   }
 
   return input.dueDate.getTime() < input.now.getTime() ? "overdue" : "unpaid";
+}
+
+export function getEffectiveDebtStatus(input: {
+  status: ReceivableStatus | PayableStatus;
+  totalAmount: number;
+  paidAmount: number;
+  outstandingAmount: number;
+  dueDate: Date;
+  now: Date;
+}) {
+  if (input.status === "cancelled") {
+    return "cancelled";
+  }
+
+  if (input.outstandingAmount <= 0 || input.paidAmount >= input.totalAmount) {
+    return "paid";
+  }
+
+  if (input.dueDate.getTime() < input.now.getTime()) {
+    return "overdue";
+  }
+
+  if (input.paidAmount > 0) {
+    return "partial";
+  }
+
+  return "unpaid";
 }
 
 export async function refreshCustomerDebtSummaryTx(
@@ -354,14 +407,15 @@ export async function getCustomerReceivableSummary(
   organizationId: string,
   customerId: string
 ) {
+  const now = new Date();
   const [row] = await db
     .select({
       totalReceivable: sql<number>`coalesce(sum(${receivables.outstandingAmount}), 0)`,
       overdueReceivable:
-        sql<number>`coalesce(sum(case when ${receivables.status} = 'overdue' then ${receivables.outstandingAmount} else 0 end), 0)`,
-      nextDueDate: sql<Date | null>`min(case when ${receivables.status} in ('unpaid', 'partial', 'overdue') then ${receivables.dueDate} else null end)`,
+        sql<number>`coalesce(sum(case when ${receivables.outstandingAmount} > 0 and ${receivables.dueDate} < ${now} then ${receivables.outstandingAmount} else 0 end), 0)`,
+      nextDueDate: sql<Date | null>`min(case when ${receivables.outstandingAmount} > 0 then ${receivables.dueDate} else null end)`,
       openReceivableCount:
-        sql<number>`coalesce(sum(case when ${receivables.status} in ('unpaid', 'partial', 'overdue') then 1 else 0 end), 0)`,
+        sql<number>`coalesce(sum(case when ${receivables.outstandingAmount} > 0 then 1 else 0 end), 0)`,
     })
     .from(receivables)
     .where(
@@ -379,18 +433,68 @@ export async function getCustomerReceivableSummary(
   };
 }
 
+export async function getReceivableByOrderId(
+  organizationId: string,
+  orderId: string
+): Promise<ReceivableDetail | null> {
+  const now = new Date();
+  const row = await db.query.receivables.findFirst({
+    where: and(
+      eq(receivables.organizationId, organizationId),
+      eq(receivables.orderId, orderId)
+    ),
+    columns: {
+      id: true,
+      documentCode: true,
+      documentDate: true,
+      dueDate: true,
+      currency: true,
+      totalAmount: true,
+      paidAmount: true,
+      outstandingAmount: true,
+      status: true,
+      notes: true,
+    },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    id: row.id,
+    documentCode: row.documentCode,
+    documentDate: new Date(row.documentDate).toISOString(),
+    dueDate: new Date(row.dueDate).toISOString(),
+    currency: row.currency,
+    totalAmount: Number(row.totalAmount),
+    paidAmount: Number(row.paidAmount),
+    outstandingAmount: Number(row.outstandingAmount),
+    status: getEffectiveDebtStatus({
+      status: row.status as ReceivableStatus,
+      totalAmount: Number(row.totalAmount),
+      paidAmount: Number(row.paidAmount),
+      outstandingAmount: Number(row.outstandingAmount),
+      dueDate: new Date(row.dueDate),
+      now,
+    }) as ReceivableStatus,
+    notes: row.notes ?? null,
+  };
+}
+
 export async function getSupplierPayableSummary(
   organizationId: string,
   supplierId: string
 ) {
+  const now = new Date();
   const [row] = await db
     .select({
       totalPayable: sql<number>`coalesce(sum(${payables.outstandingAmount}), 0)`,
       overduePayable:
-        sql<number>`coalesce(sum(case when ${payables.status} = 'overdue' then ${payables.outstandingAmount} else 0 end), 0)`,
-      nextDueDate: sql<Date | null>`min(case when ${payables.status} in ('unpaid', 'partial', 'overdue') then ${payables.dueDate} else null end)`,
+        sql<number>`coalesce(sum(case when ${payables.outstandingAmount} > 0 and ${payables.dueDate} < ${now} then ${payables.outstandingAmount} else 0 end), 0)`,
+      nextDueDate: sql<Date | null>`min(case when ${payables.outstandingAmount} > 0 then ${payables.dueDate} else null end)`,
       openPayableCount:
-        sql<number>`coalesce(sum(case when ${payables.status} in ('unpaid', 'partial', 'overdue') then 1 else 0 end), 0)`,
+        sql<number>`coalesce(sum(case when ${payables.outstandingAmount} > 0 then 1 else 0 end), 0)`,
     })
     .from(payables)
     .where(
@@ -402,5 +506,54 @@ export async function getSupplierPayableSummary(
     overduePayable: Number(row?.overduePayable ?? 0),
     openPayableCount: Number(row?.openPayableCount ?? 0),
     nextDueDate: row?.nextDueDate ? new Date(row.nextDueDate).toISOString() : null,
+  };
+}
+
+export async function getPayableByPurchaseOrderId(
+  organizationId: string,
+  purchaseOrderId: string
+): Promise<PayableDetail | null> {
+  const now = new Date();
+  const row = await db.query.payables.findFirst({
+    where: and(
+      eq(payables.organizationId, organizationId),
+      eq(payables.purchaseOrderId, purchaseOrderId)
+    ),
+    columns: {
+      id: true,
+      documentCode: true,
+      documentDate: true,
+      dueDate: true,
+      currency: true,
+      totalAmount: true,
+      paidAmount: true,
+      outstandingAmount: true,
+      status: true,
+      notes: true,
+    },
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    id: row.id,
+    documentCode: row.documentCode,
+    documentDate: new Date(row.documentDate).toISOString(),
+    dueDate: new Date(row.dueDate).toISOString(),
+    currency: row.currency,
+    totalAmount: Number(row.totalAmount),
+    paidAmount: Number(row.paidAmount),
+    outstandingAmount: Number(row.outstandingAmount),
+    status: getEffectiveDebtStatus({
+      status: row.status as PayableStatus,
+      totalAmount: Number(row.totalAmount),
+      paidAmount: Number(row.paidAmount),
+      outstandingAmount: Number(row.outstandingAmount),
+      dueDate: new Date(row.dueDate),
+      now,
+    }) as PayableStatus,
+    notes: row.notes ?? null,
   };
 }

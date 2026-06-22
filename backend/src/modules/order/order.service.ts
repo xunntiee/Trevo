@@ -15,7 +15,7 @@ import {
   user,
 } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
-import { syncReceivableForOrderTx } from "../../lib/ar-ap";
+import { getReceivableByOrderId, syncReceivableForOrderTx } from "../../lib/ar-ap";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { HttpError } from "../../lib/http-error";
 import { unaccentIlike } from "../../lib/sql-helpers";
@@ -610,7 +610,7 @@ export async function getOrderByIdService(
     "orders"
   );
 
-  const [items, customer, assignedMember, workspace, timelineRows, latestPublicPaymentTx] =
+  const [items, customer, assignedMember, workspace, timelineRows, latestPublicPaymentTx, receivable] =
     await Promise.all([
     db.query.orderItems.findMany({
       where: eq(orderItems.orderId, order.id),
@@ -694,6 +694,7 @@ export async function getOrderByIdService(
           },
         })
       : Promise.resolve(null),
+    getReceivableByOrderId(organizationId, order.id),
   ]);
 
   const publicPayment =
@@ -720,6 +721,7 @@ export async function getOrderByIdService(
         }
       : null,
     publicPayment,
+    receivable,
     timeline: timelineRows,
   };
 }

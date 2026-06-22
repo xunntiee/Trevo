@@ -1,55 +1,80 @@
 @startuml
 left to right direction
 skinparam actorStyle stickman
+skinparam shadowing false
 
-actor "Quản trị" as Owner
 actor "Nhân viên" as Staff
 actor "Khách hàng" as Customer
 
-usecase "Đăng nhập" as Login
+rectangle "Hệ thống Trevo" {
+    ' Cột trái: tác vụ thao tác trực tiếp / luồng công khai
+    usecase "Đăng ký/Đăng nhập" as UC9
+    usecase "Thao tác sản phẩm/\ndanh mục/kho" as UC10
+    usecase "Tạo & cập nhật\nđơn hàng" as UC11
+    usecase "Truy cập trang đặt hàng\ncông khai theo cửa hàng" as UC14
+    usecase "Chọn sản phẩm" as UC15
+    usecase "Tạo đơn hàng công khai" as UC16
+    usecase "Theo dõi trạng thái\nthanh toán" as UC17
 
-usecase "Quản trị vận hành Trevo" as ManageTrevo
-usecase "Quản lý workspace và thành viên" as ManageWorkspace
-usecase "Quản lý danh mục và sản phẩm" as ManageCatalog
-usecase "Quản lý kho" as ManageStock
-usecase "Quản lý khách hàng" as ManageCustomer
-usecase "Quản lý đơn hàng" as ManageOrder
-usecase "Theo dõi dashboard" as ViewDashboard
-usecase "Quản lý thu chi" as ManageCashflow
-usecase "Quản lý API key" as ManageApiKey
+    ' Cột phải: tác vụ quản trị / điều hành
+    usecase "Quản lý tổ chức &\nthành viên" as UC1
+    usecase "Quản lý danh mục/\nsản phẩm" as UC2
+    usecase "Quản lý kho" as UC3
+    usecase "Quản lý khách hàng" as UC4
+    usecase "Quản lý đơn hàng" as UC5
+    usecase "Quản lý dashboard" as UC6
+    usecase "Quản lý thu/chi" as UC7
+    usecase "Quản lý API Key" as UC8
 
-usecase "Thao tác bán hàng nội bộ" as OperateStore
-usecase "Cập nhật sản phẩm, danh mục và kho" as MaintainCatalogAndStock
-usecase "Tạo và cập nhật đơn hàng" as MaintainOrder
+    ' Neo layout để chia use case thành 2 cụm trái/phải cân hơn
+    UC9 -[hidden]down-> UC10
+    UC10 -[hidden]down-> UC11
+    UC11 -[hidden]down-> UC14
+    UC14 -[hidden]down-> UC15
+    UC15 -[hidden]down-> UC16
+    UC16 -[hidden]down-> UC17
 
-usecase "Đặt hàng công khai" as PublicOrdering
-usecase "Truy cập trang đặt hàng công khai" as AccessPublicOrderPage
-usecase "Chọn sản phẩm" as PickProduct
-usecase "Tạo đơn hàng công khai" as CreatePublicOrder
-usecase "Theo dõi trạng thái thanh toán" as TrackPaymentStatus
+    UC1 -[hidden]down-> UC2
+    UC2 -[hidden]down-> UC3
+    UC3 -[hidden]down-> UC4
+    UC4 -[hidden]down-> UC5
+    UC5 -[hidden]down-> UC6
+    UC6 -[hidden]down-> UC7
+    UC7 -[hidden]down-> UC8
 
-Owner --> ManageTrevo
-Staff --> OperateStore
-Customer --> PublicOrdering
+    UC9 -[hidden]right-> UC1
+    UC10 -[hidden]right-> UC2
+    UC11 -[hidden]right-> UC3
+    UC14 -[hidden]right-> UC4
+    UC15 -[hidden]right-> UC5
+    UC16 -[hidden]right-> UC6
+    UC17 -[hidden]right-> UC7
+}
 
-ManageTrevo ..> Login : <<include>>
-OperateStore ..> Login : <<include>>
+actor "Quản trị" as Owner
 
-ManageWorkspace ..> ManageTrevo : <<extend>>
-ManageCatalog ..> ManageTrevo : <<extend>>
-ManageStock ..> ManageTrevo : <<extend>>
-ManageCustomer ..> ManageTrevo : <<extend>>
-ManageOrder ..> ManageTrevo : <<extend>>
-ViewDashboard ..> ManageTrevo : <<extend>>
-ManageCashflow ..> ManageTrevo : <<extend>>
-ManageApiKey ..> ManageTrevo : <<extend>>
+Staff -[hidden]down-> Customer
 
-MaintainCatalogAndStock ..> OperateStore : <<extend>>
-MaintainOrder ..> OperateStore : <<extend>>
+' Kết nối của Quản trị / Chủ cửa hàng
+Owner -- UC1
+Owner -- UC2
+Owner -- UC3
+Owner -- UC4
+Owner -- UC5
+Owner -- UC6
+Owner -- UC7
+Owner -- UC8
+Owner -- UC9
 
-AccessPublicOrderPage ..> PublicOrdering : <<extend>>
-PickProduct ..> PublicOrdering : <<extend>>
-CreatePublicOrder ..> PublicOrdering : <<extend>>
-TrackPaymentStatus ..> PublicOrdering : <<extend>>
+' Kết nối của Nhân viên
+Staff -- UC9
+Staff -- UC10
+Staff -- UC11
+
+' Kết nối của Khách hàng
+Customer -- UC14
+Customer -- UC15
+Customer -- UC16
+Customer -- UC17
 
 @enduml

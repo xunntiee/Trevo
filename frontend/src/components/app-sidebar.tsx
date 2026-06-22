@@ -1,4 +1,4 @@
-import * as React from "react";
+﻿import * as React from "react";
 import {
   BadgePercent,
   Boxes,
@@ -27,10 +27,12 @@ import {
 } from "@/components/ui/sidebar";
 import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import { authClient } from "@/lib/auth-client";
+import { getTrevoLogoUrl, trevoBrandName } from "@/lib/brand";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: orgs } = authClient.useListOrganizations();
   const { can } = useWorkspaceAccess();
+  const trevoLogoUrl = React.useMemo(() => getTrevoLogoUrl(), []);
 
   const canViewDashboard =
     can("order", "view") &&
@@ -56,12 +58,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const hubs: NavHub[] = [
     ...(canViewDashboard
       ? [
-        {
-          title: "Tổng quan",
-          icon: LayoutDashboard,
-          url: "/",
-        } satisfies NavHub,
-      ]
+          {
+            title: "Tổng quan",
+            icon: LayoutDashboard,
+            url: "/",
+          } satisfies NavHub,
+        ]
       : []),
     {
       title: "Bán hàng",
@@ -86,7 +88,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           ? [{ title: "Nhà cung cấp", url: "/suppliers", icon: Store }]
           : []),
         ...(canViewStock
-          ? [{ title: "Đơn mua hàng", url: "/purchase-orders", icon: Truck }]
+          ? [{ title: "Phiếu nhập hàng", url: "/purchase-orders", icon: Truck }]
           : []),
       ],
     },
@@ -112,17 +114,23 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           : []),
       ],
     },
+    ...(canViewSystemOrganization
+      ? [
+          {
+            title: "Nhân sự & phân quyền",
+            icon: Building2,
+            url: "/settings/organization",
+          } satisfies NavHub,
+        ]
+      : []),
     {
-      title: "Quản trị",
+      title: "Quản trị hệ thống",
       icon: ShieldCheck,
       children: [
-        ...(canViewSystemOrganization
-          ? [{ title: "Tổ chức", url: "/settings/organization", icon: Building2 }]
-          : []),
-        { title: "Cấu hình", url: "/settings/configuration", icon: Settings2 },
-        { title: "Tài khoản", url: "/settings/account", icon: UserRoundCog },
+        { title: "Cấu hình hệ thống", url: "/settings/configuration", icon: Settings2 },
+        { title: "Tài khoản người dùng", url: "/settings/account", icon: UserRoundCog },
         ...(canViewApiKeys
-          ? [{ title: "Khóa API", url: "/system/api-keys", icon: ShieldCheck }]
+          ? [{ title: "Tích hợp API", url: "/system/api-keys", icon: ShieldCheck }]
           : []),
       ],
     },
@@ -130,21 +138,21 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const teams = orgs?.length
     ? orgs.map((org) => ({
-      id: org.id,
-      name: org.name,
-      logoUrl: org.logo,
-      icon: GalleryVerticalEnd,
-      plan: "Không gian làm việc",
-    }))
-    : [
-      {
-        id: "trevo",
-        name: "Trevo",
-        logoUrl: null,
+        id: org.id,
+        name: org.name,
+        logoUrl: org.logo || trevoLogoUrl,
         icon: GalleryVerticalEnd,
         plan: "Không gian làm việc",
-      },
-    ];
+      }))
+    : [
+        {
+          id: "trevo",
+          name: trevoBrandName,
+          logoUrl: trevoLogoUrl,
+          icon: GalleryVerticalEnd,
+          plan: "Không gian làm việc",
+        },
+      ];
 
   return (
     <Sidebar collapsible="icon" variant="inset" {...props}>

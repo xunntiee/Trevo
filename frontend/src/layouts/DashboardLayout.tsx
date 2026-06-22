@@ -1,4 +1,4 @@
-import { authClient } from "@/lib/auth-client";
+﻿import { authClient } from "@/lib/auth-client";
 import { useMemo } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -35,12 +35,12 @@ const pageTitles: Record<string, string> = {
   "/cashflow": "Dòng tiền",
   "/settings": "Quản trị hệ thống",
   "/settings/documents": "Tài liệu",
-  "/settings/organization": "Tổ chức",
-  "/settings/configuration": "Cài đặt",
-  "/settings/account": "Tài khoản",
-  "/settings/workspace": "Tổ chức",
+  "/settings/organization": "Doanh nghiệp",
+  "/settings/configuration": "Cấu hình hệ thống",
+  "/settings/account": "Tài khoản người dùng",
+  "/settings/workspace": "Doanh nghiệp",
   "/settings/members": "Thành viên",
-  "/system/api-keys": "API keys",
+  "/system/api-keys": "Tích hợp API",
 };
 
 const dynamicPageTitles: Array<{ matcher: RegExp; title: string }> = [

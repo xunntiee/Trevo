@@ -9,7 +9,10 @@ import {
   suppliers,
 } from "../../db/schema";
 import { assertOwnScope, resolveAccess } from "../../lib/access-control";
-import { syncPayableForPurchaseOrderTx } from "../../lib/ar-ap";
+import {
+  getPayableByPurchaseOrderId,
+  syncPayableForPurchaseOrderTx,
+} from "../../lib/ar-ap";
 import { createAuditLogTx } from "../../lib/audit-log";
 import { invalidateStockCatalogCaches } from "../../lib/catalog-cache";
 import { HttpError } from "../../lib/http-error";
@@ -339,9 +342,10 @@ export async function getPurchaseOrderByIdService(
     "purchase order"
   );
 
-  const [items, expenseRow] = await Promise.all([
+  const [items, expenseRow, payable] = await Promise.all([
     getPurchaseOrderItemsByOrderId(id),
     getPurchaseOrderExpenseRecord(organizationId, id),
+    getPayableByPurchaseOrderId(organizationId, id),
   ]);
 
   const normalizedItems = items.map((item) => {
@@ -382,6 +386,7 @@ export async function getPurchaseOrderByIdService(
       address: header.supplierAddress,
     },
     items: normalizedItems,
+    payable,
     expenseRecord: expenseRow
       ? {
           id: expenseRow.id,

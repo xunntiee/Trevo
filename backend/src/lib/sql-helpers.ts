@@ -1,6 +1,11 @@
 import { sql, type SQL } from "drizzle-orm";
 import { env } from "../config/env";
 
+const VIETNAMESE_FROM =
+  "áàạảãăắằặẳẵâấầậẩẫéèẹẻẽêếềệểễíìịỉĩóòọỏõôốồộổỗơớờợởỡúùụủũưứừựửữýỳỵỷỹđ";
+const VIETNAMESE_TO =
+  "aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiioooooooooooooooooouuuuuuuuuuuyyyyyd";
+
 /**
  * Truncate timestamp về ngày trong business timezone (default `Asia/Ho_Chi_Minh`).
  *
@@ -38,8 +43,8 @@ export function dayEquals(column: SQL | unknown, dateLiteral: string): SQL {
  * ILIKE không dấu — strip diacritic ở cả column và query rồi so sánh.
  * Cho phép user gõ "nguyen van" tìm được "Nguyễn Văn", "tra o long" tìm "trà ô long".
  *
- * Postgres `unaccent` extension được cài qua migration 0018. Yêu cầu CREATE
- * EXTENSION unaccent đã chạy.
+ * Không phụ thuộc Postgres `unaccent` extension để local/dev chạy ổn định hơn.
+ * Dùng `lower + translate` cho bộ ký tự tiếng Việt phổ biến.
  *
  * `pattern` phải đã có wildcards (vd `%foo%`). Function này KHÔNG tự thêm %.
  *
@@ -47,5 +52,9 @@ export function dayEquals(column: SQL | unknown, dateLiteral: string): SQL {
  *   db.select().from(customers).where(unaccentIlike(customers.name, `%${query}%`))
  */
 export function unaccentIlike(column: SQL | unknown, pattern: string): SQL {
-  return sql`unaccent(coalesce(${column}, '')) ILIKE unaccent(${pattern})`;
+  return sql`
+    translate(lower(coalesce(${column}, '')), ${VIETNAMESE_FROM}, ${VIETNAMESE_TO})
+    ILIKE
+    translate(lower(${pattern}), ${VIETNAMESE_FROM}, ${VIETNAMESE_TO})
+  `;
 }

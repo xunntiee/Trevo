@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle,
   Building2,
   ImageIcon,
   PencilLine,
@@ -192,7 +191,7 @@ function formatInvitationStatus(status: string) {
 
 function OrganizationSkeleton() {
   return (
-    <div className="space-y-4 py-4">
+    <div className="py-4 space-y-4">
       <Skeleton className="h-10 w-72" />
       <Skeleton className="h-[420px] rounded-2xl" />
     </div>
@@ -613,7 +612,7 @@ export default function SystemOrganizationPage() {
 
   if (!context) {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
+      <div className="p-6 border rounded-xl border-border bg-card">
         <p className="text-sm text-destructive">
           Thiếu ngữ cảnh không gian làm việc. Vui lòng chọn tổ chức trước.
         </p>
@@ -623,7 +622,7 @@ export default function SystemOrganizationPage() {
 
   if (availableTabs.length === 0) {
     return (
-      <div className="space-y-4 py-4">
+      <div className="py-4 space-y-4">
         <PageHeader
           eyebrow="Quản trị"
           title="Không gian làm việc"
@@ -651,7 +650,7 @@ export default function SystemOrganizationPage() {
 
   return (
     <>
-      <div className="space-y-4 py-4">
+      <div className="py-4 space-y-4">
         <PageHeader
           eyebrow="Quản trị"
           title="Không gian làm việc"
@@ -733,9 +732,9 @@ export default function SystemOrganizationPage() {
                       onChange={(event) => setForm((current) => ({ ...current, logo: event.target.value }))}
                       placeholder="https://example.com/logo.png"
                     />
-                    <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-muted">
+                    <div className="flex items-center justify-center overflow-hidden border size-12 shrink-0 rounded-xl bg-muted">
                       {form.logo ? (
-                        <img src={form.logo} alt={form.name} className="size-full object-cover" />
+                        <img src={form.logo} alt={form.name} className="object-cover size-full" />
                       ) : (
                         <ImageIcon className="size-5 text-muted-foreground" />
                       )}
@@ -941,18 +940,6 @@ export default function SystemOrganizationPage() {
               <StatCard icon={Users} label="Thành viên" value={String(memberCount)} hint="Nhân sự nội bộ đang tham gia" />
             </div>
 
-            <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              <div>
-                <p className="font-medium">Lưu ý phân quyền</p>
-                <p className="mt-0.5 text-xs">
-                  {canManageMemberLifecycle
-                    ? "Owner có thể mời, hủy lời mời và xóa thành viên ngay trên giao diện này. Luồng tự rời workspace vẫn đi qua trang Tài khoản để tránh xóa nhầm session đang dùng."
-                    : "Bạn có thể xem và cập nhật hồ sơ nội bộ theo quyền hiện tại, nhưng chỉ owner mới được mời, hủy lời mời và xóa thành viên khỏi workspace."}
-                </p>
-              </div>
-            </div>
-
             <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
@@ -1008,21 +995,10 @@ export default function SystemOrganizationPage() {
                   </div>
                 ) : null}
 
-                <div className="rounded-lg border border-border/70 bg-muted/30 p-3 text-sm text-muted-foreground">
-                  Người được mời chỉ cần đăng ký hoặc đăng nhập Trevo, sau đó vào màn hình
-                  onboarding để chấp nhận lời mời. Họ không cần tạo tổ chức riêng nếu chỉ tham gia
-                  workspace này.
-                </div>
-
-                <div className="rounded-lg border border-border/70 bg-muted/20 p-3 text-sm text-muted-foreground">
-                  Quyền workspace chỉ dùng để xác định quyền quản trị như `Thành viên` hoặc
-                  `Chủ sở hữu`. Vai trò công việc nội bộ sẽ được gán sau trong hồ sơ thành viên.
-                </div>
-
                 {inviteError ? <p className="text-sm text-destructive">{inviteError}</p> : null}
 
                 {pendingInvitations.length === 0 ? (
-                  <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                  <div className="p-4 text-sm border border-dashed rounded-xl text-muted-foreground">
                     Chưa có lời mời nào được tạo cho workspace này.
                   </div>
                 ) : (
@@ -1396,13 +1372,6 @@ export default function SystemOrganizationPage() {
               </CardContent>
             </Card>
 
-            <Card className="border-border/70 bg-muted/15 shadow-sm shadow-black/[0.02]">
-              <CardContent className="p-5 text-sm text-muted-foreground">
-                Vai trò đang hoạt động sẽ mở khóa menu, trang và chức năng theo bộ quyền đã bật. Chủ sở hữu
-                vẫn có toàn quyền; thành viên chưa gán vai trò sẽ dùng bộ quyền cũ để tránh
-                mất dữ liệu demo hiện tại.
-              </CardContent>
-            </Card>
           </TabsContent>
           ) : null}
         </Tabs>
@@ -1544,7 +1513,7 @@ function StatCard({
             <p className="text-sm text-muted-foreground">{label}</p>
             <p className="mt-2 text-3xl font-semibold">{value}</p>
           </div>
-          <div className="rounded-full bg-muted p-3">
+          <div className="p-3 rounded-full bg-muted">
             <Icon className="size-5" />
           </div>
         </div>

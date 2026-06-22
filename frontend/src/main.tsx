@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./index.css";
 import App from "./App.tsx";
 import { ThemeProvider } from "./components/theme-provider.tsx";
+import { applyTrevoFavicon } from "./lib/brand.ts";
 
 const queryClient = new QueryClient();
 const CHUNK_RELOAD_KEY = "trevo:chunk-reload-attempted";
@@ -13,6 +14,8 @@ try {
 } catch {
   // Ignore sessionStorage issues during bootstrap.
 }
+
+applyTrevoFavicon();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

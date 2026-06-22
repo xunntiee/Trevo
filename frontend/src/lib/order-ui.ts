@@ -93,6 +93,12 @@ export function statusBadgeClass(status: string) {
   if (status === "paid" || status === "completed" || status === "confirmed") {
     return "border-emerald-500/40 bg-emerald-500/5 text-emerald-600";
   }
+  if (status === "partial") {
+    return "border-blue-500/40 bg-blue-500/5 text-blue-600";
+  }
+  if (status === "overdue") {
+    return "border-orange-500/40 bg-orange-500/5 text-orange-600";
+  }
   if (status === "cancelled" || status === "failed" || status === "returned") {
     return "border-red-500/40 bg-red-500/5 text-red-600";
   }

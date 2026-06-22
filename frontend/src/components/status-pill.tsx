@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   FileEdit,
@@ -19,7 +20,10 @@ const STATUS_LABELS: Record<string, string> = {
   confirmed: "Đã xác nhận",
   completed: "Hoàn thành",
   cancelled: "Đã hủy",
-  // Payment status
+  // Payment / debt status
+  unpaid: "Chưa thanh toán",
+  partial: "Thanh toán một phần",
+  overdue: "Quá hạn",
   paid: "Đã thanh toán",
   failed: "Thất bại",
   refunded: "Đã hoàn tiền",
@@ -28,14 +32,17 @@ const STATUS_LABELS: Record<string, string> = {
   returned: "Đã trả hàng",
 };
 
-// Icon kép với màu để chống colorblind + screenshot đen trắng.
-// WCAG 1.4.1 Use of Color — không dùng màu một mình làm signal.
+// Icon kèm với màu để chống colorblind + screenshot đen trắng.
+// WCAG 1.4.1 Use of Color - không dùng màu một mình làm signal.
 const STATUS_ICONS: Record<string, LucideIcon> = {
   draft: FileEdit,
   pending: Clock,
   confirmed: CheckCircle2,
   completed: PackageCheck,
   cancelled: XCircle,
+  unpaid: Clock,
+  partial: Wallet,
+  overdue: AlertTriangle,
   paid: Wallet,
   failed: XCircle,
   refunded: RotateCcw,

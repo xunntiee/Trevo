@@ -5,7 +5,6 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
-  HardDrive,
   Save,
   Webhook,
 } from "lucide-react";
@@ -20,7 +19,6 @@ import {
   type OrganizationMetadata,
 } from "@/lib/system-metadata";
 import { ApiKeysManager } from "@/features/system/components/ApiKeysManager";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -105,17 +103,6 @@ export default function SystemSettingsPage() {
     ? `${publicApiBaseUrl}/payments/sepay-webhook/${organization.id}`
     : `${publicApiBaseUrl}/payments/sepay-webhook/{organizationId}`;
 
-  const toggleDriveConnection = () => {
-    updateMetadata.mutate({
-      patch: {
-        integrations: {
-          googleDriveConnected: !metadata.integrations.googleDriveConnected,
-        },
-      },
-      successMessage: "Đã cập nhật cài đặt hệ thống",
-    });
-  };
-
   const savePaymentConfig = () => {
     updateMetadata.mutate({
       patch: {
@@ -155,40 +142,6 @@ export default function SystemSettingsPage() {
         title="Tích hợp API key bên ngoài"
         description="Cấp phát và thu hồi khóa truy cập cho trang đích, đối tác hoặc script đồng bộ dữ liệu bên ngoài."
       />
-
-      <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
-        <CardHeader>
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <CardTitle className="text-base">Google Drive</CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Lưu trạng thái tích hợp tại metadata của tổ chức để phục vụ demo hệ thống.
-              </p>
-            </div>
-            <Badge variant={metadata.integrations.googleDriveConnected ? "default" : "secondary"}>
-              {metadata.integrations.googleDriveConnected ? "Đã kết nối" : "Chưa kết nối"}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="flex items-center justify-between gap-4">
-          <div className="flex items-start gap-3 text-sm text-muted-foreground">
-            <HardDrive className="mt-0.5 size-5" />
-            <p>
-              Trạng thái tích hợp này phục vụ mục đích demo. Cho thấy cách Trevo hiển thị cài đặt
-              hệ thống cấp tổ chức mà chưa cần thêm module tài liệu riêng.
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            onClick={toggleDriveConnection}
-            disabled={updateMetadata.isPending}
-          >
-            {metadata.integrations.googleDriveConnected
-              ? "Ngắt kết nối"
-              : "Kết nối Google Drive"}
-          </Button>
-        </CardContent>
-      </Card>
 
       <Card className="border-border/70 shadow-sm shadow-black/[0.02]">
         <CardHeader>

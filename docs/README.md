@@ -36,6 +36,11 @@ drift, read in this order:
 - [`diagrams/class-diagram.html`](./diagrams/class-diagram.html)
 - [`usecase/`](./usecase/)
 
+## Reference
+
+- [`abbreviations.md`](./abbreviations.md)
+  Glossary of abbreviations and terms aligned with Trevo's current scope.
+
 ## Archived Docs
 
 These files were moved out of the main doc surface because they are historical,
