@@ -161,10 +161,10 @@ export default function PromotionsPage() {
   const queryClient = useQueryClient();
   const { context, isPending } = useApiContext();
   const { can, isPending: accessPending } = useWorkspaceAccess();
-  const canViewPromotions = can("product", "view");
-  const canCreatePromotions = can("product", "create");
-  const canEditPromotions = can("product", "update");
-  const canDeletePromotions = can("product", "delete");
+  const canViewPromotions = can("promotion", "view");
+  const canCreatePromotions = can("promotion", "create");
+  const canEditPromotions = can("promotion", "update");
+  const canDeletePromotions = can("promotion", "delete");
 
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);

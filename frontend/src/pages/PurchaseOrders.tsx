@@ -139,8 +139,8 @@ export default function PurchaseOrdersPage() {
   const queryClient = useQueryClient();
   const { context, isPending } = useApiContext();
   const { can, isPending: accessPending } = useWorkspaceAccess();
-  const canViewPurchaseOrders = can("stock", "view");
-  const canCreatePurchaseOrders = can("stock", "create");
+  const canViewPurchaseOrders = can("purchaseOrder", "view");
+  const canCreatePurchaseOrders = can("purchaseOrder", "create");
 
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);

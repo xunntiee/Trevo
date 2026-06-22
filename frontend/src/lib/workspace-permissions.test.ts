@@ -50,8 +50,33 @@ describe("workspace permissions helpers", () => {
         },
         "order",
         "view"
-      )
-    ).toBe(true);
-    expect(hasWorkspacePermission(null, "order", "view")).toBe(false);
+    )
+  ).toBe(true);
+  expect(hasWorkspacePermission(null, "order", "view")).toBe(false);
+  });
+
+  it("maps legacy product and stock permissions to new module resources", () => {
+    const matrix = normalizeWorkspacePermissionMatrix({
+      product: {
+        view: true,
+        create: true,
+        update: true,
+      },
+      stock: {
+        view: true,
+        create: true,
+        update: true,
+      },
+    });
+
+    expect(matrix.supplier.view).toBe(true);
+    expect(matrix.supplier.create).toBe(true);
+    expect(matrix.supplier.update).toBe(true);
+    expect(matrix.promotion.view).toBe(true);
+    expect(matrix.promotion.create).toBe(true);
+    expect(matrix.promotion.update).toBe(true);
+    expect(matrix.purchaseOrder.view).toBe(true);
+    expect(matrix.purchaseOrder.create).toBe(true);
+    expect(matrix.purchaseOrder.update).toBe(true);
   });
 });

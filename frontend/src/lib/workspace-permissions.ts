@@ -5,7 +5,10 @@ export const workspacePermissionResources = [
   "jobRole",
   "category",
   "product",
+  "supplier",
+  "promotion",
   "stock",
+  "purchaseOrder",
   "customer",
   "order",
   "cashflow",
@@ -50,10 +53,8 @@ function createPermissionMatrix(factory: () => boolean) {
   return Object.fromEntries(
     workspacePermissionResources.map((resource) => [
       resource,
-      Object.fromEntries(
-        workspacePermissionActions.map((action) => [action, factory()])
-      ),
-    ])
+      Object.fromEntries(workspacePermissionActions.map((action) => [action, factory()])),
+    ]),
   ) as WorkspacePermissionMatrix;
 }
 
@@ -63,13 +64,14 @@ export function createEmptyWorkspacePermissionMatrix() {
 
 export function normalizeWorkspacePermissionMatrix(raw: unknown) {
   const normalized = createEmptyWorkspacePermissionMatrix();
+  const rawRecord = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
 
-  if (!raw || typeof raw !== "object") {
+  if (!rawRecord) {
     return normalized;
   }
 
   for (const resource of workspacePermissionResources) {
-    const resourceValue = (raw as Record<string, unknown>)[resource];
+    const resourceValue = rawRecord[resource];
     if (!resourceValue || typeof resourceValue !== "object") {
       continue;
     }
@@ -93,13 +95,29 @@ export function normalizeWorkspacePermissionMatrix(raw: unknown) {
     }
   }
 
+  const copyMissingResourcePermissions = (
+    target: WorkspacePermissionResource,
+    source: WorkspacePermissionResource,
+  ) => {
+    const targetValue = rawRecord[target];
+    if (targetValue && typeof targetValue === "object") {
+      return;
+    }
+
+    normalized[target] = { ...normalized[source] };
+  };
+
+  copyMissingResourcePermissions("supplier", "product");
+  copyMissingResourcePermissions("promotion", "product");
+  copyMissingResourcePermissions("purchaseOrder", "stock");
+
   return normalized;
 }
 
 export function hasWorkspacePermission(
   access: Pick<WorkspaceAccessSummary, "permissions"> | null | undefined,
   resource: WorkspacePermissionResource,
-  action: WorkspacePermissionAction
+  action: WorkspacePermissionAction,
 ) {
   return Boolean(access?.permissions[resource][action]);
 }
@@ -110,9 +128,9 @@ export function countEnabledWorkspacePermissions(matrix: WorkspacePermissionMatr
       total +
       workspacePermissionActions.reduce(
         (resourceTotal, action) => resourceTotal + (matrix[resource][action] ? 1 : 0),
-        0
+        0,
       ),
-    0
+    0,
   );
 }
 
@@ -153,29 +171,45 @@ export const workspacePermissionGroups: WorkspacePermissionGroup[] = [
   {
     id: "catalog",
     title: "Danh mục và sản phẩm",
-    description: "Cấu trúc danh mục và sản phẩm bán hàng.",
+    description: "Cấu trúc danh mục, sản phẩm, nhà cung cấp và khuyến mãi.",
     fields: [
       { resource: "category", action: "view", label: "Xem danh mục" },
       { resource: "category", action: "create", label: "Thêm danh mục" },
       { resource: "category", action: "update", label: "Cập nhật danh mục" },
-      { resource: "category", action: "delete", label: "Xoá danh mục" },
+      { resource: "category", action: "delete", label: "Xóa danh mục" },
       { resource: "product", action: "view", label: "Xem sản phẩm" },
       { resource: "product", action: "create", label: "Thêm sản phẩm" },
       { resource: "product", action: "update", label: "Cập nhật sản phẩm" },
-      { resource: "product", action: "delete", label: "Xoá sản phẩm" },
+      { resource: "product", action: "delete", label: "Xóa sản phẩm" },
+      { resource: "supplier", action: "view", label: "Xem nhà cung cấp" },
+      { resource: "supplier", action: "create", label: "Thêm nhà cung cấp" },
+      { resource: "supplier", action: "update", label: "Cập nhật nhà cung cấp" },
+      { resource: "supplier", action: "delete", label: "Xóa nhà cung cấp" },
+      { resource: "promotion", action: "view", label: "Xem khuyến mãi" },
+      { resource: "promotion", action: "create", label: "Tạo khuyến mãi" },
+      { resource: "promotion", action: "update", label: "Cập nhật khuyến mãi" },
+      { resource: "promotion", action: "delete", label: "Xóa khuyến mãi" },
     ],
   },
   {
     id: "operations",
     title: "Vận hành bán hàng",
-    description: "Kho, khách hàng và đơn hàng.",
+    description: "Kho, phiếu nhập, khách hàng và đơn hàng.",
     fields: [
       { resource: "stock", action: "view", label: "Xem tồn kho" },
       { resource: "stock", action: "create", label: "Tạo giao dịch kho" },
+      { resource: "purchaseOrder", action: "view", label: "Xem phiếu nhập hàng" },
+      { resource: "purchaseOrder", action: "create", label: "Tạo phiếu nhập hàng" },
+      {
+        resource: "purchaseOrder",
+        action: "update",
+        label: "Cập nhật, đặt hàng và nhận hàng phiếu nhập",
+      },
+      { resource: "purchaseOrder", action: "delete", label: "Hủy phiếu nhập hàng" },
       { resource: "customer", action: "view", label: "Xem khách hàng" },
       { resource: "customer", action: "create", label: "Thêm khách hàng" },
       { resource: "customer", action: "update", label: "Cập nhật khách hàng" },
-      { resource: "customer", action: "delete", label: "Xoá khách hàng" },
+      { resource: "customer", action: "delete", label: "Xóa khách hàng" },
       { resource: "order", action: "view", label: "Xem đơn hàng" },
       { resource: "order", action: "create", label: "Tạo đơn hàng" },
       { resource: "order", action: "update", label: "Cập nhật trạng thái đơn hàng" },
@@ -188,7 +222,7 @@ export const workspacePermissionGroups: WorkspacePermissionGroup[] = [
     fields: [
       { resource: "cashflow", action: "view", label: "Xem dòng tiền" },
       { resource: "cashflow", action: "update", label: "Đồng bộ dòng tiền" },
-      { resource: "apiKey", action: "view", label: "Xem API keys" },
+      { resource: "apiKey", action: "view", label: "Xem API key" },
       { resource: "apiKey", action: "create", label: "Tạo API key" },
       { resource: "apiKey", action: "update", label: "Thu hồi API key" },
     ],

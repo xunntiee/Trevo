@@ -42,9 +42,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const canViewCustomers = can("customer", "view");
   const canViewOrders = can("order", "view");
   const canViewCatalog = can("product", "view") && can("category", "view");
-  const canViewSuppliers = can("product", "view");
-  const canViewPromotions = can("product", "view");
+  const canViewSuppliers = can("supplier", "view");
+  const canViewPromotions = can("promotion", "view");
   const canViewStock = can("stock", "view") && can("product", "view");
+  const canViewPurchaseOrders = can("purchaseOrder", "view");
+  const canViewCashflow = can("cashflow", "view");
   const canViewSystemOrganization =
     can("organization", "view") ||
     can("organization", "update") ||
@@ -54,6 +56,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     can("jobRole", "view");
   const canViewApiKeys =
     can("apiKey", "view") || can("apiKey", "create") || can("apiKey", "update");
+  const canViewSystemConfiguration = can("organization", "view") || can("organization", "update");
 
   const hubs: NavHub[] = [
     ...(canViewDashboard
@@ -87,7 +90,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         ...(canViewSuppliers
           ? [{ title: "Nhà cung cấp", url: "/suppliers", icon: Store }]
           : []),
-        ...(canViewStock
+        ...(canViewPurchaseOrders
           ? [{ title: "Phiếu nhập hàng", url: "/purchase-orders", icon: Truck }]
           : []),
       ],
@@ -108,7 +111,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: "Tài chính",
       icon: Wallet,
       children: [
-        { title: "Dòng tiền", url: "/cashflow", icon: Wallet },
+        ...(canViewCashflow
+          ? [{ title: "Dòng tiền", url: "/cashflow", icon: Wallet }]
+          : []),
         ...(canViewDashboard
           ? [{ title: "Báo cáo doanh thu", url: "/report/revenue", icon: FileText }]
           : []),
@@ -127,7 +132,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: "Quản trị hệ thống",
       icon: ShieldCheck,
       children: [
-        { title: "Cấu hình hệ thống", url: "/settings/configuration", icon: Settings2 },
+        ...(canViewSystemConfiguration
+          ? [{ title: "Cấu hình hệ thống", url: "/settings/configuration", icon: Settings2 }]
+          : []),
         { title: "Tài khoản người dùng", url: "/settings/account", icon: UserRoundCog },
         ...(canViewApiKeys
           ? [{ title: "Tích hợp API", url: "/system/api-keys", icon: ShieldCheck }]

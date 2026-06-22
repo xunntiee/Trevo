@@ -20,31 +20,31 @@ const promotionRouter = Router();
 
 promotionRouter.get(
   "/",
-  authorize("product", "view"),
+  authorize("promotion", "view"),
   validateRequest({ query: listPromotionsQuerySchema }),
   asyncHandler(listPromotionsController)
 );
 promotionRouter.get(
   "/:id",
-  authorize("product", "view"),
+  authorize("promotion", "view"),
   validateRequest({ params: promotionIdParamsSchema }),
   asyncHandler(getPromotionByIdController)
 );
 promotionRouter.post(
   "/",
-  authorize("product", "create"),
+  authorize("promotion", "create"),
   validateRequest({ body: createPromotionBodySchema }),
   asyncHandler(createPromotionController)
 );
 promotionRouter.patch(
   "/:id",
-  authorize("product", "update"),
+  authorize("promotion", "update"),
   validateRequest({ params: promotionIdParamsSchema, body: updatePromotionBodySchema }),
   asyncHandler(updatePromotionController)
 );
 promotionRouter.delete(
   "/:id",
-  authorize("product", "delete"),
+  authorize("promotion", "delete"),
   validateRequest({ params: promotionIdParamsSchema }),
   asyncHandler(deletePromotionController)
 );

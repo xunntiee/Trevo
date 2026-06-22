@@ -20,31 +20,31 @@ const supplierRouter = Router();
 
 supplierRouter.get(
   "/",
-  authorize("product", "view"),
+  authorize("supplier", "view"),
   validateRequest({ query: listSuppliersQuerySchema }),
   asyncHandler(listSuppliersController)
 );
 supplierRouter.get(
   "/:id",
-  authorize("product", "view"),
+  authorize("supplier", "view"),
   validateRequest({ params: supplierIdParamsSchema }),
   asyncHandler(getSupplierByIdController)
 );
 supplierRouter.post(
   "/",
-  authorize("product", "create"),
+  authorize("supplier", "create"),
   validateRequest({ body: createSupplierBodySchema }),
   asyncHandler(createSupplierController)
 );
 supplierRouter.patch(
   "/:id",
-  authorize("product", "update"),
+  authorize("supplier", "update"),
   validateRequest({ params: supplierIdParamsSchema, body: updateSupplierBodySchema }),
   asyncHandler(updateSupplierController)
 );
 supplierRouter.delete(
   "/:id",
-  authorize("product", "delete"),
+  authorize("supplier", "delete"),
   validateRequest({ params: supplierIdParamsSchema }),
   asyncHandler(deleteSupplierController)
 );

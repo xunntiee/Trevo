@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { showError, showSuccess } from "@/lib/toast-helpers";
 import { useApiContext } from "@/hooks/use-api-context";
+import { useWorkspaceAccess } from "@/hooks/use-workspace-access";
 import {
   createCategory,
   createProduct,
@@ -116,9 +117,11 @@ function useProductCacheTools(organizationId: string | undefined) {
 
 export function useProductLogic() {
   const { context, isPending } = useApiContext();
+  const { can } = useWorkspaceAccess();
   const queryClient = useQueryClient();
   const { baseKey, patchQueries, restoreQueries, snapshotQueries } =
     useProductCacheTools(context?.organizationId);
+  const canViewSuppliers = can("supplier", "view");
 
   const [searchKeyword, setSearchKeyword] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | undefined>();
@@ -156,7 +159,7 @@ export function useProductLogic() {
 
       return listSuppliers(context);
     },
-    enabled: Boolean(context),
+    enabled: Boolean(context && canViewSuppliers),
   });
 
   const productsQuery = useQuery({

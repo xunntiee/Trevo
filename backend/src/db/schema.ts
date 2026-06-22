@@ -105,6 +105,8 @@ export const invitation = pgTable("invitation", {
     .references(() => organization.id),
   email: text("email").notNull(),
   role: text("role").notNull(),
+  departmentId: text("department_id").references(() => departments.id),
+  jobRoleId: text("job_role_id").references(() => jobRoles.id),
   status: text("status").notNull(),
   teamId: text("team_id"),
   expiresAt: timestamp("expires_at").notNull(),

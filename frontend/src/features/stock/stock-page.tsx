@@ -30,6 +30,7 @@ export default function StockPage() {
   const { can, isPending: accessPending } = useWorkspaceAccess();
   const canViewStock = can("stock", "view") && can("product", "view");
   const canCreateStockTransactions = can("stock", "create");
+  const canViewSuppliers = can("supplier", "view");
 
   const [productId, setProductId] = useState("");
   const [supplierId, setSupplierId] = useState("none");
@@ -70,7 +71,7 @@ export default function StockPage() {
       }
       return listSuppliers(context);
     },
-    enabled: Boolean(context && canViewStock),
+    enabled: Boolean(context && canViewStock && canViewSuppliers),
   });
 
   const transactionsQuery = useQuery({

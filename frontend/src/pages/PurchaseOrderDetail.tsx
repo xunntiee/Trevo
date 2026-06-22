@@ -102,7 +102,7 @@ export default function PurchaseOrderDetailPage() {
   const { context, isPending } = useApiContext();
   const queryClient = useQueryClient();
   const { can, isPending: accessPending } = useWorkspaceAccess();
-  const canUpdatePurchaseOrders = can("stock", "update");
+  const canUpdatePurchaseOrders = can("purchaseOrder", "update");
   const [receiptInputs, setReceiptInputs] = useState<Record<string, string>>({});
 
   const detailQuery = useQuery({

@@ -21,31 +21,31 @@ const purchaseOrderRouter = Router();
 
 purchaseOrderRouter.get(
   "/",
-  authorize("stock", "view"),
+  authorize("purchaseOrder", "view"),
   validateRequest({ query: listPurchaseOrdersQuerySchema }),
   asyncHandler(listPurchaseOrdersController)
 );
 purchaseOrderRouter.get(
   "/:id",
-  authorize("stock", "view"),
+  authorize("purchaseOrder", "view"),
   validateRequest({ params: purchaseOrderIdParamsSchema }),
   asyncHandler(getPurchaseOrderByIdController)
 );
 purchaseOrderRouter.post(
   "/",
-  authorize("stock", "create"),
+  authorize("purchaseOrder", "create"),
   validateRequest({ body: createPurchaseOrderBodySchema }),
   asyncHandler(createPurchaseOrderController)
 );
 purchaseOrderRouter.post(
   "/:id/order",
-  authorize("stock", "update"),
+  authorize("purchaseOrder", "update"),
   validateRequest({ params: purchaseOrderIdParamsSchema }),
   asyncHandler(markPurchaseOrderOrderedController)
 );
 purchaseOrderRouter.post(
   "/:id/receive",
-  authorize("stock", "update"),
+  authorize("purchaseOrder", "update"),
   validateRequest({
     params: purchaseOrderIdParamsSchema,
     body: receivePurchaseOrderBodySchema,
@@ -54,7 +54,7 @@ purchaseOrderRouter.post(
 );
 purchaseOrderRouter.post(
   "/:id/cancel",
-  authorize("stock", "update"),
+  authorize("purchaseOrder", "update"),
   validateRequest({ params: purchaseOrderIdParamsSchema }),
   asyncHandler(cancelPurchaseOrderController)
 );

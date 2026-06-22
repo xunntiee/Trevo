@@ -5,7 +5,10 @@ export const permissionResources = [
   "jobRole",
   "category",
   "product",
+  "supplier",
+  "promotion",
   "stock",
+  "purchaseOrder",
   "customer",
   "order",
   "cashflow",
@@ -82,7 +85,25 @@ export const legacyMemberScopedPermissions: ScopedPermissionMatrix = {
     update: "all",
     delete: "all",
   },
+  supplier: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
+  promotion: {
+    view: "all",
+    create: "all",
+    update: "all",
+    delete: "all",
+  },
   stock: {
+    view: "all",
+    create: "all",
+    update: null,
+    delete: null,
+  },
+  purchaseOrder: {
     view: "all",
     create: "all",
     update: null,
@@ -127,9 +148,10 @@ export function normalizeStoredPermissionMatrix(raw: unknown) {
   }
 
   const normalized = createEmptyStoredPermissionMatrix();
+  const rawRecord = raw as Record<string, unknown>;
 
   for (const resource of permissionResources) {
-    const resourceValue = (raw as Record<string, unknown>)[resource];
+    const resourceValue = rawRecord[resource];
     if (!resourceValue || typeof resourceValue !== "object") {
       continue;
     }
@@ -152,6 +174,25 @@ export function normalizeStoredPermissionMatrix(raw: unknown) {
       normalized[resource].delete = false;
     }
   }
+
+  // Preserve legacy behavior for roles saved before supplier/promotion/purchase-order
+  // had dedicated permissions. Older roles used product.* for supplier/promotion
+  // and stock.* for purchase orders.
+  const copyMissingResourcePermissions = (
+    target: PermissionResource,
+    source: PermissionResource
+  ) => {
+    const targetValue = rawRecord[target];
+    if (targetValue && typeof targetValue === "object") {
+      return;
+    }
+
+    normalized[target] = { ...normalized[source] };
+  };
+
+  copyMissingResourcePermissions("supplier", "product");
+  copyMissingResourcePermissions("promotion", "product");
+  copyMissingResourcePermissions("purchaseOrder", "stock");
 
   return normalized;
 }

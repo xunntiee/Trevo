@@ -71,10 +71,10 @@ export default function SuppliersPage() {
   const queryClient = useQueryClient();
   const { context, isPending } = useApiContext();
   const { can, isPending: accessPending } = useWorkspaceAccess();
-  const canViewSuppliers = can("product", "view");
-  const canCreateSuppliers = can("product", "create");
-  const canEditSuppliers = can("product", "update");
-  const canDeleteSuppliers = can("product", "delete");
+  const canViewSuppliers = can("supplier", "view");
+  const canCreateSuppliers = can("supplier", "create");
+  const canEditSuppliers = can("supplier", "update");
+  const canDeleteSuppliers = can("supplier", "delete");
 
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
